@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.22', APP_BUILD = '2026-11-28';
+const APP_VERSION = '6.23', APP_BUILD = '2026-11-30';
 const APP_CHANGELOG = [
+  ['6.23', '2026-11-30', 'Optimasi navigasi dan rendering Pinjaman/Angsuran tanpa membatasi data; mengurangi pencarian berulang dan render yang tidak diperlukan'],
   ['6.22', '2026-11-28', 'Perbaikan sinkronisasi Supabase: tunggu hidrasi cloud, antrean aman, retry otomatis, timeout, dan status koneksi lebih informatif'],
   ['6.21', '2026-11-28', 'Histori tagihan bulanan terpisah dari pembayaran; import per periode; rekonsiliasi pokok dan jasa dengan validasi; tidak membuat penerimaan kas otomatis'],
   ['6.13', '2026-11-28', 'Pembatasan satu pinjaman reguler per jenis untuk anggota; anggota dengan riwayat pinjaman hanya dapat mengajukan rehab jika masih ada pinjaman aktif'],
@@ -676,7 +677,7 @@ html.lenis,html.lenis body{height:auto}
       <a class="nav-link-c" data-page="tabungan"><i class="bi bi-journal-bookmark"></i> Buku Tabungan</a>
       <a class="nav-link-c" data-page="pinjaman"><i class="bi bi-cash-coin"></i> Pinjaman</a>
       <a class="nav-link-c" data-page="histori621"><i class="bi bi-clock-history"></i> Histori & Rekonsiliasi Pinjaman</a>
-      <a class="nav-link-c" data-page="pinjamanlama"><i class="bi bi-cloud-upload"></i> Upload Pinjaman Lama</a>
+      <a class="nav-link-c" data-page="profilpiutang"><i class="bi bi-person-vcard"></i> Profil Piutang Anggota</a>
       <a class="nav-link-c" data-page="persetujuan"><i class="bi bi-clipboard-check"></i> Persetujuan Pengajuan <span class="nav-badge" id="badgePengajuan" style="display:none">0</span></a>
       <a class="nav-link-c" data-page="batas"><i class="bi bi-speedometer2"></i> Maksimal Pinjaman</a>
       <a class="nav-link-c" data-page="pencairan"><i class="bi bi-cash-stack"></i> Pencairan Masal</a>
@@ -743,6 +744,26 @@ html.lenis,html.lenis body{height:auto}
         <div class="col-lg-4"><div class="panel h-100 mb-0"><div class="panel-head"><h6><i class="bi bi-diagram-3 me-1"></i> Sebaran Departemen</h6></div><div class="mini-list py-2" id="listDept"></div></div></div>
       </div>
       <div class="panel"><div class="panel-head"><h6><i class="bi bi-clock-history me-1"></i> Aktivitas Terakhir</h6></div><div class="panel-body p-0"><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Tanggal</th><th>No. Transaksi</th><th>Jenis</th><th>Keterangan</th><th class="text-end">Jumlah</th></tr></thead><tbody id="tblAktivitas"></tbody></table></div></div></div>
+    </div>
+
+    <!-- PROFIL PIUTANG ANGGOTA -->
+    <div class="section" id="sec-profilpiutang">
+      <div class="row g-3 mb-3">
+        <div class="col-12"><div class="panel mb-0"><div class="panel-head"><h6><i class="bi bi-person-vcard me-1"></i> Profil Piutang Anggota</h6><span class="small text-muted">Posisi pinjaman berjalan berdasarkan sisa pokok</span></div>
+          <div class="panel-body"><div class="row g-2 align-items-end">
+            <div class="col-md-3"><label class="form-label small fw-semibold">Departemen</label><select class="form-select" id="ppFilterDept" onchange="profilPiutangRender()"><option value="">Semua Departemen</option></select></div>
+            <div class="col-md-4"><label class="form-label small fw-semibold">Anggota</label><select class="form-select" id="ppFilterAnggota" onchange="profilPiutangRender()"><option value="">Semua Anggota</option></select></div>
+            <div class="col-md-3"><label class="form-label small fw-semibold">Pencarian</label><input class="form-control" id="ppSearch" placeholder="Nama / NIP / nomor pinjaman" oninput="profilPiutangRender()"></div>
+            <div class="col-md-2"><button class="btn btn-outline-secondary w-100" onclick="profilPiutangReset()"><i class="bi bi-arrow-counterclockwise"></i> Reset</button></div>
+          </div>
+        </div></div></div>
+        <div class="col-6 col-lg-3"><div class="stat-card navy"><div class="ico-chip"><i class="bi bi-people"></i></div><div class="stat-body"><div class="lbl">Anggota Berpiutang</div><div class="val" id="ppTotalAnggota">0</div><div class="sub">Anggota dengan pinjaman berjalan</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="stat-card red"><div class="ico-chip"><i class="bi bi-receipt"></i></div><div class="stat-body"><div class="lbl">Total Sisa Pokok</div><div class="val" id="ppTotalPokok">Rp 0</div><div class="sub">Piutang pokok berjalan</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="stat-card gold"><div class="ico-chip"><i class="bi bi-file-earmark-text"></i></div><div class="stat-body"><div class="lbl">Jumlah Pinjaman</div><div class="val" id="ppJumlahPinjaman">0</div><div class="sub">Pinjaman berstatus cair</div></div></div></div>
+        <div class="col-6 col-lg-3"><div class="stat-card teal"><div class="ico-chip"><i class="bi bi-calendar-check"></i></div><div class="stat-body"><div class="lbl">Sisa Tagihan Terjadwal</div><div class="val" id="ppTotalTagihan">Rp 0</div><div class="sub">Pokok + jasa pada jadwal belum lunas</div></div></div></div>
+      </div>
+      <div class="panel"><div class="panel-head"><h6><i class="bi bi-card-list me-1"></i> Daftar Profil & Rincian Piutang</h6><span class="small text-muted" id="ppCountLabel">0 anggota</span></div><div class="panel-body"><div id="ppProfiles" class="row g-3"><div class="col-12 text-center text-muted py-4">Belum ada piutang pinjaman berjalan.</div></div></div></div>
+      <div class="small text-muted mt-2">Catatan: laporan ini menghitung pinjaman berstatus <b>cair</b> menggunakan sisa pokok yang tersimpan pada data pinjaman. Sisa tagihan terjadwal menjumlahkan pokok dan jasa pada jadwal berstatus belum. Tagihan histori yang belum direkonsiliasi tidak otomatis dianggap sebagai pembayaran atau ditambahkan ke piutang berjalan.</div>
     </div>
 
     <!-- ANGGOTA (UPDATED: kolom lengkap) -->
@@ -927,73 +948,6 @@ html.lenis,html.lenis body{height:auto}
         </div>
       </div>
     </div>
-
-    <!-- UPLOAD PINJAMAN LAMA / INDEX -->
-    <div class="section" id="sec-pinjamanlama">
-      <div class="panel">
-        <div class="panel-head"><h6><i class="bi bi-cloud-upload me-1"></i> Migrasi Pinjaman Lama (Metode INDEX)</h6></div>
-        <div class="panel-body">
-          <div class="alert alert-info py-2" style="font-size:12px">
-            <b>Dasar INDEX dari file PAW:</b> cicilan bulanan = pokok pinjaman × faktor INDEX sesuai tenor.
-            Contoh tenor 18 bulan: faktor 0,06760. Pinjaman Rp10.000.000 menghasilkan cicilan Rp676.000,
-            pokok Rp555.555,56 + jasa Rp120.444,44. Total tagihan awal Rp12.168.000.
-            Import akan menyimpan saldo pokok, saldo jasa, sisa tenor, dan jadwal sisa sesuai data sumber.
-          </div>
-          <details class="mb-3">
-            <summary class="fw-semibold text-primary">Lihat tabel faktor INDEX tenor 1–18 dan kalkulator</summary>
-            <div class="table-responsive mt-2"><table class="table table-sm table-bordered"><thead><tr><th>Tenor</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th><th>13</th><th>14</th><th>15</th><th>16</th><th>17</th><th>18</th></tr></thead><tbody><tr><th>Faktor</th><td>1.02500</td><td>0.51883</td><td>0.35014</td><td>0.26582</td><td>0.21525</td><td>0.18150</td><td>0.15640</td><td>0.13810</td><td>0.12390</td><td>0.11250</td><td>0.10350</td><td>0.09596</td><td>0.08955</td><td>0.08406</td><td>0.07939</td><td>0.07474</td><td>0.07095</td><td>0.06760</td></tr></tbody></table></div>
-            <div class="row g-2 align-items-end">
-              <div class="col-md-4"><label class="form-label small">Jumlah pinjaman (Rp)</label><input type="number" class="form-control form-control-sm" id="legacyCalcAmount" value="10000000" oninput="calcLegacyIndex()"></div>
-              <div class="col-md-3"><label class="form-label small">Tenor (bulan)</label><select class="form-select form-select-sm" id="legacyCalcTenor" onchange="calcLegacyIndex()"><option value="1">1 bulan</option><option value="2">2 bulan</option><option value="3">3 bulan</option><option value="4">4 bulan</option><option value="5">5 bulan</option><option value="6">6 bulan</option><option value="7">7 bulan</option><option value="8">8 bulan</option><option value="9">9 bulan</option><option value="10">10 bulan</option><option value="11">11 bulan</option><option value="12">12 bulan</option><option value="13">13 bulan</option><option value="14">14 bulan</option><option value="15">15 bulan</option><option value="16">16 bulan</option><option value="17">17 bulan</option><option value="18" selected>18 bulan</option></select></div>
-              <div class="col-md-5"><div class="alert alert-success py-2 mb-0 small" id="legacyCalcResult">Cicilan per bulan: Rp676.000</div></div>
-            </div>
-            <div class="small text-muted mt-2">Rumus berdasarkan sheet INDEX: cicilan = pokok pinjaman × faktor tenor. Jasa per bulan = cicilan − (pokok pinjaman ÷ tenor). Nilai hasil pembulatan dapat berbeda beberapa rupiah dari tabel cicilan sumber.</div>
-          </details>
-          <div class="row g-3">
-            <div class="col-lg-6">
-              <label class="form-label fw-semibold">1. Pilih file Excel PAW (.xls / .xlsx) atau template</label>
-              <input class="form-control" type="file" id="legacyFile" accept=".xls,.xlsx,.csv" onchange="previewLegacyFile(event)">
-              <div class="form-text">File Excel laporan PAW dapat dibaca langsung. Pilih sheet USP, EMG, LAIN2, KASBON, atau KONS-TENOR.</div>
-            </div>
-            <div class="col-lg-3">
-              <label class="form-label fw-semibold">2. Jenis pinjaman</label>
-              <select class="form-select" id="legacySheet" onchange="previewLegacySheet()">
-                <option value="USP">USP</option><option value="EMG">EMG</option><option value="LAIN2">LAIN2</option><option value="KASBON">KASBON</option><option value="KONS-TENOR">KONS-TENOR</option>
-              </select>
-            </div>
-            <div class="col-lg-3 d-flex align-items-end gap-2">
-              <button class="btn btn-outline-primary w-100" onclick="downloadTemplatePinjamanLama()"><i class="bi bi-download"></i> Template</button>
-            </div>
-          </div>
-          <div class="d-flex flex-wrap gap-2 mt-3">
-            <button class="btn btn-primary-c" onclick="prosesImportPinjamanLama()"><i class="bi bi-database-add"></i> Simpan hasil upload ke database</button>
-            <button class="btn btn-outline-secondary" onclick="resetLegacyPreview()">Reset Preview</button>
-            <span id="legacySummary" class="small text-muted align-self-center">Belum ada file dipilih.</span>
-          </div>
-          <div class="table-responsive mt-3">
-            <table class="table table-sm table-hover"><thead><tr>
-              <th>No</th><th>Kode / e-KTP</th><th>Nama</th><th>Jenis</th><th class="text-end">Pokok awal</th><th class="text-end">Tenor</th><th class="text-end">Sisa tenor</th><th class="text-end">Cicilan/bln</th><th class="text-end">Sisa pokok</th><th class="text-end">Sisa jasa</th><th class="text-end">Total sisa hutang</th><th>Validasi</th>
-            </tr></thead><tbody id="legacyPreviewBody"><tr><td colspan="12" class="text-center text-muted">Upload file untuk melihat preview.</td></tr></tbody></table>
-          </div>
-          <hr>
-          <h6 class="fw-bold"><i class="bi bi-sliders me-1"></i> Koreksi Masal Pinjaman Lama</h6>
-          <p class="small text-muted mb-2">Pilih pinjaman yang perlu dikoreksi. Nilai saldo pokok, jasa, sisa tenor dan cicilan dapat diubah per baris sebelum disimpan. Koreksi tidak menghapus riwayat angsuran.</p>
-          <div class="row g-2 mb-2">
-            <div class="col-md-4"><input class="form-control form-control-sm" id="legacyCorrectionSearch" placeholder="Cari kode / nama anggota..." oninput="renderLegacyCorrections()"></div>
-            <div class="col-md-3"><select class="form-select form-select-sm" id="legacyCorrectionType" onchange="renderLegacyCorrections()"><option value="">Semua jenis</option><option>Pinjaman USP</option><option>Pinjaman EMG</option><option>Pinjaman Lain2</option><option>Pinjaman Kasbon</option><option>Pinjaman Barang</option></select></div>
-            <div class="col-md-5 text-md-end"><button class="btn btn-sm btn-outline-success" onclick="exportLegacyCorrectionTemplate()"><i class="bi bi-file-excel"></i> Export daftar koreksi</button> <button class="btn btn-sm btn-warning" onclick="applyLegacyCorrections()"><i class="bi bi-check2-square"></i> Simpan koreksi terpilih</button> <button class="btn btn-sm btn-outline-danger" onclick="deleteSelectedLegacyLoans()"><i class="bi bi-trash"></i> Hapus data terpilih</button></div>
-          </div>
-          <div class="table-responsive">
-            <table class="table table-sm table-bordered align-middle"><thead><tr>
-              <th><input type="checkbox" id="legacyCheckAll" onchange="toggleLegacyCorrections(this.checked)"></th><th>Anggota / No. Pinjaman</th><th>Jenis</th>
-              <th class="text-end">Pinjaman awal (Rp)</th><th class="text-end">Tenor awal</th><th class="text-end">Sisa tenor</th><th class="text-end">Cicilan/bln (Rp)</th>
-              <th class="text-end">Sisa pokok (Rp)</th><th class="text-end">Sisa jasa (Rp)</th><th class="text-end">Total sisa hutang (Rp)</th><th>Status</th><th>Tanggal pencairan</th><th class="text-center">Aksi</th>
-            </tr></thead><tbody id="legacyCorrectionBody"><tr><td colspan="13" class="text-center text-muted">Belum ada pinjaman INDEX.</td></tr></tbody></table>
-          </div>
-        </div>
-      </div>
-    </div>
-
 
     <!-- PENCAIRAN MASAL -->
     <div class="section" id="sec-pencairan">
@@ -2442,10 +2396,13 @@ function showApp(){
   if (keluarSel) keluarSel.onchange = onPilihKeluarAnggota;
 }
 
-const pageTitles = {dashboard:'Dashboard',anggota:'Data Anggota & Karyawan',users:'Pengguna',bank:'Bank & Rekening',simpanan:'Simpanan',sukarela:'Simpanan Sukarela',tabungan:'Buku Tabungan',pinjaman:'Pinjaman',histori621:'Histori & Rekonsiliasi Pinjaman',pinjamanlama:'Upload Pinjaman Lama / Koreksi INDEX',pencairan:'Pencairan Masal',angsuran:'Angsuran',jadwal:'Jadwal Angsuran',keluar:'Mutasi Keluar',persetujuan:'Persetujuan Pengajuan Pinjaman',potongwajib:'Potong Simpanan Wajib Bulanan',payroll:'Potongan Angsuran (Payroll)',laporan:'Laporan',pengaturan:'Pengaturan'};
+const pageTitles = {dashboard:'Dashboard',anggota:'Data Anggota & Karyawan',users:'Pengguna',bank:'Bank & Rekening',simpanan:'Simpanan',sukarela:'Simpanan Sukarela',tabungan:'Buku Tabungan',pinjaman:'Pinjaman',histori621:'Histori & Rekonsiliasi Pinjaman',profilpiutang:'Profil Piutang Anggota',pencairan:'Pencairan Masal',angsuran:'Angsuran',jadwal:'Jadwal Angsuran',keluar:'Mutasi Keluar',persetujuan:'Persetujuan Pengajuan Pinjaman',potongwajib:'Potong Simpanan Wajib Bulanan',payroll:'Potongan Angsuran (Payroll)',laporan:'Laporan',pengaturan:'Pengaturan'};
 
 let navHistory = ['dashboard'];
+let _activeAdminPage = 'dashboard';
 function goPage(page, noPush){
+  // Klik berulang pada menu yang sedang aktif tidak perlu merender ulang tabel besar.
+  if (!noPush && page === _activeAdminPage) return;
   const link = document.querySelector('.nav-link-c[data-page="'+page+'"]');
   if (!link || !document.getElementById('sec-'+page)) return;
   if (!noPush && navHistory[navHistory.length-1] !== page) navHistory.push(page);
@@ -2453,19 +2410,20 @@ function goPage(page, noPush){
   link.classList.add('active');
   document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
   document.getElementById('sec-'+page).classList.add('active');
+  _activeAdminPage = page;
   document.getElementById('pageTitle').textContent = pageTitles[page] || page;
   if (window.innerWidth < 992 && document.getElementById('sidebar').classList.contains('show')) toggleSidebar();
   if (page === 'dashboard') loadDashboard();
   if (page === 'anggota') renderAnggota();
   if (page === 'users') renderUsers();
-  if (['simpanan','sukarela','pinjaman','tabungan','pencairan','angsuran','keluar','payroll'].includes(page)) fillAnggotaDropdowns();
+  // Dropdown anggota hanya dipersiapkan pada halaman yang benar-benar memakainya.
+  if (page === 'tabungan' || page === 'keluar') fillAnggotaDropdowns();
   if (page === 'pengaturan') loadPengaturan();
   if (page === 'simpanan') renderSimpanan();
   if (page === 'sukarela') renderSukarela();
   if (page === 'pinjaman') renderPinjaman();
   if (page === 'histori621') hist621Render();
-  if (page === 'pinjamanlama') renderLegacyInitial();
-  if (page === 'pinjaman') renderHistLoanSummary();
+  if (page === 'profilpiutang') profilPiutangInit();
   if (page === 'persetujuan') renderPersetujuan();
   if (page === 'pencairan') renderPencairan();
   if (page === 'jadwal') renderJadwalSelect();
@@ -2473,7 +2431,7 @@ function goPage(page, noPush){
   if (page === 'payroll') renderPayroll();
   if (page === 'keluar') renderMutasiKeluar();
   if (page === 'bank') renderBank();
-  updateBadgePengajuan();
+  if (page !== 'pinjaman') updateBadgePengajuan(); // renderPinjaman sudah memperbarui badge sendiri
   window.scrollTo(0, 0);
 }
 function goBack(){ if (navHistory.length > 1) navHistory.pop(); goPage(navHistory[navHistory.length-1], true); }
@@ -2481,7 +2439,7 @@ function goHome(){ navHistory = ['dashboard']; goPage('dashboard', true); }
 
 function initNav(){
   document.querySelectorAll('.nav-link-c').forEach(link => {
-    link.addEventListener('click', () => goPage(link.dataset.page));
+    link.addEventListener('click', (ev) => { ev.preventDefault(); goPage(link.dataset.page); });
   });
 }
 
@@ -3324,11 +3282,20 @@ function simpanSukarela(){
 
 // ============ TABUNGAN ============
 function fillAnggotaDropdowns(){
-  const html = DB.load('anggota').map(a => '<option value="'+a.id+'">'+a.nama+' ('+noAng(a)+')</option>').join('');
+  const anggota = DB.load('anggota');
   const el = document.getElementById('pilihAnggotaTab');
-  if (el) el.innerHTML = '<option value="">-- Pilih Anggota --</option>' + html;
+  if (el) {
+    const current = el.value;
+    el.innerHTML = '<option value="">-- Pilih Anggota --</option>' + anggota.map(a => '<option value="'+a.id+'">'+esc(a.nama)+' ('+esc(noAng(a))+')</option>').join('');
+    if (current && anggota.some(a => String(a.id) === String(current))) el.value = current;
+  }
   const keluar = document.getElementById('keluarAnggota');
-  if (keluar) keluar.innerHTML = '<option value="">-- Pilih Anggota Aktif --</option>' + DB.load('anggota').filter(a=>a.status==='aktif').map(a => '<option value="'+a.id+'">'+a.nama+' ('+noAng(a)+')</option>').join('');
+  if (keluar) {
+    const current = keluar.value;
+    const aktif = anggota.filter(a => a.status === 'aktif');
+    keluar.innerHTML = '<option value="">-- Pilih Anggota Aktif --</option>' + aktif.map(a => '<option value="'+a.id+'">'+esc(a.nama)+' ('+esc(noAng(a))+')</option>').join('');
+    if (current && aktif.some(a => String(a.id) === String(current))) keluar.value = current;
+  }
 }
 
 function renderTabungan(){
@@ -3586,28 +3553,51 @@ function exportLegacyCorrectionTemplate(){
 function renderLegacyInitial(){renderLegacyCorrections();calcLegacyIndex();}
 
 function renderPinjaman(){
-  const fj = document.getElementById('filterPinJenis') ? document.getElementById('filterPinJenis').value : '';
-  const fs = document.getElementById('filterPinStatus') ? document.getElementById('filterPinStatus').value : '';
-  const data = DB.load('pinjaman').filter(p => (!fj || jenisOf(p) === fj) && (!fs || p.status === fs)).slice().reverse();
+  const tb = document.getElementById('tblPinjaman');
+  if (!tb) return;
+  const fjEl = document.getElementById('filterPinJenis'), fsEl = document.getElementById('filterPinStatus');
+  const fj = fjEl ? fjEl.value : '', fs = fsEl ? fsEl.value : '';
+  const allPinjaman = DB.load('pinjaman');
   const anggota = DB.load('anggota');
-  document.getElementById('tblPinjaman').innerHTML = data.length ? data.map(p => {
-    const a = anggota.find(x => x.id === p.anggotaId);
-    const ok = isApproved(p.status), c = cicilanOf(p);
+  // Indeks O(1): tidak mencari ulang seluruh master anggota untuk setiap baris pinjaman.
+  const anggotaById = new Map(anggota.map(a => [String(a.id), a]));
+  // Tetap tampilkan seluruh data yang lolos filter, urutan terbaru lebih dahulu.
+  const data = [];
+  for (let i = allPinjaman.length - 1; i >= 0; i--) {
+    const p = allPinjaman[i];
+    const jenis = jenisOf(p);
+    if ((!fj || jenis === fj) && (!fs || p.status === fs)) data.push(p);
+  }
+  if (!data.length) {
+    tb.innerHTML = '<tr><td colspan="11" class="text-center text-muted py-4">Belum ada pinjaman</td></tr>';
+    updateBadgePengajuan();
+    return;
+  }
+  const rows = new Array(data.length);
+  for (let i = 0; i < data.length; i++) {
+    const p = data[i];
+    const a = anggotaById.get(String(p.anggotaId));
+    const ok = isApproved(p.status), jenis = jenisOf(p);
+    // Jadwal dihitung maksimal sekali per pinjaman pada satu proses render.
+    const needsSchedule = (ok || p.status === 'direhab') && p.status !== 'lunas';
+    const jadwal = needsSchedule ? (p.jadwal || generateJadwalFromPinjaman(p)) : undefined;
+    const tinf = tagihanInfo(p, jadwal);
+    const si = (ok && p.status !== 'lunas') ? sisaInfo(p, jadwal) : null;
     const diaj = p.jumlahPengajuan !== undefined ? p.jumlahPengajuan : p.jumlah;
-    const tinf = tagihanInfo(p);
     let acts = '';
     if (p.status === 'pengajuan') acts += '<button class="btn btn-sm btn-outline-warning btn-sm-c" onclick="openSetuju('+p.id+')" title="Proses Persetujuan"><i class="bi bi-clipboard-check"></i></button>';
     if (p.status === 'disetujui') acts += '<button class="btn btn-sm btn-outline-success btn-sm-c" onclick="cairkanPinjaman('+p.id+')" title="Cairkan"><i class="bi bi-cash"></i></button>';
     if (ok) acts += '<button class="btn btn-sm btn-outline-secondary btn-sm-c" onclick="lihatJadwal('+p.id+')" title="Jadwal"><i class="bi bi-calendar"></i></button>';
     acts += '<button class="btn btn-sm btn-outline-primary btn-sm-c" onclick="openEditPinjaman('+p.id+')" title="Edit / Koreksi"><i class="bi bi-pencil"></i></button>';
-    return '<tr><td><code style="font-size:11px">'+esc(p.no)+'</code></td><td>'+esc(a ? a.nama : '-')+'</td><td><span class="chip lain">'+esc(jenisOf(p))+'</span></td>'
+    rows[i] = '<tr><td><code style="font-size:11px">'+esc(p.no)+'</code></td><td>'+esc(a ? a.nama : '-')+'</td><td><span class="chip lain">'+esc(jenis)+'</span></td>'
       + '<td class="text-end">'+rupiah(diaj)+'</td><td class="text-end">'+(ok ? '<b>'+rupiah(p.jumlah)+'</b>' : '-')+'</td><td>'+tinf.tenor+' bln'+(ok ? '' : '<div class="emp-meta">diajukan</div>')+'</td>'
       + '<td><b>'+tinf.sisa+'</b> bln</td>'
       + '<td class="text-end">'+rupiah(tinf.c.total)+'<div class="emp-meta">P '+rupiah(tinf.c.pokok)+' + J '+rupiah(tinf.c.jasa)+(ok ? '' : ' • estimasi pengajuan')+'</div></td>'
-      + '<td class="text-end fw-bold">'+rupiah(tinf.totalTagihan)+(ok && p.status !== 'lunas' ? '<div class="emp-meta">sisa '+rupiah(sisaInfo(p).tagihan)+'</div>' : '')+'</td>'
+      + '<td class="text-end fw-bold">'+rupiah(tinf.totalTagihan)+(si ? '<div class="emp-meta">sisa '+rupiah(si.tagihan)+'</div>' : '')+'</td>'
       + '<td><span class="badge-soft '+statusBadgeClass(p.status)+'">'+esc(p.status)+'</span></td>'
       + '<td class="text-end text-nowrap"><div class="d-inline-flex gap-1">'+acts+'</div></td></tr>';
-  }).join('') : '<tr><td colspan="11" class="text-center text-muted py-4">Belum ada pinjaman</td></tr>';
+  }
+  tb.innerHTML = rows.join('');
   updateBadgePengajuan();
 }
 
@@ -4728,16 +4718,17 @@ const inP = (t, d, s) => !!t && (!d || t >= d) && (!s || t <= s);
 const pad2 = n => String(n).padStart(2, '0');
 function perLabel(d, s){ return (d || s) ? 'Periode: ' + (d ? tglPanjang(d) : 'awal') + ' s/d ' + (s ? tglPanjang(s) : 'sekarang') : 'Semua periode'; }
 // Tagihan bulanan, total tagihan & sisa tenor: dari data disetujui, atau dari data pengajuan bila belum disetujui
-function tagihanInfo(p){
+function tagihanInfo(p, jadwalOverride){
   const ok = isApproved(p.status) || p.status === 'direhab';
   const jm = ok ? p.jumlah : (p.jumlahPengajuan !== undefined ? p.jumlahPengajuan : p.jumlah), tn = ok ? p.tenor : (p.tenorPengajuan !== undefined ? p.tenorPengajuan : p.tenor);
   const bg = (p.bunga || p.bunga === 0) ? p.bunga : bungaDefault(jenisOf(p));
   const c = ok ? cicilanOf(p) : cicilanOf({jumlah: jm, tenor: tn, bunga: bg});
-  const sisa = p.status === 'lunas' ? 0 : (ok ? ((p.jadwal || generateJadwalFromPinjaman(p)).filter(x => x.status === 'belum').length) : tn);
+  const jadwal = (ok && p.status !== 'lunas') ? (jadwalOverride || p.jadwal || generateJadwalFromPinjaman(p)) : [];
+  const sisa = p.status === 'lunas' ? 0 : (ok ? jadwal.filter(x => x.status === 'belum').length : tn);
   const totalTagihan = p.metodeBunga === 'index' ? (+p.totalHutangAwal || ((p.jumlah||0) + (p.totalJasaAwal||0))) : Math.round(jm + c.jasa * tn);
   return {c, tenor: tn, sisa, totalTagihan};
 }
-function sisaInfo(p){ if(p&&p.historiOnly)return {n:0,tagihan:0,pokok:0,next:''}; const j = (p.jadwal || generateJadwalFromPinjaman(p)).filter(x => x.status === 'belum'); return {n: j.length, tagihan: j.reduce((s,x) => s + x.total, 0), pokok: p.sisaPokok || 0, next: j[0] ? j[0].tanggal : ''}; }
+function sisaInfo(p, jadwalOverride){ if(p&&p.historiOnly)return {n:0,tagihan:0,pokok:0,next:''}; const jadwal = jadwalOverride || p.jadwal || generateJadwalFromPinjaman(p); const j = jadwal.filter(x => x.status === 'belum'); return {n: j.length, tagihan: j.reduce((s,x) => s + (+x.total||0), 0), pokok: p.sisaPokok || 0, next: j[0] ? j[0].tanggal : ''}; }
 
 // ---------- mesin laporan (Print / PDF / Excel) ----------
 function rptGet(k){
@@ -4975,15 +4966,44 @@ function renderPencairan(){
 // ---------- Angsuran: sisa angsuran, potong otomatis, pelunasan/rehab ----------
 function renderAngsuran(){
   const pin = DB.load('pinjaman'), data = DB.load('angsuran').slice().reverse(), tb = document.getElementById('tblAngsuran');
-  tb.closest('table').querySelector('thead').innerHTML = '<tr><th>Tanggal</th><th>No. Transaksi</th><th>Pinjaman</th><th>Anggota</th><th>Angsuran Ke</th><th class="text-end">Pokok</th><th class="text-end">Jasa</th><th class="text-end">Total</th><th class="text-end">Sisa Angsuran</th><th>Aksi</th></tr>';
-  const urutPerPinjaman = {};
-  pin.forEach(p => { urutPerPinjaman[p.id] = data.filter(x => x.pinjamanId === p.id).slice().sort((a,b) => String(a.tanggal||'').localeCompare(String(b.tanggal||''))); });
-  tb.innerHTML = data.length ? data.map(g => { const p = pin.find(x => x.id === g.pinjamanId) || {}, si = p.id ? sisaInfo(p) : null, ri = (urutPerPinjaman[g.pinjamanId] || []).findIndex(x => x.id === g.id), ke = g.angsuranKe || (ri >= 0 ? ri + 1 : '-'); return '<tr><td>'+tgl(g.tanggal)+'</td><td><code style="font-size:11px">'+esc(g.no)+'</code>'+(g.sumber ? '<div class="emp-meta">'+esc(g.sumber)+'</div>' : '')+'</td><td>'+esc(p.no || '-')+'</td><td>'+esc(ANGF(p.anggotaId).nama || '-')+'</td><td><span class="badge-soft '+(g.angsuranKe ? 'active' : 'pending')+'">Ke-'+ke+'</span></td><td class="text-end">'+rupiah(g.pokok)+'</td><td class="text-end">'+rupiah(g.bunga)+'</td><td class="text-end fw-bold">'+rupiah(g.total)+'</td><td class="text-end">'+(si ? rupiah(si.tagihan)+'<div class="emp-meta">'+si.n+' bln lagi</div>' : '-')+'</td><td class="text-nowrap"><button type="button" class="btn btn-sm btn-outline-primary me-1" data-angsuran-action="edit" data-angsuran-id="'+esc(String(g.id))+'"><i class="bi bi-pencil-square"></i> Koreksi</button><button type="button" class="btn btn-sm btn-outline-danger" data-angsuran-action="delete" data-angsuran-id="'+esc(String(g.id))+'"><i class="bi bi-trash"></i> Hapus</button></td></tr>'; }).join('') : '<tr><td colspan="10" class="text-center text-muted py-4">Belum ada angsuran</td></tr>';
+  if (!tb) return;
+  const table = tb.closest('table');
+  if (table) table.querySelector('thead').innerHTML = '<tr><th>Tanggal</th><th>No. Transaksi</th><th>Pinjaman</th><th>Anggota</th><th>Angsuran Ke</th><th class="text-end">Pokok</th><th class="text-end">Jasa</th><th class="text-end">Total</th><th class="text-end">Sisa Angsuran</th><th>Aksi</th></tr>';
+  const pinById = new Map(pin.map(p => [String(p.id), p]));
+  const anggotaById = new Map(DB.load('anggota').map(a => [String(a.id), a]));
+  // Kelompokkan pembayaran satu kali; hindari filter seluruh transaksi untuk setiap pinjaman.
+  const grouped = new Map();
+  for (const g of data) {
+    const k = String(g.pinjamanId);
+    if (!grouped.has(k)) grouped.set(k, []);
+    grouped.get(k).push(g);
+  }
+  const orderByAngsuran = new Map();
+  grouped.forEach(list => {
+    list.sort((a,b) => String(a.tanggal||'').localeCompare(String(b.tanggal||'')));
+    list.forEach((g,i) => orderByAngsuran.set(String(g.id), i+1));
+  });
+  const sisaByPinjaman = new Map();
+  const getSisa = p => {
+    const k=String(p.id);
+    if (!sisaByPinjaman.has(k)) sisaByPinjaman.set(k, sisaInfo(p));
+    return sisaByPinjaman.get(k);
+  };
+  tb.innerHTML = data.length ? data.map(g => {
+    const p = pinById.get(String(g.pinjamanId)) || {};
+    const a = anggotaById.get(String(p.anggotaId)) || {};
+    const si = p.id ? getSisa(p) : null;
+    const ri = orderByAngsuran.get(String(g.id));
+    const ke = g.angsuranKe || (ri || '-');
+    return '<tr><td>'+tgl(g.tanggal)+'</td><td><code style="font-size:11px">'+esc(g.no)+'</code>'+(g.sumber ? '<div class="emp-meta">'+esc(g.sumber)+'</div>' : '')+'</td><td>'+esc(p.no || '-')+'</td><td>'+esc(a.nama || '-')+'</td><td><span class="badge-soft '+(g.angsuranKe ? 'active' : 'pending')+'">Ke-'+ke+'</span></td><td class="text-end">'+rupiah(g.pokok)+'</td><td class="text-end">'+rupiah(g.bunga)+'</td><td class="text-end fw-bold">'+rupiah(g.total)+'</td><td class="text-end">'+(si ? rupiah(si.tagihan)+'<div class="emp-meta">'+si.n+' bln lagi</div>' : '-')+'</td><td class="text-nowrap"><button type="button" class="btn btn-sm btn-outline-primary me-1" data-angsuran-action="edit" data-angsuran-id="'+esc(String(g.id))+'"><i class="bi bi-pencil-square"></i> Koreksi</button><button type="button" class="btn btn-sm btn-outline-danger" data-angsuran-action="delete" data-angsuran-id="'+esc(String(g.id))+'"><i class="bi bi-trash"></i> Hapus</button></td></tr>';
+  }).join('') : '<tr><td colspan="10" class="text-center text-muted py-4">Belum ada angsuran</td></tr>';
   let box = document.getElementById('angSisaBox');
-  if (!box){ tb.closest('.table-responsive').insertAdjacentHTML('beforebegin', '<div id="angSisaBox" class="mb-3"></div>'); box = document.getElementById('angSisaBox'); }
+  if (!box){ const wrap=tb.closest('.table-responsive'); if(wrap) wrap.insertAdjacentHTML('beforebegin', '<div id="angSisaBox" class="mb-3"></div>'); box = document.getElementById('angSisaBox'); }
+  if (!box) return;
   const aktif = pin.filter(p => p.status === 'cair');
-  box.innerHTML = '<h6 class="fw-bold mb-2" style="font-size:13px">Sisa Angsuran Pinjaman Aktif</h6><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Anggota</th><th>No. Pinjaman</th><th>Jenis</th><th>Sisa Tenor</th><th class="text-end">Sisa Pokok</th><th class="text-end">Sisa Angsuran</th><th>Jatuh Tempo Berikut</th></tr></thead><tbody>' + (aktif.length ? aktif.map(p => { const si = sisaInfo(p); return '<tr><td>'+esc(ANGF(p.anggotaId).nama || '-')+'</td><td>'+esc(p.no)+'</td><td>'+esc(jenisOf(p))+'</td><td>'+si.n+' / '+p.tenor+' bln</td><td class="text-end">'+rupiah(si.pokok)+'</td><td class="text-end fw-bold text-danger">'+rupiah(si.tagihan)+'</td><td>'+tgl(si.next)+'</td></tr>'; }).join('') : '<tr><td colspan="7" class="text-center text-muted">Tidak ada pinjaman aktif</td></tr>') + '</tbody></table></div><h6 class="fw-bold mb-2 mt-3" style="font-size:13px">Riwayat Pembayaran</h6>';
+  box.innerHTML = '<h6 class="fw-bold mb-2" style="font-size:13px">Sisa Angsuran Pinjaman Aktif</h6><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Anggota</th><th>No. Pinjaman</th><th>Jenis</th><th>Sisa Tenor</th><th class="text-end">Sisa Pokok</th><th class="text-end">Sisa Angsuran</th><th>Jatuh Tempo Berikut</th></tr></thead><tbody>' + (aktif.length ? aktif.map(p => { const si = getSisa(p), a=anggotaById.get(String(p.anggotaId))||{}; return '<tr><td>'+esc(a.nama || '-')+'</td><td>'+esc(p.no)+'</td><td>'+esc(jenisOf(p))+'</td><td>'+si.n+' / '+p.tenor+' bln</td><td class="text-end">'+rupiah(si.pokok)+'</td><td class="text-end fw-bold text-danger">'+rupiah(si.tagihan)+'</td><td>'+tgl(si.next)+'</td></tr>'; }).join('') : '<tr><td colspan="7" class="text-center text-muted">Tidak ada pinjaman aktif</td></tr>') + '</tbody></table></div><h6 class="fw-bold mb-2 mt-3">Riwayat Pembayaran</h6>';
 }
+
 function openKoreksiAngsuran(id){
   const angs = DB.load('angsuran'), g = angs.find(x => String(x.id) === String(id));
   if (!g){ alert('Data angsuran tidak ditemukan.'); return; }
@@ -5295,7 +5315,14 @@ function initTableSearch(){
       box.innerHTML = '<input type="search" class="form-control form-control-sm" style="max-width:340px" placeholder="🔍 Cari nama / NIP...">';
       wrap.parentNode.insertBefore(box, wrap);
       const inp = box.firstChild;
-      const apply = () => { const q = inp.value.trim().toLowerCase(); Array.from(tb.rows).forEach(r => { r.style.display = (!q || r.textContent.toLowerCase().includes(q)) ? '' : 'none'; }); };
+      let lastQuery = '';
+      const apply = () => {
+        const q = inp.value.trim().toLowerCase();
+        // Render tabel baru tidak perlu memindai semua baris jika pencarian kosong.
+        if (!q && !lastQuery) return;
+        lastQuery = q;
+        Array.from(tb.rows).forEach(r => { r.style.display = (!q || r.textContent.toLowerCase().includes(q)) ? '' : 'none'; });
+      };
       inp.addEventListener('input', apply);
       new MutationObserver(apply).observe(tb, {childList:true});
     });
@@ -6742,6 +6769,36 @@ function hist621Render(){
 function hist621Export(){
  const tags=DB.load(H621_TAG),loans=DB.load(H621_STORE),rows=tags.map(t=>{const a=ANGF(t.anggotaId)||{};return {'Nama':a.nama||'', 'Rekening':t.rek,'No Pinjaman':loans.find(l=>l.id===t.loanId)?.no||'', 'Jenis':t.jenis,'Periode Tagihan':h621Label(t.periodeTagihan),'Pokok Tagihan':t.pokokTagih,'Jasa Tagihan':t.jasaTagih,'Total Tagihan':t.totalTagih,'Pokok Dibayar':t.pokokBayar,'Jasa Dibayar':t.jasaBayar,'Total Dibayar':t.totalBayar,'Sisa':Math.max(0,t.totalTagih-t.totalBayar),'Status Pembayaran':t.statusBayar,'Bukti':t.bukti||''};});
  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Histori Rekonsiliasi');XLSX.writeFile(wb,'Histori_Rekonsiliasi_KOPKARIN_v6.21.xlsx');
+}
+
+
+// ===== PROFIL PIUTANG ANGGOTA =====
+function profilPiutangInit(){
+  const anggota=DB.load('anggota')||[];
+  const dept=document.getElementById('ppFilterDept'), sel=document.getElementById('ppFilterAnggota');
+  if(dept){const cur=dept.value;const vals=[...new Set(anggota.map(a=>String(a.dept||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));dept.innerHTML='<option value="">Semua Departemen</option>'+vals.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');dept.value=cur;}
+  if(sel){const cur=sel.value;sel.innerHTML='<option value="">Semua Anggota</option>'+anggota.slice().sort((a,b)=>(a.nama||'').localeCompare(b.nama||'','id')).map(a=>'<option value="'+esc(String(a.id))+'">'+esc(a.nama||'-')+' • '+esc(noAng(a))+'</option>').join('');sel.value=cur;}
+  profilPiutangRender();
+}
+function profilPiutangReset(){const d=document.getElementById('ppFilterDept'),a=document.getElementById('ppFilterAnggota'),q=document.getElementById('ppSearch');if(d)d.value='';if(a)a.value='';if(q)q.value='';profilPiutangRender();}
+function profilPiutangRender(){
+  const members=DB.load('anggota')||[], loans=(DB.load('pinjaman')||[]).filter(p=>p.status==='cair'&&!p.historiOnly&&Math.max(0,+p.sisaPokok||0)>0);
+  const dept=document.getElementById('ppFilterDept')?.value||'', aid=document.getElementById('ppFilterAnggota')?.value||'', q=(document.getElementById('ppSearch')?.value||'').trim().toLowerCase();
+  const rows=loans.map(p=>({p,a:members.find(a=>String(a.id)===String(p.anggotaId))})).filter(x=>x.a&&(!dept||String(x.a.dept||'')===dept)&&(!aid||String(x.a.id)===aid)&&(!q||[x.a.nama,x.a.noKaryawan,x.a.nik,x.p.no,x.p.jenis,x.a.dept].join(' ').toLowerCase().includes(q)));
+  const grouped=new Map(); rows.forEach(x=>{const k=String(x.a.id);if(!grouped.has(k))grouped.set(k,{a:x.a,loans:[]});grouped.get(k).loans.push(x.p);});
+  const profiles=[...grouped.values()].sort((a,b)=>(a.a.nama||'').localeCompare(b.a.nama||'','id'));
+  const totalPokok=rows.reduce((s,x)=>s+Math.max(0,+x.p.sisaPokok||0),0);
+  const totalTagihan=rows.reduce((s,x)=>s+(x.p.jadwal||generateJadwalFromPinjaman(x.p)).filter(j=>j.status==='belum').reduce((z,j)=>z+(+j.total||(+j.pokok||0)+(+j.jasa||0)),0),0);
+  const put=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+  put('ppTotalAnggota',profiles.length.toLocaleString('id-ID'));put('ppTotalPokok',rupiah(totalPokok));put('ppJumlahPinjaman',rows.length.toLocaleString('id-ID'));put('ppTotalTagihan',rupiah(totalTagihan));put('ppCountLabel',profiles.length+' anggota • '+rows.length+' pinjaman');
+  const host=document.getElementById('ppProfiles');if(!host)return;
+  if(!profiles.length){host.innerHTML='<div class="col-12 text-center text-muted py-5"><i class="bi bi-person-x fs-2 d-block mb-2"></i>Tidak ada piutang yang sesuai filter.</div>';return;}
+  host.innerHTML=profiles.map(g=>{
+    const a=g.a, sum=g.loans.reduce((s,p)=>s+(+p.sisaPokok||0),0), tag=g.loans.reduce((s,p)=>s+(p.jadwal||generateJadwalFromPinjaman(p)).filter(j=>j.status==='belum').reduce((z,j)=>z+(+j.total||(+j.pokok||0)+(+j.jasa||0)),0),0);
+    const photo=a.foto?'<img src="'+a.foto+'" alt="Foto '+esc(a.nama||'anggota')+'" style="width:68px;height:68px;object-fit:cover;border-radius:18px;border:2px solid #e2e8f0">':'<div style="width:68px;height:68px;border-radius:18px;background:#e8eef8;color:#1e3a8a;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800">'+esc((a.nama||'?').charAt(0).toUpperCase())+'</div>';
+    const loanRows=g.loans.slice().sort((x,y)=>String(y.tanggalCair||y.tanggal||'').localeCompare(String(x.tanggalCair||x.tanggal||''))).map(p=>{const unpaid=(p.jadwal||generateJadwalFromPinjaman(p)).filter(j=>j.status==='belum'), t=unpaid.reduce((z,j)=>z+(+j.total||(+j.pokok||0)+(+j.jasa||0)),0);return '<tr><td><b>'+esc(p.no||'-')+'</b><div class="small text-muted">'+esc(jenisOf(p))+' • '+(p.metodeBunga==='index'?'INDEX PAW':'Bunga/Jasa')+'</div></td><td class="text-end">'+rupiah(p.jumlah||0)+'</td><td class="text-center">'+unpaid.length+' bln</td><td class="text-end fw-bold">'+rupiah(p.sisaPokok||0)+'</td><td class="text-end">'+rupiah(t)+'</td></tr>';}).join('');
+    return '<div class="col-12 col-xl-6"><div class="panel h-100 mb-0" style="border:1px solid #e5eaf2;box-shadow:0 5px 18px rgba(15,23,42,.06)"><div class="panel-body"><div class="d-flex align-items-center gap-3 mb-3">'+photo+'<div class="flex-grow-1 min-w-0"><div class="fw-bold" style="font-size:16px;color:#10264b">'+esc(a.nama||'-')+'</div><div class="small text-muted">'+esc(noAng(a))+(a.noKaryawan?' • NIP '+esc(a.noKaryawan):'')+'</div><div class="small text-muted">'+esc(a.dept||'Departemen tidak diisi')+(a.jabatan?' • '+esc(a.jabatan):'')+'</div></div><span class="badge bg-primary">'+g.loans.length+' pinjaman</span></div><div class="row g-2 mb-3"><div class="col-6"><div class="rounded-3 p-2" style="background:#fff1f2"><div class="small text-muted">Sisa Pokok</div><div class="fw-bold text-danger">'+rupiah(sum)+'</div></div></div><div class="col-6"><div class="rounded-3 p-2" style="background:#eff6ff"><div class="small text-muted">Sisa Tagihan</div><div class="fw-bold text-primary">'+rupiah(tag)+'</div></div></div></div><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Pinjaman</th><th class="text-end">Awal</th><th class="text-center">Sisa</th><th class="text-end">Pokok</th><th class="text-end">Tagihan</th></tr></thead><tbody>'+loanRows+'</tbody></table></div></div></div></div>';
+  }).join('');
 }
 
 </script>
