@@ -16,8 +16,12 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.29', APP_BUILD = '2026-11-30';
+const APP_VERSION = '6.33', APP_BUILD = '2026-11-30';
 const APP_CHANGELOG = [
+  ['6.33', '2026-12-01', 'Pembatalan transaksi kas/bank memakai transaksi pembalik (tidak dihapus, wajib alasan, pasangan transfer ikut dibalik); grafik dashboard: pinjaman vs angsuran, pokok vs jasa, pertumbuhan simpanan wajib, estimasi sisa piutang per jenis, simpanan per departemen, 5 simpanan tertinggi'],
+  ['6.32', '2026-12-01', 'Laporan Arus Kas per aktivitas (operasional, investasi, pendanaan) dari jurnal, tab baru di Jurnal & Buku Besar; sidebar dikelompokkan ulang (Keanggotaan, Simpanan, Pinjaman, Payroll, Keuangan, Akuntansi, SHU, Pengawasan, Pengaturan)'],
+  ['6.31', '2026-12-01', 'Klasifikasi Kas/Bank: transaksi kas & bank diberi akun lawan lalu otomatis menjadi jurnal (dihitung ulang dari data, tidak pernah ganda; transfer kas-bank dilewati); Rekonsiliasi Bank: cocokkan transaksi dengan rekening koran, selisih, biaya admin bank'],
+  ['6.30', '2026-12-01', 'Audit Transaksi (data sebelum/sesudah, pengguna, waktu, alasan, perangkat); jurnal manual dibatalkan dengan jurnal pembalik (tidak dihapus); menu Daftar Akun (COA) dapat dikelola; Dashboard Kesehatan Keuangan dengan rumus tertulis dan peringatan data belum lengkap; posting SHU menolak jurnal tidak seimbang (toleransi pembulatan max Rp10 dicatat eksplisit)'],
   ['6.29', '2026-12-01', 'Anti data hilang: gabung data per id (3-arah) sebelum kirim ke cloud sehingga input beberapa perangkat tidak saling menimpa; antrean kirim disimpan permanen dan digabung saat muat ulang; perbaikan bug antrean terhapus saat simpan berulang; kirim keepalive & peringatan sebelum tutup tab'],
   ['6.28', '2026-12-01', 'Perbaikan data hilang/Gagal sync: penyimpanan lokal penuh (QuotaExceeded) tidak lagi menggagalkan muat data cloud. Kunci besar (>1,2 MB) dan kunci yang gagal ditulis disimpan di memori + cloud; info penyimpanan di lencana sinkronisasi'],
   ['6.27', '2026-11-30', 'Koreksi Pembagian SHU: persentase tingkat 1 (Dana SHU Anggota, Cadangan, Pengurus, Karyawan, Sosial, Pendidikan, PDK = 100% dari SHU) dan tingkat 2 (Dana Simpanan Wajib + Dana Partisipasi Anggota = 100% dari Dana SHU Anggota). Perbaikan tampilan HTML menu SHU'],
@@ -103,6 +107,7 @@ const SYNC = (function(){
   function applyLocal(k, merged){
     const cur = mem.has(k) ? mem.get(k) : (typeof _kopDBCache !== 'undefined' && _kopDBCache.has(k) ? _kopDBCache.get(k) : null);
     if (Array.isArray(cur)){ cur.length = 0; merged.forEach(x => cur.push(x)); lsSet(k, cur); } else { lsSet(k, merged); if (typeof _kopDBCache !== 'undefined') _kopDBCache.delete(k); }
+    if (typeof audSnap === 'function' && typeof AUDIT_KEYS !== 'undefined' && AUDIT_KEYS.includes(k)) audSnap(k);
   }
   async function prepare(k, v){
     if (!(Array.isArray(v) && base[k])) return v;
@@ -248,7 +253,7 @@ const SYNC = (function(){
     try{
       const {data,error}=await client.from('kv_store').select('value').eq('key',k).maybeSingle();
       if(error) throw error;
-      if(data && data.value!==undefined && !pending[k]){setBase(k,data.value); lsSet(k,data.value); if (typeof _kopDBCache !== 'undefined') _kopDBCache.delete(k); return true;}
+      if(data && data.value!==undefined && !pending[k]){setBase(k,data.value); lsSet(k,data.value); if (typeof _kopDBCache !== 'undefined') _kopDBCache.delete(k); if (typeof audSnap === 'function' && typeof AUDIT_KEYS !== 'undefined' && AUDIT_KEYS.includes(k)) audSnap(k); return true;}
       return false;
     }catch(e){lastError=e.message||String(e);console.warn('pull gagal',k,e);return false;}
   }
@@ -260,8 +265,8 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.29 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.29">
+<title>KOPKARIN v6.33 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.33">
 <!-- KOPKARIN v6.6 build 2026-11-26 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -2099,7 +2104,7 @@ function hitungMasaKerja(tglMasuk){
 const _kopDBCache = new Map();
 const DB = {
   load(k){ if (SYNC.mem.has(k)) return SYNC.mem.get(k); if (_kopDBCache.has(k)) return _kopDBCache.get(k); try { const v=JSON.parse(localStorage.getItem('kopkarin_'+k) || '[]'); _kopDBCache.set(k,v); return v; } catch(e){ _kopDBCache.set(k,[]); return _kopDBCache.get(k); } },
-  save(k,v){ if (roBlock(k)) return; if (typeof lockBlock==='function' && lockBlock(k,v)) return; try { notifDiff(k, v); } catch(e){} SYNC.lsSet(k,v); _kopDBCache.set(k,v); SYNC.push(k,v); },
+  save(k,v){ if (roBlock(k)) return; if (typeof lockBlock==='function' && lockBlock(k,v)) return; if (typeof audCheck==='function') audCheck(k,v); try { notifDiff(k, v); } catch(e){} SYNC.lsSet(k,v); _kopDBCache.set(k,v); SYNC.push(k,v); },
   get(k,d){ if (SYNC.mem.has(k)) return SYNC.mem.get(k); if (_kopDBCache.has(k)) return _kopDBCache.get(k); const raw=localStorage.getItem('kopkarin_'+k); let v=d; if(raw){try{v=JSON.parse(raw);}catch(e){v=d;}} _kopDBCache.set(k,v); return v; },
   set(k,v){ if (roBlock(k)) return; try { notifDiff(k, v); } catch(e){} SYNC.lsSet(k,v); _kopDBCache.set(k,v); SYNC.push(k,v); }
 };
@@ -6553,9 +6558,11 @@ function jurnalOtomatis(){
     J(m.tanggal, m.no, jenisLabel(m.jenis)+(m.trx==='setor'?' setor ':' tarik ')+n, 'Simpanan', m.trx==='setor' ? [{a:'1101',d:j,k:0},{a:ak,d:0,k:j}] : [{a:ak,d:j,k:0},{a:'1101',d:0,k:j}]); });
   DB.load('pinjaman').filter(p => p.status==='cair'||p.status==='lunas').forEach(p => { const j = +p.jumlah||0; if (j) J(p.tanggalCair||p.tanggal, p.no, 'Pencairan '+(p.jenis||'pinjaman')+' '+((ang.get(p.anggotaId)||{}).nama||''), 'Pinjaman', [{a:'1201',d:j,k:0},{a:'1101',d:0,k:j}]); });
   DB.load('angsuran').forEach(x => { const pk = +x.pokok||0, bg = +x.bunga||0; J(x.tanggal, x.no, 'Angsuran periode '+(x.periode||''), 'Angsuran', [{a:'1101',d:pk+bg,k:0},{a:'1201',d:0,k:pk},{a:'4101',d:0,k:bg}]); });
+  const lw = (t, src) => { if (t.ref || !t.akun || t.akun === '-' || !COA[t.akun]) return; const j = +t.jumlah || 0; if (!j) return; J(t.tanggal, t.no, t.ket || (t.trx === 'masuk' ? 'Penerimaan' : 'Pengeluaran'), src, t.trx === 'masuk' ? [{a:'1101',d:j,k:0},{a:t.akun,d:0,k:j}] : [{a:t.akun,d:j,k:0},{a:'1101',d:0,k:j}]); };
+  DB.load('kas_trx').forEach(t => lw(t, 'Kas')); DB.load('bank_trx').forEach(t => lw(t, 'Bank'));
   return out;
 }
-function jurnalSemua(){ return jurnalOtomatis().concat(DB.load('jurnal_manual').map(m => ({tgl:m.tanggal,no:m.no,ket:m.ket,src:'Manual',id:m.id,lines:m.lines}))).sort((a,b) => (a.tgl||'').localeCompare(b.tgl||'') || String(a.no).localeCompare(String(b.no))); }
+function jurnalSemua(){ return jurnalOtomatis().concat(DB.load('jurnal_manual').map(m => ({tgl:m.tanggal,no:m.no,ket:m.ket,src:'Manual',id:m.id,pb:m.pembalikDari,lines:m.lines}))).sort((a,b) => (a.tgl||'').localeCompare(b.tgl||'') || String(a.no).localeCompare(String(b.no))); }
 function saldoAkun(dari, sampai, all){ const r = {}; (all||jurnalSemua()).forEach(j => { if ((dari && j.tgl < dari) || (sampai && j.tgl > sampai)) return; j.lines.forEach(l => { const o = r[l.a] || (r[l.a] = {d:0,k:0}); o.d += l.d; o.k += l.k; }); }); return r; }
 function labaRugi(dari, sampai, all){ const sa = saldoAkun(dari, sampai, all); let p = 0, b = 0; Object.keys(sa).forEach(a => { if (a[0]==='4') p += sa[a].k - sa[a].d; if (a[0]==='5') b += sa[a].d - sa[a].k; }); return {pendapatan:p, beban:b, shu:p-b, sa}; }
 var _jrMode = 'jurnal';
@@ -6565,7 +6572,7 @@ function renderJurnal(mode){
   if (mode) _jrMode = mode; const [d, e] = jrRange(), all = jurnalSemua(), el = document.getElementById('jrOut'); let h = '';
   if (_jrMode === 'jurnal'){
     h = '<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Tanggal</th><th>No</th><th>Keterangan</th><th>Akun</th><th class="text-end">Debit</th><th class="text-end">Kredit</th><th></th></tr></thead><tbody>';
-    all.filter(j => j.tgl >= d && j.tgl <= e).slice(-300).forEach(j => j.lines.forEach((l,i) => { h += '<tr><td>'+(i?'':esc(j.tgl))+'</td><td>'+(i?'':esc(String(j.no||'')))+'</td><td>'+(i?'':esc(j.ket||'')+' <span class="badge bg-secondary">'+j.src+'</span>')+'</td><td>'+(i?'&nbsp;&nbsp;':'')+l.a+' '+COA[l.a][0]+'</td><td class="text-end">'+(l.d?rupiah(l.d):'')+'</td><td class="text-end">'+(l.k?rupiah(l.k):'')+'</td><td>'+(!i&&j.id&&canJurnal()?'<button class="btn btn-sm btn-outline-danger py-0" onclick="hapusJurnal(\''+j.id+'\')">Hapus</button>':'')+'</td></tr>'; }));
+    all.filter(j => j.tgl >= d && j.tgl <= e).slice(-300).forEach(j => j.lines.forEach((l,i) => { h += '<tr><td>'+(i?'':esc(j.tgl))+'</td><td>'+(i?'':esc(String(j.no||'')))+'</td><td>'+(i?'':esc(j.ket||'')+' <span class="badge bg-secondary">'+j.src+'</span>')+'</td><td>'+(i?'&nbsp;&nbsp;':'')+l.a+' '+COA[l.a][0]+'</td><td class="text-end">'+(l.d?rupiah(l.d):'')+'</td><td class="text-end">'+(l.k?rupiah(l.k):'')+'</td><td>'+(!i&&j.id&&canJurnal()&&!j.pb&&!sudahDibalik(j.id)?'<button class="btn btn-sm btn-outline-danger py-0" onclick="hapusJurnal(\''+j.id+'\')">Batalkan</button>':(!i&&j.id&&sudahDibalik(j.id)?'<span class="badge bg-danger">Dibatalkan</span>':''))+'</td></tr>'; }));
     h += '</tbody></table></div><div class="emp-meta">Ditampilkan maksimal 300 jurnal terakhir pada rentang tanggal.</div>';
   } else {
     const lr = labaRugi(d, e, all), sa = lr.sa, ks = Object.keys(COA).filter(a => sa[a] || _jrMode==='neraca'&&false);
@@ -6585,7 +6592,13 @@ function simpanJurnalManual(){
   const l = DB.load('jurnal_manual'); l.push({id:uid(), no:noTrx('JM'), tanggal:tgl, ket, lines:[{a:ad,d:jml,k:0},{a:ak,d:0,k:jml}], user:currentUser.username});
   DB.save('jurnal_manual', l); toast('Jurnal tersimpan.'); renderJurnal();
 }
-function hapusJurnal(id){ if (!canJurnal() || !confirm('Hapus jurnal manual ini?')) return; DB.save('jurnal_manual', DB.load('jurnal_manual').filter(x => x.id !== id)); renderJurnal(); }
+function sudahDibalik(id){ return DB.load('jurnal_manual').some(x => x.pembalikDari === id); }
+function hapusJurnal(id){
+  if (!canJurnal()) return; const l = DB.load('jurnal_manual'), o = l.find(x => x.id === id); if (!o || sudahDibalik(id)) return;
+  const alasan = (prompt('Alasan membatalkan jurnal ' + o.no + ' (wajib diisi). Jurnal tidak dihapus, dibuatkan jurnal pembalik hari ini:') || '').trim(); if (!alasan) return;
+  l.push({id:uid(), no:noTrx('JB'), tanggal:todayStr(), ket:'Pembalik ' + o.no + ': ' + alasan, lines:o.lines.map(x => ({a:x.a, d:x.k, k:x.d})), pembalikDari:o.id, user:currentUser.username});
+  window._auditReason = alasan; try { DB.save('jurnal_manual', l); } finally { window._auditReason = ''; } renderJurnal();
+}
 function shuSet(){ return Object.assign({}, SHU_DEF, SHU_SUB, DB.get('shu_set', {}) || {}); }
 function shuHitung(){
   const th = +document.getElementById('shuTahun').value, st = shuSet(), all = jurnalSemua(), lr = labaRugi(th+'-01-01', th+'-12-31', all);
@@ -6607,15 +6620,19 @@ function shuPosting(){
   if (!canJurnal()){ alert('Hanya Super Admin / Bendahara.'); return; } shuHitung(); const w = window._shu, th = w.th, tgl = th+'-12-31';
   if (Object.keys(SHU_DEF).reduce((z,k) => z + (+w.st[k]||0), 0) !== 100){ alert('Total persentase SHU harus 100%.'); return; }
   if ((+w.st.subWajib||0) + (+w.st.subPartisipasi||0) !== 100){ alert('Pembagian Dana SHU Anggota (Simpanan Wajib + Partisipasi) harus 100%.'); return; }
-  if (DB.load('jurnal_manual').some(m => m.shuTahun === th)){ alert('SHU tahun '+th+' sudah diposting. Hapus jurnalnya (jika periode belum ditutup) untuk mengulang.'); return; }
+  if (DB.load('jurnal_manual').some(m => m.shuTahun === th && !sudahDibalik(m.id))){ alert('SHU tahun '+th+' sudah diposting. Batalkan jurnalnya (jurnal pembalik) di menu Jurnal untuk mengulang.'); return; }
   if (!w.bersih || w.bersih < 0){ alert('SHU bersih harus > 0.'); return; }
   if (!confirm('Posting jurnal penutup & alokasi SHU '+th+' sebesar '+rupiah(w.bersih)+'?')) return;
   const L = [], a = w.lr.sa; let pn = 0, bb = 0;
   Object.keys(a).forEach(k => { if (k[0]==='4'){ const v = a[k].k - a[k].d; if (v){ L.push({a:k,d:v,k:0}); pn += v; } } if (k[0]==='5'){ const v = a[k].d - a[k].k; if (v){ L.push({a:k,d:0,k:v}); bb += v; } } });
   L.push({a:'3301',d:0,k:pn}); L.push({a:'3301',d:bb,k:0});
   const al = w.al; L.push({a:'3301',d:w.bersih,k:0}, {a:'3201',d:0,k:al('cadangan')}, {a:'2201',d:0,k:al('anggota')}, {a:'2202',d:0,k:al('pengurus')}, {a:'2203',d:0,k:al('pendidikan')}, {a:'2204',d:0,k:al('sosial')}, {a:'2205',d:0,k:al('karyawan')}, {a:'2206',d:0,k:al('pdk')});
-  const sd = L.reduce((z,l) => z + l.d, 0), sk = L.reduce((z,l) => z + l.k, 0), gap = sd - sk; if (gap) L.push(gap > 0 ? {a:'3201',d:0,k:gap} : {a:'3201',d:-gap,k:0});
-  const l = DB.load('jurnal_manual'); l.push({id:uid(), no:noTrx('SHU'), tanggal:tgl, ket:'Penutupan & alokasi SHU '+th+' (RAT)', lines:L, shuTahun:th, user:currentUser.username}); DB.save('jurnal_manual', l); toast('SHU diposting ke jurnal.');
+  const sd = L.reduce((z,l) => z + l.d, 0), sk = L.reduce((z,l) => z + l.k, 0), gap = sd - sk; let pemb = 0;
+  if (gap){
+    if (Math.abs(gap) <= 10){ pemb = gap; L.push(gap > 0 ? {a:'3201',d:0,k:gap} : {a:'3201',d:-gap,k:0}); }
+    else { const tot = Object.keys(SHU_DEF).reduce((z,k) => z + al(k), 0); alert('⛔ Jurnal SHU tidak seimbang, posting dibatalkan.\nDebit ' + rupiah(sd) + ' ≠ Kredit ' + rupiah(sk) + ' (selisih ' + rupiah(Math.abs(gap)) + ').\nSHU bersih dibagi: ' + rupiah(w.bersih) + ' | L/R sistem: ' + rupiah(pn - bb) + (Math.abs(w.bersih - (pn - bb)) > 1 ? '\nSumber selisih: SHU bersih diisi manual dan berbeda dari L/R.' : '') + '\nTotal alokasi persentase: ' + rupiah(tot)); return; }
+  }
+  const l = DB.load('jurnal_manual'); l.push({id:uid(), no:noTrx('SHU'), tanggal:tgl, ket:'Penutupan & alokasi SHU '+th+' (RAT)'+(pemb ? ' | pembulatan ' + rupiah(Math.abs(pemb)) + ' ke Dana Cadangan' : ''), lines:L, shuTahun:th, user:currentUser.username}); DB.save('jurnal_manual', l); toast('SHU diposting ke jurnal.');
 }
 (function(){
   const ref = document.querySelector('.nav-link-c[data-page="aruskas"]'), host = document.getElementById('sec-laporan'); if (!ref || !host) return;
@@ -6627,6 +6644,199 @@ function shuPosting(){
   shuLiveSum();
   const _g = goPage; goPage = function(p, n){ _g(p, n); if (p === 'jurnal') renderJurnal(); if (p === 'shu'){ shuLiveSum(); shuHitung(); } };
 })();
+
+// ============ v6.30 : AUDIT TRANSAKSI, DAFTAR AKUN, DASHBOARD KESEHATAN ============
+const AUDIT_KEYS = ['mutasi','angsuran','pinjaman','kas_trx','bank_trx','jurnal_manual','anggota'];
+var _aud = {};
+function audSnap(k){ const m = new Map(); (DB.load(k) || []).forEach(x => { if (x && x.id !== undefined) m.set(x.id, JSON.stringify(x)); }); _aud[k] = m; }
+function audCheck(k, v){
+  if (!AUDIT_KEYS.includes(k) || !Array.isArray(v)) return;
+  const nm = new Map(); v.forEach(x => { if (x && x.id !== undefined) nm.set(x.id, JSON.stringify(x)); });
+  const old = _aud[k]; _aud[k] = nm; if (!old) return;
+  const ch = []; nm.forEach((j, id) => { const o = old.get(id); if (o === undefined) ch.push(['TAMBAH', null, j]); else if (o !== j) ch.push(['UBAH', o, j]); });
+  old.forEach((o, id) => { if (!nm.has(id)) ch.push(['HAPUS', o, null]); });
+  if (!ch.length) return;
+  const st = j => { if (!j) return null; try { return JSON.stringify(JSON.parse(j), (kk, vv) => kk === 'foto' ? '[foto]' : vv).slice(0, 1500); } catch(e){ return null; } };
+  const ref = j => { try { const o = JSON.parse(j); return String(o.no || o.nama || o.id); } catch(e){ return ''; } };
+  const lg = DB.load('audit_log'), now = new Date().toISOString(), dev = (navigator.userAgent || '').slice(0, 90), why = window._auditReason || '';
+  const u = (typeof currentUser !== 'undefined' && currentUser && currentUser.username) || '-';
+  if (ch.length > 40) lg.push({id:uid(), waktu:now, user:u, aksi:'MASSAL', tabel:k, ref:ch.length + ' perubahan', sebelum:null, sesudah:null, alasan:why, perangkat:dev});
+  else ch.forEach(c => lg.push({id:uid(), waktu:now, user:u, aksi:c[0], tabel:k, ref:ref(c[2] || c[1]), sebelum:st(c[1]), sesudah:st(c[2]), alasan:why, perangkat:dev}));
+  while (lg.length > 5000) lg.shift();
+  DB.save('audit_log', lg);
+}
+function renderAudit(){
+  const q = (document.getElementById('auQ').value || '').toLowerCase(), tb = document.getElementById('auTbl').value;
+  const rows = DB.load('audit_log').slice().reverse().filter(r => (!tb || r.tabel === tb) && (!q || (r.user + ' ' + r.ref + ' ' + r.aksi + ' ' + (r.alasan || '')).toLowerCase().includes(q))).slice(0, 200);
+  document.getElementById('auOut').innerHTML = '<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Waktu</th><th>Pengguna</th><th>Aktivitas</th><th>Data</th><th>Alasan</th><th></th></tr></thead><tbody>' + (rows.map(r => '<tr><td>' + esc(String(r.waktu).replace('T',' ').slice(0,16)) + '</td><td>' + esc(r.user) + '</td><td><span class="badge bg-' + (r.aksi==='HAPUS'?'danger':r.aksi==='TAMBAH'?'success':'secondary') + '">' + r.aksi + '</span> ' + esc(r.tabel) + '</td><td>' + esc(r.ref || '') + '</td><td>' + esc(r.alasan || '') + '</td><td><button class="btn btn-sm btn-outline-primary py-0" onclick="auditDetail(\'' + r.id + '\')">Detail</button></td></tr>').join('') || '<tr><td colspan="6" class="text-muted">Belum ada catatan audit. Perubahan data keuangan mulai tercatat sejak v6.30.</td></tr>') + '</tbody></table></div><div class="emp-meta">Maksimal 200 catatan terbaru ditampilkan; 5000 terakhir tersimpan.</div>';
+}
+function auditDetail(id){ const r = DB.load('audit_log').find(x => x.id === id); if (!r) return; alert(r.aksi + ' ' + r.tabel + ' ' + (r.ref || '') + '\nPengguna: ' + r.user + '\nWaktu: ' + r.waktu + '\nAlasan: ' + (r.alasan || '-') + '\nPerangkat: ' + (r.perangkat || '-') + '\n\nSEBELUM:\n' + (r.sebelum || '-') + '\n\nSESUDAH:\n' + (r.sesudah || '-')); }
+function auditExcel(){ const ws = XLSX.utils.json_to_sheet(DB.load('audit_log').map(r => ({Waktu:r.waktu, Pengguna:r.user, Aksi:r.aksi, Tabel:r.tabel, Data:r.ref, Alasan:r.alasan, Sebelum:r.sebelum, Sesudah:r.sesudah, Perangkat:r.perangkat}))), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Audit'); XLSX.writeFile(wb, 'Audit_Transaksi.xlsx'); }
+// ---- Daftar Akun
+function coaMuat(){ const c = DB.get('coa_custom', {}) || {}; Object.keys(c).forEach(k => COA[k] = c[k]); }
+function refreshCoaSelects(){ const opt = Object.keys(COA).sort().map(k => '<option value="' + k + '">' + k + ' ' + COA[k][0] + '</option>').join(''); ['jmD','jmK'].forEach(id => { const e = document.getElementById(id); if (e){ const v = e.value; e.innerHTML = opt; if (v) e.value = v; } }); }
+function renderCoa(){
+  const kel = {1:'Aset',2:'Kewajiban',3:'Ekuitas',4:'Pendapatan',5:'Beban'}, cust = DB.get('coa_custom', {}) || {}, used = new Set(); jurnalSemua().forEach(j => j.lines.forEach(l => used.add(l.a)));
+  document.getElementById('coaOut').innerHTML = '<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Kode</th><th>Nama Akun</th><th>Kelompok</th><th>Saldo Normal</th><th></th></tr></thead><tbody>' + Object.keys(COA).sort().map(k => '<tr><td>' + k + '</td><td>' + esc(COA[k][0]) + (cust[k] ? ' <span class="badge bg-info">tambahan</span>' : '') + '</td><td>' + kel[k[0]] + '</td><td>' + (COA[k][1]==='D'?'Debit':'Kredit') + '</td><td>' + (cust[k] && !used.has(k) && canJurnal() ? '<button class="btn btn-sm btn-outline-danger py-0" onclick="hapusAkun(\'' + k + '\')">Hapus</button>' : '') + '</td></tr>').join('') + '</tbody></table></div><div class="emp-meta">Akun bawaan tidak dapat dihapus. Akun tambahan hanya dapat dihapus jika belum dipakai di jurnal.</div>';
+}
+function tambahAkun(){
+  if (!canJurnal()){ alert('Hanya Super Admin / Bendahara.'); return; }
+  const k = document.getElementById('coaKode').value.trim(), n = document.getElementById('coaNama').value.trim();
+  if (!/^[1-5]\d{3}$/.test(k) || !n){ alert('Kode harus 4 digit diawali 1 (Aset), 2 (Kewajiban), 3 (Ekuitas), 4 (Pendapatan) atau 5 (Beban), dan nama wajib diisi.'); return; }
+  if (COA[k]){ alert('Kode akun ' + k + ' sudah ada.'); return; }
+  const c = DB.get('coa_custom', {}) || {}; c[k] = [n, (k[0]==='1'||k[0]==='5') ? 'D' : 'K']; DB.set('coa_custom', c); COA[k] = c[k];
+  document.getElementById('coaKode').value = ''; document.getElementById('coaNama').value = ''; refreshCoaSelects(); renderCoa();
+}
+function hapusAkun(k){ if (!canJurnal() || !confirm('Hapus akun ' + k + '?')) return; const c = DB.get('coa_custom', {}) || {}; delete c[k]; delete COA[k]; DB.set('coa_custom', c); refreshCoaSelects(); renderCoa(); }
+// ---- Dashboard kesehatan keuangan
+function renderKesehatan(){
+  const sec = document.getElementById('sec-dashboard'); if (!sec) return;
+  let box = document.getElementById('dashKesehatan'); if (!box){ box = document.createElement('div'); box.id = 'dashKesehatan'; box.className = 'mb-3'; sec.insertBefore(box, sec.firstChild); }
+  const all = jurnalSemua(), sa = saldoAkun(null, null, all), bal = a => sa[a] ? sa[a].d - sa[a].k : 0, kr = a => -bal(a);
+  const pin = DB.load('pinjaman'), aktif = pin.filter(p => p.status === 'cair').length, lunas = pin.filter(p => p.status === 'lunas').length, ajuan = pin.filter(p => p.status === 'pengajuan').length;
+  const piutang = bal('1201'), simp = kr('3101') + kr('3102') + kr('2101'), kas = bal('1101'), th = new Date().getFullYear(), lr = labaRugi(th + '-01-01', th + '-12-31', all);
+  const pct = (a, b) => b > 0 ? (Math.round(a / b * 1000) / 10) + '%' : '-';
+  const card = (t, v, f) => '<div class="col-6 col-md-4 col-xl-3"><div class="rounded-3 p-2 h-100" style="background:#f8fafc;border:1px solid #e2e8f0"><div class="small text-muted">' + t + '</div><div class="fw-bold" style="font-size:17px">' + v + '</div><div style="font-size:10.5px;color:#64748b">' + f + '</div></div></div>';
+  const adaAwal = DB.load('jurnal_manual').some(m => !m.pembalikDari && !m.shuTahun);
+  box.innerHTML = '<div class="fw-bold mb-2" style="font-size:14px"><i class="bi bi-heart-pulse me-1"></i> Kesehatan Keuangan Koperasi</div>' + (adaAwal ? '' : '<div class="alert alert-warning py-2" style="font-size:12px">⚠ Belum ada jurnal manual (saldo awal). Angka berbasis jurnal hanya mencakup transaksi yang dicatat di aplikasi, sehingga rasio di bawah belum mencerminkan kondisi sebenarnya.</div>') +
+   '<div class="row g-2">' + card('Pinjaman aktif', aktif, 'jumlah pinjaman berstatus cair') + card('Pengajuan menunggu', ajuan, 'jumlah berstatus pengajuan') + card('Tingkat pelunasan', pct(lunas, aktif + lunas), 'lunas ÷ (aktif + lunas), jumlah pinjaman') +
+   card('Pinjaman ÷ Simpanan', pct(piutang, simp), 'saldo piutang (1201) ÷ simpanan pokok+wajib+sukarela (jurnal)') + card('Rasio kas & bank', pct(kas, simp), 'saldo Kas & Bank (1101) ÷ total simpanan (jurnal)') + card('SHU tahun ' + th + ' (L/R jurnal)', rupiah(lr.shu), 'pendapatan − beban; beban operasional diisi lewat jurnal manual') + card('Rasio tunggakan', 'Belum tersedia', 'butuh data jatuh tempo & pembayaran per jadwal; belum dihitung agar tidak menyesatkan') + '</div>';
+}
+(function(){
+  const ref = document.querySelector('.nav-link-c[data-page="shu"]'), host = document.getElementById('sec-laporan'); if (!ref || !host) return;
+  [['audit','Audit Transaksi','bi-shield-check'],['coa','Daftar Akun','bi-list-columns']].forEach(([p,t,ic]) => { const a = document.createElement('a'); a.className = 'nav-link-c'; a.dataset.page = p; a.innerHTML = '<i class="bi ' + ic + '"></i> ' + t; a.addEventListener('click', () => goPage(p)); ref.parentNode.insertBefore(a, ref.nextSibling); pageTitles[p] = t; });
+  const mk = (id, inner) => { const d = document.createElement('div'); d.className = 'section'; d.id = 'sec-' + id; d.innerHTML = '<div class="panel"><div class="panel-body">' + inner + '</div></div>'; host.parentNode.appendChild(d); };
+  mk('audit', '<div class="d-flex flex-wrap gap-2 align-items-end mb-3"><input id="auQ" class="form-control form-control-sm" placeholder="Cari pengguna / data / alasan" style="max-width:240px" oninput="renderAudit()"><select id="auTbl" class="form-select form-select-sm" style="max-width:170px" onchange="renderAudit()"><option value="">Semua data</option>' + AUDIT_KEYS.map(k => '<option>' + k + '</option>').join('') + '</select><button class="btn btn-sm btn-outline-success" onclick="auditExcel()">Excel</button></div><div id="auOut"></div>');
+  mk('coa', '<div class="d-flex flex-wrap gap-2 align-items-end mb-3"><input id="coaKode" class="form-control form-control-sm" placeholder="Kode 4 digit" style="max-width:130px" maxlength="4"><input id="coaNama" class="form-control form-control-sm" placeholder="Nama akun" style="max-width:260px"><button class="btn btn-sm btn-success" onclick="tambahAkun()">Tambah Akun</button></div><div id="coaOut"></div>');
+  try { coaMuat(); refreshCoaSelects(); AUDIT_KEYS.forEach(audSnap); } catch(e){ console.warn(e); }
+  const _g = goPage; goPage = function(p, n){ _g(p, n); if (p === 'audit') renderAudit(); if (p === 'coa') renderCoa(); if (p === 'dashboard'){ try { renderKesehatan(); } catch(e){ console.warn(e); } } };
+  try { renderKesehatan(); } catch(e){}
+})();
+
+// ============ v6.31 : KLASIFIKASI KAS/BANK & REKONSILIASI BANK ============
+const _sid = (a, b) => String(a) === String(b), _tg = t => String(t.tanggal || '').slice(0,10);
+function klasList(){ const o = []; DB.load('kas_trx').forEach(t => { if (!t.ref) o.push(['kas_trx', t]); }); DB.load('bank_trx').forEach(t => { if (!t.ref) o.push(['bank_trx', t]); }); return o; }
+function updateKlasBadge(){ const a = document.querySelector('.nav-link-c[data-page="klas"]'); if (!a) return; const n = klasList().filter(x => !x[1].akun).length; a.innerHTML = '<i class="bi bi-diagram-3"></i> Klasifikasi Kas/Bank' + (n ? ' <span class="badge bg-danger">' + n + '</span>' : ''); }
+function renderKlas(){
+  const all = klasList(), un = all.filter(x => !x[1].akun).sort((a, b) => _tg(b[1]).localeCompare(_tg(a[1]))).slice(0, 100);
+  const bn = {}; try { bankRows().forEach(b => bn[b.id] = b.nama || b.kode); } catch(e){}
+  const opt = '<option value="">- pilih akun lawan -</option><option value="-">Sudah tercatat di modul lain (abaikan)</option>' + Object.keys(COA).filter(k => k !== '1101').sort().map(k => '<option value="' + k + '">' + k + ' ' + COA[k][0] + '</option>').join('');
+  document.getElementById('klasOut').innerHTML = '<div class="alert alert-warning py-2" style="font-size:12px">Beri akun lawan pada penerimaan/pengeluaran kas & bank agar masuk jurnal. <b>Jangan</b> klasifikasikan penerimaan simpanan atau angsuran yang sudah dicatat di modul Simpanan/Pinjaman (pilih &quot;abaikan&quot;), supaya tidak tercatat ganda. Transfer kas↔bank tidak perlu (otomatis dilewati).</div><div class="mb-2" style="font-size:13px">Belum diklasifikasi: <b>' + all.filter(x => !x[1].akun).length + '</b> · Sudah: <b>' + all.filter(x => x[1].akun).length + '</b></div><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Tanggal</th><th>Sumber</th><th>Keterangan</th><th class="text-end">Jumlah</th><th>Akun lawan</th><th></th></tr></thead><tbody>' + (un.map(([k, t]) => '<tr><td>' + esc(_tg(t)) + '</td><td>' + (k === 'kas_trx' ? 'Kas' : 'Bank ' + esc(String(bn[t.bankId] || ''))) + '</td><td>' + esc(t.ket || '') + ' <span class="badge bg-' + (t.trx === 'masuk' ? 'success' : 'danger') + '">' + t.trx + '</span></td><td class="text-end">' + rupiah(t.jumlah) + '</td><td><select id="klas_' + t.id + '" class="form-select form-select-sm" style="min-width:200px">' + opt + '</select></td><td><button class="btn btn-sm btn-primary py-0" onclick="klasSimpan(\'' + k + '\',\'' + t.id + '\')">Simpan</button></td></tr>').join('') || '<tr><td colspan="6" class="text-muted">Semua transaksi sudah diklasifikasi.</td></tr>') + '</tbody></table></div>';
+}
+function klasSimpan(k, id){
+  if (!canJurnal()){ alert('Hanya Super Admin / Bendahara.'); return; }
+  const v = document.getElementById('klas_' + id).value; if (!v){ alert('Pilih akun lawan terlebih dahulu.'); return; }
+  const l = DB.load(k), t = l.find(x => _sid(x.id, id)); if (!t) return; t.akun = v;
+  window._auditReason = 'Klasifikasi akun lawan ' + v; try { DB.save(k, l); } finally { window._auditReason = ''; } renderKlas(); updateKlasBadge();
+}
+function renderRekon(){
+  const bs = bankRows(), sel = document.getElementById('rkBank'), out = document.getElementById('rkOut');
+  if (!bs.length){ out.innerHTML = '<div class="text-muted">Belum ada rekening bank.</div>'; return; }
+  if (!sel.options.length) sel.innerHTML = bs.map(b => '<option value="' + b.id + '">' + esc(b.nama || b.kode || '') + ' ' + esc(b.rek || '') + '</option>').join('');
+  const tgl = document.getElementById('rkTgl').value || todayStr(), sk = Math.round(+document.getElementById('rkSaldo').value || 0), b = bs.find(x => _sid(x.id, sel.value)); if (!b) return;
+  const tr = bankTrxAll().filter(t => _sid(t.bankId, b.id) && _tg(t) <= tgl).sort((x, y) => _tg(x).localeCompare(_tg(y)));
+  const awal = +b.saldo || 0, net = a => a.reduce((z, t) => z + sgn(t), 0), buku = awal + net(tr), cocok = tr.filter(t => t.rekon), belum = tr.filter(t => !t.rekon), exp = awal + net(cocok), sel2 = sk - exp;
+  out.innerHTML = '<table class="table table-sm" style="max-width:520px"><tbody><tr><td>Saldo awal rekening</td><td class="text-end">' + rupiah(awal) + '</td></tr><tr><td>Saldo buku (semua transaksi s/d ' + tgl + ')</td><td class="text-end">' + rupiah(buku) + '</td></tr><tr><td>Transaksi belum muncul di rekening koran (' + belum.length + ')</td><td class="text-end">' + rupiah(net(belum)) + '</td></tr><tr><td>Saldo koran yang diharapkan (awal + transaksi dicentang)</td><td class="text-end">' + rupiah(exp) + '</td></tr><tr><td>Saldo rekening koran (input)</td><td class="text-end">' + rupiah(sk) + '</td></tr><tr class="fw-bold"><td>Selisih</td><td class="text-end">' + rupiah(sel2) + '</td></tr></tbody></table>' + (sk ? '<div class="alert ' + (sel2 === 0 ? 'alert-success' : 'alert-danger') + ' py-2" style="font-size:12px">' + (sel2 === 0 ? 'Rekonsiliasi cocok.' : 'Ada selisih ' + rupiah(Math.abs(sel2)) + '. Periksa transaksi di koran yang belum tercatat, salah nominal, atau biaya admin bank (gunakan tombol Catat Biaya Admin).') + '</div>' : '<div class="emp-meta mb-2">Isi saldo rekening koran untuk melihat selisih.</div>') + '<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Cocok</th><th>Tanggal</th><th>Keterangan</th><th class="text-end">Masuk</th><th class="text-end">Keluar</th></tr></thead><tbody>' + tr.map(t => '<tr><td><input type="checkbox" ' + (t.rekon ? 'checked ' : '') + 'onchange="rekonToggle(\'' + t.id + '\',this.checked)"></td><td>' + esc(_tg(t)) + '</td><td>' + esc(t.ket || '') + '</td><td class="text-end">' + (t.trx === 'masuk' ? rupiah(t.jumlah) : '') + '</td><td class="text-end">' + (t.trx === 'keluar' ? rupiah(t.jumlah) : '') + '</td></tr>').join('') + '</tbody></table></div>';
+}
+function rekonToggle(id, on){
+  if (!canJurnal()){ alert('Hanya Super Admin / Bendahara.'); renderRekon(); return; }
+  const l = bankTrxAll(), t = l.find(x => _sid(x.id, id)); if (!t) return;
+  if (on) t.rekon = document.getElementById('rkTgl').value || todayStr(); else delete t.rekon;
+  window._auditReason = on ? 'Rekonsiliasi: cocok dengan rekening koran' : 'Rekonsiliasi: dibatalkan'; try { DB.save('bank_trx', l); } finally { window._auditReason = ''; } renderRekon();
+}
+function rekonAdmin(){
+  if (!canJurnal()){ alert('Hanya Super Admin / Bendahara.'); return; }
+  const bs = bankRows(), b = bs.find(x => _sid(x.id, document.getElementById('rkBank').value)); if (!b) return;
+  const j = Math.round(+prompt('Jumlah biaya admin bank (Rp):') || 0); if (j <= 0) return;
+  const tgl = document.getElementById('rkTgl').value || todayStr(), l = bankTrxAll();
+  l.push({id:uid(), no:noTrx('BK'), tanggal:tgl, bankId:b.id, trx:'keluar', jumlah:j, ket:'Biaya admin bank', user:currentUser.username, akun:'5102'});
+  window._auditReason = 'Biaya admin bank (rekonsiliasi)'; try { DB.save('bank_trx', l); } finally { window._auditReason = ''; } renderRekon();
+}
+(function(){
+  const ref = document.querySelector('.nav-link-c[data-page="coa"]'), host = document.getElementById('sec-laporan'); if (!ref || !host) return;
+  [['rekon','Rekonsiliasi Bank','bi-bank2'],['klas','Klasifikasi Kas/Bank','bi-diagram-3']].forEach(([p,t,ic]) => { const a = document.createElement('a'); a.className = 'nav-link-c'; a.dataset.page = p; a.innerHTML = '<i class="bi ' + ic + '"></i> ' + t; a.addEventListener('click', () => goPage(p)); ref.parentNode.insertBefore(a, ref.nextSibling); pageTitles[p] = t; });
+  const mk = (id, inner) => { const d = document.createElement('div'); d.className = 'section'; d.id = 'sec-' + id; d.innerHTML = '<div class="panel"><div class="panel-body">' + inner + '</div></div>'; host.parentNode.appendChild(d); };
+  mk('klas', '<div id="klasOut"></div>');
+  mk('rekon', '<div class="d-flex flex-wrap gap-2 align-items-end mb-3"><select id="rkBank" class="form-select form-select-sm" style="max-width:240px" onchange="renderRekon()"></select><div><label class="form-label mb-1" style="font-size:12px">Tanggal rekening koran</label><input type="date" id="rkTgl" class="form-control form-control-sm" onchange="renderRekon()"></div><div><label class="form-label mb-1" style="font-size:12px">Saldo rekening koran</label><input type="number" id="rkSaldo" class="form-control form-control-sm" style="width:160px" oninput="renderRekon()"></div><button class="btn btn-sm btn-outline-secondary" onclick="rekonAdmin()">Catat Biaya Admin Bank</button></div><div id="rkOut"></div>');
+  const _g = goPage; goPage = function(p, n){ _g(p, n); if (p === 'klas') renderKlas(); if (p === 'rekon') renderRekon(); try { updateKlasBadge(); } catch(e){} };
+  try { updateKlasBadge(); } catch(e){}
+})();
+
+// ============ v6.32 : ARUS KAS PER AKTIVITAS & SIDEBAR TERKELOMPOK ============
+function kelArusKas(a){ if (a[0] === '4' || a[0] === '5' || a === '1201' || ['2202','2203','2204','2205','2206'].includes(a)) return 'op'; if (a[0] === '2' || a[0] === '3') return 'dana'; return 'inv'; }
+function renderArusKas(){
+  const [d, e] = jrRange(), all = jurnalSemua(), el = document.getElementById('jrOut'), pv = new Date(d + 'T00:00:00'); pv.setDate(pv.getDate() - 1);
+  const awalS = saldoAkun('', pv.toISOString().slice(0,10), all)['1101'], awal = awalS ? awalS.d - awalS.k : 0, akS = saldoAkun('', e, all)['1101'], akhirJ = akS ? akS.d - akS.k : 0;
+  const g = {op:{}, inv:{}, dana:{}};
+  all.forEach(j => { if (j.tgl < d || j.tgl > e || !j.lines.some(l => l.a === '1101')) return; j.lines.forEach(l => { if (l.a === '1101') return; const o = g[kelArusKas(l.a)]; o[l.a] = (o[l.a] || 0) + (l.k - l.d); }); });
+  const sec = (judul, o) => { const ks = Object.keys(o).sort(), tot = ks.reduce((z, k) => z + o[k], 0); return {tot, html: '<tr class="table-light fw-bold"><td colspan="2">' + judul + '</td></tr>' + (ks.map(k => '<tr><td class="ps-4">' + k + ' ' + (COA[k] ? COA[k][0] : '') + '</td><td class="text-end">' + rupiah(o[k]) + '</td></tr>').join('') || '<tr><td class="ps-4 text-muted" colspan="2">tidak ada</td></tr>') + '<tr class="fw-bold"><td>Arus kas bersih ' + judul.toLowerCase() + '</td><td class="text-end">' + rupiah(tot) + '</td></tr>'}; };
+  const a = sec('Aktivitas Operasional', g.op), b = sec('Aktivitas Investasi', g.inv), c = sec('Aktivitas Pendanaan', g.dana), net = a.tot + b.tot + c.tot, akhir = awal + net;
+  el.innerHTML = '<table class="table table-sm" style="max-width:620px"><tbody>' + a.html + b.html + c.html + '<tr class="table-success fw-bold"><td>Kenaikan (penurunan) kas & bank</td><td class="text-end">' + rupiah(net) + '</td></tr><tr><td>Saldo kas & bank awal periode</td><td class="text-end">' + rupiah(awal) + '</td></tr><tr class="fw-bold"><td>Saldo kas & bank akhir periode</td><td class="text-end">' + rupiah(akhir) + '</td></tr></tbody></table>' + (Math.abs(akhir - akhirJ) < 1 ? '' : '<div class="alert alert-danger py-2" style="font-size:12px">Saldo akhir arus kas (' + rupiah(akhir) + ') berbeda dari saldo akun 1101 (' + rupiah(akhirJ) + '). Periksa jurnal.</div>') + '<div class="emp-meta">Penerimaan positif, pengeluaran negatif. Operasional: pendapatan, beban, pinjaman anggota, dana pengurus/pendidikan/sosial/karyawan/PDK. Pendanaan: simpanan pokok/wajib/sukarela, dana cadangan, SHU anggota. Investasi: aset lain. Hanya mencakup transaksi yang sudah menjadi jurnal (kas/bank yang belum diklasifikasi dan saldo awal manual ikut sesuai jurnalnya). Sesuaikan pengelompokan dengan akuntan.</div>';
+}
+(function(){ const _rj = renderJurnal; renderJurnal = function(mode){ if (mode === 'aruskas' || (!mode && _jrMode === 'aruskas')){ _jrMode = 'aruskas'; renderArusKas(); return; } _rj(mode); }; })();
+function updateNavSec(){ document.querySelectorAll('.sidebar-nav .nav-sec').forEach(h => { let n = h.nextElementSibling, vis = false; while (n && !n.classList.contains('nav-sec')){ if (n.offsetParent !== null || (n.style.display !== 'none' && getComputedStyle(n).display !== 'none')) vis = true; n = n.nextElementSibling; } h.style.display = vis ? '' : 'none'; }); }
+(function(){
+  const lr = document.querySelector('#sec-jurnal button[onclick="renderJurnal(\'lr\')"]');
+  if (lr){ const b = document.createElement('button'); b.className = 'btn btn-sm btn-outline-primary'; b.textContent = 'Arus Kas (Aktivitas)'; b.setAttribute('onclick', "renderJurnal('aruskas')"); lr.after(b); }
+  const nav = document.querySelector('.sidebar-nav'); if (!nav) return;
+  const G = [['Utama',['dashboard']],['Keanggotaan',['anggota','profilpiutang','keluar']],['Simpanan',['simpanan','sukarela','tabungan']],['Pinjaman',['pinjaman','persetujuan','pencairan','angsuran','jadwal','batas','histori621']],['Payroll',['payroll','potongwajib']],['Keuangan',['kastrx','banktrx','bank','donasi','aruskas']],['Akuntansi',['coa','jurnal','klas','rekon','laporan']],['SHU',['shu']],['Pengawasan',['audit','logs']],['Pengaturan',['users','pengaturan','pengumuman']]];
+  const links = {}; nav.querySelectorAll('.nav-link-c').forEach(a => links[a.dataset.page] = a); const used = new Set();
+  nav.querySelectorAll('.nav-sec').forEach(h => h.remove());
+  const add = (t, pages) => { const ls = pages.filter(p => links[p] && !used.has(p)); if (!ls.length) return; const h = document.createElement('div'); h.className = 'nav-sec'; h.textContent = t; nav.appendChild(h); ls.forEach(p => { used.add(p); nav.appendChild(links[p]); }); };
+  G.forEach(([t, p]) => add(t, p)); add('Lainnya', Object.keys(links).filter(p => !used.has(p)));
+  const _g = goPage; goPage = function(p, n){ _g(p, n); try { updateNavSec(); } catch(e){} };
+  try { updateNavSec(); } catch(e){}
+})();
+
+// ============ v6.33 : PEMBATALAN KAS/BANK (PEMBALIK) & GRAFIK DASHBOARD ============
+function batalTrx(tabel, id){
+  if (!canJurnal()){ alert('Hanya Super Admin / Bendahara yang dapat membatalkan transaksi.'); return; }
+  const mine = DB.load(tabel), t = mine.find(x => _sid(x.id, id)); if (!t) return;
+  if (t.batalDari){ alert('Ini sudah merupakan transaksi pembatalan.'); return; }
+  const other = tabel === 'kas_trx' ? 'bank_trx' : 'kas_trx', ol = DB.load(other), pair = t.ref ? ol.find(x => _sid(x.id, t.ref)) : null;
+  if (mine.some(x => _sid(x.batalDari, id)) || (pair && ol.some(x => _sid(x.batalDari, pair.id)))){ alert('Transaksi ini sudah dibatalkan.'); return; }
+  const alasan = (prompt('Alasan membatalkan ' + t.no + ' (wajib diisi).' + (pair ? '\nPasangan transfer kas↔bank ikut dibalik.' : '') + '\nTransaksi tidak dihapus; dibuat transaksi pembalik bertanggal hari ini:') || '').trim(); if (!alasan) return;
+  const opp = x => x.trx === 'masuk' ? 'keluar' : 'masuk', tgl = todayStr(), u = currentUser.username;
+  const r1 = {id:uid(), no:noTrx(tabel === 'kas_trx' ? 'KS' : 'BK'), tanggal:tgl, trx:opp(t), jumlah:t.jumlah, ket:'Pembatalan ' + t.no + ': ' + alasan, user:u, batalDari:t.id};
+  if (tabel === 'bank_trx') r1.bankId = t.bankId; if (t.akun) r1.akun = t.akun; if (t.bankId && tabel === 'kas_trx') r1.bankId = t.bankId;
+  let r2 = null;
+  if (pair){ r2 = {id:uid() + 1, no:noTrx(other === 'kas_trx' ? 'KS' : 'BK'), tanggal:tgl, trx:opp(pair), jumlah:pair.jumlah, ket:'Pembatalan ' + pair.no + ': ' + alasan, user:u, batalDari:pair.id, ref:r1.id}; if (pair.bankId) r2.bankId = pair.bankId; r1.ref = r2.id; }
+  window._auditReason = 'Pembatalan transaksi: ' + alasan;
+  try { mine.push(r1); DB.save(tabel, mine); if (r2){ ol.push(r2); DB.save(other, ol); } } finally { window._auditReason = ''; }
+  try { renderKasTrx(); renderBankTrx(); renderBank(); loadDashboard(); } catch(e){}
+  toast('✅ Transaksi dibatalkan dengan transaksi pembalik.');
+}
+hapusKasTrx = function(id){ batalTrx('kas_trx', id); };
+hapusBankTrx = function(id){ batalTrx('bank_trx', id); };
+var _dc = {};
+function renderGrafik(){
+  const sec = document.getElementById('sec-dashboard'); if (!sec || typeof Chart === 'undefined') return;
+  let box = document.getElementById('dashGrafik');
+  if (!box){ box = document.createElement('div'); box.id = 'dashGrafik'; box.className = 'mb-3'; const k = document.getElementById('dashKesehatan'); sec.insertBefore(box, k ? k.nextSibling : sec.firstChild);
+    box.innerHTML = '<div class="fw-bold mb-2" style="font-size:14px"><i class="bi bi-bar-chart me-1"></i> Analisis Pinjaman & Simpanan</div><div class="row g-3">' + [['gPinj','Pinjaman dicairkan vs angsuran diterima (12 bulan)'],['gPJ','Angsuran: pokok vs jasa (12 bulan)'],['gWajib','Pertumbuhan simpanan wajib (akumulasi)'],['gJenis','Estimasi sisa piutang per jenis pinjaman'],['gDept','Simpanan per departemen']].map(x => '<div class="col-12 col-xl-6"><div class="rounded-3 p-2" style="background:#fff;border:1px solid #e2e8f0"><div class="small fw-bold mb-1">' + x[1] + '</div><div style="height:230px"><canvas id="' + x[0] + '"></canvas></div></div></div>').join('') + '<div class="col-12 col-xl-6"><div class="rounded-3 p-2 h-100" style="background:#fff;border:1px solid #e2e8f0"><div class="small fw-bold mb-1">5 anggota dengan simpanan tertinggi</div><div id="gTop"></div></div></div></div><div class="emp-meta mt-1">Berdasarkan transaksi yang tercatat di aplikasi. Sisa piutang per jenis adalah estimasi (pencairan − pokok terbayar yang tercatat), bukan saldo pembukuan.</div>';
+  }
+  const now = new Date(), ms = []; for (let i = 11; i >= 0; i--){ const d = new Date(now.getFullYear(), now.getMonth() - i, 1); ms.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); }
+  const idx = new Map(ms.map((m, i) => [m, i])), z = () => ms.map(() => 0), cair = z(), ang = z(), pk = z(), jj = z(), wj = z(), ym = v => String(v || '').slice(0, 7);
+  const pins = DB.load('pinjaman'), angs = DB.load('angsuran'), mut = DB.load('mutasi'), ags = DB.load('anggota');
+  pins.forEach(p => { if (p.status !== 'cair' && p.status !== 'lunas') return; const i = idx.get(ym(p.tanggalCair || p.tanggal)); if (i !== undefined) cair[i] += +p.jumlah || 0; });
+  const paid = {}; angs.forEach(x => { paid[x.pinjamanId] = (paid[x.pinjamanId] || 0) + (+x.pokok || 0); const i = idx.get(ym(x.tanggal)); if (i !== undefined){ ang[i] += +x.total || 0; pk[i] += +x.pokok || 0; jj[i] += +x.bunga || 0; } });
+  let wb = 0; const modal = {};
+  mut.forEach(m => { const sg = m.trx === 'setor' ? 1 : -1, v = sg * (+m.jumlah || 0); if (_smap[m.jenis]) modal[m.anggotaId] = (modal[m.anggotaId] || 0) + v; if (m.jenis === 'wajib' || m.jenis === 'wajib_awal'){ const mm = ym(m.tanggal); if (mm < ms[0]) wb += v; else { const i = idx.get(mm); if (i !== undefined) wj[i] += v; } } });
+  let run = wb; const wCum = wj.map(v => (run += v));
+  const jenis = {}; pins.forEach(p => { if (p.status === 'cair'){ const sisa = Math.max(0, (+p.jumlah || 0) - (paid[p.id] || 0)); if (sisa) jenis[p.jenis || 'lainnya'] = (jenis[p.jenis || 'lainnya'] || 0) + sisa; } });
+  const dept = {}, rank = []; ags.forEach(a => { const v = modal[a.id] || 0; if (a.status === 'keluar' || v <= 0) return; dept[a.dept || 'Tanpa departemen'] = (dept[a.dept || 'Tanpa departemen'] || 0) + v; rank.push([a, v]); });
+  const dk = Object.keys(dept).sort((a, b) => dept[b] - dept[a]).slice(0, 8), jk = Object.keys(jenis);
+  document.getElementById('gTop').innerHTML = '<table class="table table-sm mb-0"><tbody>' + (rank.sort((a, b) => b[1] - a[1]).slice(0, 5).map(([a, v], i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(a.nama || '') + '</td><td class="text-end">' + rupiah(v) + '</td></tr>').join('') || '<tr><td class="text-muted">Belum ada data.</td></tr>') + '</tbody></table>';
+  const jt = v => (v / 1e6).toLocaleString('id-ID') + ' jt', col = ['#1d4ed8','#0f9d58','#f59e0b','#dc2626','#7c3aed','#0891b2','#64748b','#be185d'];
+  const mkc = (id, cfg) => { if (_dc[id]) _dc[id].destroy(); const cv = document.getElementById(id); if (cv) _dc[id] = new Chart(cv, cfg); };
+  const opt = (stack, horiz) => ({responsive:true, maintainAspectRatio:false, indexAxis:horiz ? 'y' : 'x', plugins:{legend:{labels:{boxWidth:10, font:{size:11}}}, tooltip:{callbacks:{label:c => (c.dataset.label ? c.dataset.label + ': ' : '') + rupiah(c.parsed.y !== undefined && !horiz ? c.parsed.y : (c.parsed.x !== undefined ? c.parsed.x : c.parsed))}}}, scales:{x:{stacked:!!stack, ticks:horiz ? {callback:jt} : {}}, y:{stacked:!!stack, ticks:horiz ? {} : {callback:jt}}}});
+  mkc('gPinj', {type:'bar', data:{labels:ms, datasets:[{label:'Dicairkan', data:cair, backgroundColor:col[0]}, {label:'Angsuran diterima', data:ang, backgroundColor:col[1]}]}, options:opt()});
+  mkc('gPJ', {type:'bar', data:{labels:ms, datasets:[{label:'Pokok', data:pk, backgroundColor:col[0]}, {label:'Jasa', data:jj, backgroundColor:col[2]}]}, options:opt(true)});
+  mkc('gWajib', {type:'line', data:{labels:ms, datasets:[{label:'Simpanan wajib', data:wCum, borderColor:col[1], backgroundColor:col[1], tension:.25}]}, options:opt()});
+  mkc('gJenis', {type:'doughnut', data:{labels:jk, datasets:[{data:jk.map(k => jenis[k]), backgroundColor:col}]}, options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'right', labels:{boxWidth:10, font:{size:11}}}, tooltip:{callbacks:{label:c => c.label + ': ' + rupiah(c.parsed)}}}}});
+  mkc('gDept', {type:'bar', data:{labels:dk, datasets:[{label:'Simpanan', data:dk.map(k => dept[k]), backgroundColor:col[0]}]}, options:opt(false, true)});
+}
+(function(){ const _g = goPage; goPage = function(p, n){ _g(p, n); if (p === 'dashboard'){ try { renderGrafik(); } catch(e){ console.warn(e); } } }; try { renderGrafik(); } catch(e){} })();
 </script>
 <script>
 // Muat data dari Supabase dulu, baru jalankan aplikasi
