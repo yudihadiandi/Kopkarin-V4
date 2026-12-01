@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.27', APP_BUILD = '2026-11-30';
+const APP_VERSION = '6.28', APP_BUILD = '2026-11-30';
 const APP_CHANGELOG = [
+  ['6.28', '2026-12-01', 'Perbaikan data hilang/Gagal sync: penyimpanan lokal penuh (QuotaExceeded) tidak lagi menggagalkan muat data cloud. Kunci besar (>1,2 MB) dan kunci yang gagal ditulis disimpan di memori + cloud; info penyimpanan di lencana sinkronisasi'],
   ['6.27', '2026-11-30', 'Koreksi Pembagian SHU: persentase tingkat 1 (Dana SHU Anggota, Cadangan, Pengurus, Karyawan, Sosial, Pendidikan, PDK = 100% dari SHU) dan tingkat 2 (Dana Simpanan Wajib + Dana Partisipasi Anggota = 100% dari Dana SHU Anggota). Perbaikan tampilan HTML menu SHU'],
   ['6.26', '2026-11-30', 'Pembagian SHU disesuaikan: Dana SHU Anggota (Dana Simpanan Wajib + Dana Partisipasi Anggota), Dana Cadangan, Pengurus, Karyawan, Sosial, Pendidikan, PDK. Profil Piutang Anggota menampilkan Total Simpanan Wajib'],
   ['6.25', '2026-11-30', 'Modul Jurnal & Buku Besar (jurnal otomatis dari simpanan, pencairan, angsuran + jurnal manual berpasangan, neraca saldo, laba rugi) dan modul Pembagian SHU (persentase sesuai AD/ART, per anggota, Excel, posting jurnal penutup & alokasi). Dikunci oleh Tutup Buku'],
@@ -86,6 +87,23 @@ const SYNC = (function(){
   } catch(e) { sdkError = e.message || String(e); }
 
   const pending = Object.create(null);
+  const mem = new Map(); let quotaWarned = false;
+  function lsSet(k, value){
+    let js; try { js = JSON.stringify(value); } catch(e){ return false; }
+    if (js.length > 1200000){ mem.set(k, value); try { localStorage.removeItem(P+k); } catch(e){} return false; }
+    try { localStorage.setItem(P+k, js); mem.delete(k); return true; }
+    catch(e){
+      mem.set(k, value);
+      if (!quotaWarned){ quotaWarned = true; try { if (typeof toast === 'function') toast('⚠ Penyimpanan perangkat penuh. Data tetap disimpan di cloud (Supabase).'); } catch(_){} }
+      return false;
+    }
+  }
+  function storageInfo(){
+    let t = 0; const big = [];
+    try { for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i), n = (localStorage.getItem(k) || '').length; t += n; if (k.startsWith(P)) big.push([k.slice(P.length), n]); } } catch(e){}
+    big.sort((a,b) => b[1]-a[1]);
+    return '\nPenyimpanan lokal: ' + Math.round(t/1024) + ' KB (batas sekitar 5000 KB)\nTerbesar: ' + big.slice(0,3).map(x => x[0] + ' ' + Math.round(x[1]/1024) + 'KB').join(', ') + (mem.size ? '\nHanya di memori: ' + Array.from(mem.keys()).join(', ') : '');
+  }
   let timer = null, state = client ? 'connecting' : 'local', stateMsg = sdkError;
   let flushPromise = null, retryDelay = RETRY_BASE_MS, lastSuccess = null, lastError = null;
 
@@ -98,7 +116,7 @@ const SYNC = (function(){
         alert('Status Supabase: ' + (state==='ok'?'Tersinkron':state==='connecting'?'Menghubungkan':state==='local'?'Mode lokal':'Gagal sync') +
           '\nPesan: ' + (stateMsg || '-') + '\nData menunggu sync: ' + queued +
           '\nSync terakhir berhasil: ' + (lastSuccess ? new Date(lastSuccess).toLocaleString('id-ID') : 'Belum ada') +
-          '\nKegagalan terakhir: ' + (lastError || '-'));
+          '\nKegagalan terakhir: ' + (lastError || '-') + storageInfo());
       };
       b.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:99999;font:600 11px system-ui,sans-serif;padding:4px 10px;border-radius:20px;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer';
       document.body.appendChild(b);
@@ -166,7 +184,8 @@ const SYNC = (function(){
         offset+=pageSize;
       }
       if(all.length){
-        all.forEach(r=>{ if(r && typeof r.key==='string') localStorage.setItem(P+r.key,JSON.stringify(r.value)); });
+        all = all.filter(r => r && typeof r.key==='string'); const _sz = r => { try { return JSON.stringify(r.value).length; } catch(e){ return 0; } }; all.sort((a,b) => _sz(b) - _sz(a));
+        all.forEach(r => { lsSet(r.key, r.value); if (typeof _kopDBCache !== 'undefined') _kopDBCache.delete(r.key); });
       } else {
         // Hanya saat tabel cloud benar-benar kosong, migrasikan cache lokal ke cloud.
         const rows=[];
@@ -201,19 +220,19 @@ const SYNC = (function(){
     try{
       const {data,error}=await client.from('kv_store').select('value').eq('key',k).maybeSingle();
       if(error) throw error;
-      if(data && data.value!==undefined){localStorage.setItem(P+k,JSON.stringify(data.value));return true;}
+      if(data && data.value!==undefined){lsSet(k,data.value); if (typeof _kopDBCache !== 'undefined') _kopDBCache.delete(k); return true;}
       return false;
     }catch(e){lastError=e.message||String(e);console.warn('pull gagal',k,e);return false;}
   }
   addEventListener('pagehide',()=>{ if(client && Object.keys(pending).length) flush().catch(()=>{}); });
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden' && Object.keys(pending).length) flush().catch(()=>{});});
   addEventListener('online',()=>{if(client){retryDelay=RETRY_BASE_MS;flush().catch(()=>{});}});
-  return {push,flush,hydrate,wipe,pull,paint,enabled:!!client,getStatus:()=>({state,stateMsg,pending:Object.keys(pending).length,lastSuccess,lastError})};
+  return {push,flush,hydrate,wipe,pull,paint,mem,lsSet,storageInfo,enabled:!!client,getStatus:()=>({state,stateMsg,pending:Object.keys(pending).length,lastSuccess,lastError})};
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.27 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.27">
+<title>KOPKARIN v6.28 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.28">
 <!-- KOPKARIN v6.6 build 2026-11-26 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -2050,10 +2069,10 @@ function hitungMasaKerja(tglMasuk){
 // Cache memori: hindari JSON.parse berulang pada data besar setiap render.
 const _kopDBCache = new Map();
 const DB = {
-  load(k){ if (_kopDBCache.has(k)) return _kopDBCache.get(k); try { const v=JSON.parse(localStorage.getItem('kopkarin_'+k) || '[]'); _kopDBCache.set(k,v); return v; } catch(e){ _kopDBCache.set(k,[]); return _kopDBCache.get(k); } },
-  save(k,v){ if (roBlock(k)) return; if (typeof lockBlock==='function' && lockBlock(k,v)) return; try { notifDiff(k, v); } catch(e){} try { localStorage.setItem('kopkarin_'+k, JSON.stringify(v)); _kopDBCache.set(k,v); } catch(e){ SYNC.push(k,v); throw e; } SYNC.push(k,v); },
-  get(k,d){ if (_kopDBCache.has(k)) return _kopDBCache.get(k); const raw=localStorage.getItem('kopkarin_'+k); let v=d; if(raw){try{v=JSON.parse(raw);}catch(e){v=d;}} _kopDBCache.set(k,v); return v; },
-  set(k,v){ if (roBlock(k)) return; try { notifDiff(k, v); } catch(e){} localStorage.setItem('kopkarin_'+k, JSON.stringify(v)); _kopDBCache.set(k,v); SYNC.push(k,v); }
+  load(k){ if (SYNC.mem.has(k)) return SYNC.mem.get(k); if (_kopDBCache.has(k)) return _kopDBCache.get(k); try { const v=JSON.parse(localStorage.getItem('kopkarin_'+k) || '[]'); _kopDBCache.set(k,v); return v; } catch(e){ _kopDBCache.set(k,[]); return _kopDBCache.get(k); } },
+  save(k,v){ if (roBlock(k)) return; if (typeof lockBlock==='function' && lockBlock(k,v)) return; try { notifDiff(k, v); } catch(e){} SYNC.lsSet(k,v); _kopDBCache.set(k,v); SYNC.push(k,v); },
+  get(k,d){ if (SYNC.mem.has(k)) return SYNC.mem.get(k); if (_kopDBCache.has(k)) return _kopDBCache.get(k); const raw=localStorage.getItem('kopkarin_'+k); let v=d; if(raw){try{v=JSON.parse(raw);}catch(e){v=d;}} _kopDBCache.set(k,v); return v; },
+  set(k,v){ if (roBlock(k)) return; try { notifDiff(k, v); } catch(e){} SYNC.lsSet(k,v); _kopDBCache.set(k,v); SYNC.push(k,v); }
 };
 
 // kolom tabel potongan payroll (dipakai layar, PDF, Excel, print, CSV)
