@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.28', APP_BUILD = '2026-11-30';
+const APP_VERSION = '6.29', APP_BUILD = '2026-11-30';
 const APP_CHANGELOG = [
+  ['6.29', '2026-12-01', 'Anti data hilang: gabung data per id (3-arah) sebelum kirim ke cloud sehingga input beberapa perangkat tidak saling menimpa; antrean kirim disimpan permanen dan digabung saat muat ulang; perbaikan bug antrean terhapus saat simpan berulang; kirim keepalive & peringatan sebelum tutup tab'],
   ['6.28', '2026-12-01', 'Perbaikan data hilang/Gagal sync: penyimpanan lokal penuh (QuotaExceeded) tidak lagi menggagalkan muat data cloud. Kunci besar (>1,2 MB) dan kunci yang gagal ditulis disimpan di memori + cloud; info penyimpanan di lencana sinkronisasi'],
   ['6.27', '2026-11-30', 'Koreksi Pembagian SHU: persentase tingkat 1 (Dana SHU Anggota, Cadangan, Pengurus, Karyawan, Sosial, Pendidikan, PDK = 100% dari SHU) dan tingkat 2 (Dana Simpanan Wajib + Dana Partisipasi Anggota = 100% dari Dana SHU Anggota). Perbaikan tampilan HTML menu SHU'],
   ['6.26', '2026-11-30', 'Pembagian SHU disesuaikan: Dana SHU Anggota (Dana Simpanan Wajib + Dana Partisipasi Anggota), Dana Cadangan, Pengurus, Karyawan, Sosial, Pendidikan, PDK. Profil Piutang Anggota menampilkan Total Simpanan Wajib'],
@@ -70,7 +71,7 @@ const SYNC = (function(){
     }
     const timerId = setTimeout(() => { timedOut = true; controller.abort(); }, SUPABASE_TIMEOUT_MS);
     try {
-      return await fetch(url, {...options, signal:controller.signal});
+      return await fetch(url, {...options, signal:controller.signal, keepalive: (typeof options.body==='string' && options.body.length < 60000)});
     } catch (e) {
       if (timedOut) throw new Error('Waktu koneksi Supabase habis (15 detik). Periksa internet atau status project.');
       throw e;
@@ -88,6 +89,28 @@ const SYNC = (function(){
 
   const pending = Object.create(null);
   const mem = new Map(); let quotaWarned = false;
+  const ver = Object.create(null), base = Object.create(null);
+  const isIdArr = a => Array.isArray(a) && a.length > 0 && a.every(x => x && typeof x === 'object' && x.id !== undefined && x.id !== null);
+  function setBase(k, v){ if (isIdArr(v)){ const m = new Map(); v.forEach(x => m.set(x.id, JSON.stringify(x))); base[k] = m; } else delete base[k]; }
+  function merge3(bm, local, cloud){
+    const L = new Map(local.map(x => [x.id, x])), out = new Map(cloud.map(x => [x.id, x]));
+    L.forEach((x, id) => { const bj = bm.get(id); if (bj === undefined || bj !== JSON.stringify(x)) out.set(id, x); });
+    bm.forEach((bj, id) => { if (!L.has(id)) out.delete(id); });
+    return Array.from(out.values());
+  }
+  function union(cloud, local){ const out = new Map(cloud.map(x => [x.id, x])); local.forEach(x => out.set(x.id, x)); return Array.from(out.values()); }
+  function savePQ(){ try { const ks = Object.keys(pending); if (ks.length) localStorage.setItem('kop_pq', JSON.stringify(ks)); else localStorage.removeItem('kop_pq'); } catch(e){} }
+  function applyLocal(k, merged){
+    const cur = mem.has(k) ? mem.get(k) : (typeof _kopDBCache !== 'undefined' && _kopDBCache.has(k) ? _kopDBCache.get(k) : null);
+    if (Array.isArray(cur)){ cur.length = 0; merged.forEach(x => cur.push(x)); lsSet(k, cur); } else { lsSet(k, merged); if (typeof _kopDBCache !== 'undefined') _kopDBCache.delete(k); }
+  }
+  async function prepare(k, v){
+    if (!(Array.isArray(v) && base[k])) return v;
+    const {data, error} = await client.from('kv_store').select('value').eq('key', k).maybeSingle();
+    if (error) throw error;
+    const cloud = data && data.value;
+    return isIdArr(cloud) ? merge3(base[k], v, cloud) : v;
+  }
   function lsSet(k, value){
     let js; try { js = JSON.stringify(value); } catch(e){ return false; }
     if (js.length > 1200000){ mem.set(k, value); try { localStorage.removeItem(P+k); } catch(e){} return false; }
@@ -145,11 +168,14 @@ const SYNC = (function(){
         // Kirim bertahap agar payload besar tidak membebani satu request.
         for (let i=0;i<keys.length;i+=50) {
           const batchKeys=keys.slice(i,i+50);
-          const snapshot=batchKeys.map(k=>({key:k,value:pending[k],updated_at:new Date().toISOString()}));
+          const vers = {}; batchKeys.forEach(k => vers[k] = ver[k] || 0);
+          const vals = await Promise.all(batchKeys.map(k => prepare(k, pending[k])));
+          const snapshot=batchKeys.map((k,j)=>({key:k,value:vals[j],updated_at:new Date().toISOString()}));
           const {error}=await client.from('kv_store').upsert(snapshot,{onConflict:'key'});
           if(error) throw error;
-          // Hapus antrean hanya jika nilainya belum berubah selama request berjalan.
-          snapshot.forEach(row=>{ if(pending[row.key]===row.value) delete pending[row.key]; });
+          // Hapus antrean hanya jika tidak ada simpan baru selama request berjalan (cek nomor versi, bukan referensi).
+          snapshot.forEach(row=>{ if((ver[row.key]||0) === vers[row.key]){ if (row.value !== pending[row.key]) applyLocal(row.key, row.value); setBase(row.key, row.value); delete pending[row.key]; } });
+          savePQ();
         }
         lastSuccess=Date.now(); lastError=null; retryDelay=RETRY_BASE_MS;
         if(Object.keys(pending).length){ setState('connecting','Ada perubahan baru yang menunggu dikirim.'); scheduleRetry(); }
@@ -167,7 +193,7 @@ const SYNC = (function(){
   }
   function push(k,v){
     if(!client) return;
-    pending[k]=v;
+    pending[k]=v; ver[k]=(ver[k]||0)+1; savePQ();
     if(state==='ok') setState('connecting','Perubahan lokal menunggu dikirim.'); else paint();
     clearTimeout(timer); timer=setTimeout(()=>{timer=null;flush().catch(()=>{});},500);
   }
@@ -184,8 +210,10 @@ const SYNC = (function(){
         offset+=pageSize;
       }
       if(all.length){
+        let pq = []; try { pq = JSON.parse(localStorage.getItem('kop_pq') || '[]'); } catch(e){}
+        const lp = {}; pq.forEach(k => { try { const raw = localStorage.getItem(P+k); if (raw) lp[k] = JSON.parse(raw); } catch(e){} });
         all = all.filter(r => r && typeof r.key==='string'); const _sz = r => { try { return JSON.stringify(r.value).length; } catch(e){ return 0; } }; all.sort((a,b) => _sz(b) - _sz(a));
-        all.forEach(r => { lsSet(r.key, r.value); if (typeof _kopDBCache !== 'undefined') _kopDBCache.delete(r.key); });
+        all.forEach(r => { setBase(r.key, r.value); let val = r.value; if (lp[r.key] !== undefined && isIdArr(val) && isIdArr(lp[r.key])){ val = union(val, lp[r.key]); pending[r.key] = val; ver[r.key] = (ver[r.key]||0) + 1; } lsSet(r.key, val); if (typeof _kopDBCache !== 'undefined') _kopDBCache.delete(r.key); });
       } else {
         // Hanya saat tabel cloud benar-benar kosong, migrasikan cache lokal ke cloud.
         const rows=[];
@@ -220,10 +248,11 @@ const SYNC = (function(){
     try{
       const {data,error}=await client.from('kv_store').select('value').eq('key',k).maybeSingle();
       if(error) throw error;
-      if(data && data.value!==undefined){lsSet(k,data.value); if (typeof _kopDBCache !== 'undefined') _kopDBCache.delete(k); return true;}
+      if(data && data.value!==undefined && !pending[k]){setBase(k,data.value); lsSet(k,data.value); if (typeof _kopDBCache !== 'undefined') _kopDBCache.delete(k); return true;}
       return false;
     }catch(e){lastError=e.message||String(e);console.warn('pull gagal',k,e);return false;}
   }
+  addEventListener('beforeunload',e=>{ if(Object.keys(pending).length){ e.preventDefault(); e.returnValue=''; } });
   addEventListener('pagehide',()=>{ if(client && Object.keys(pending).length) flush().catch(()=>{}); });
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden' && Object.keys(pending).length) flush().catch(()=>{});});
   addEventListener('online',()=>{if(client){retryDelay=RETRY_BASE_MS;flush().catch(()=>{});}});
@@ -231,8 +260,8 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.28 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.28">
+<title>KOPKARIN v6.29 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.29">
 <!-- KOPKARIN v6.6 build 2026-11-26 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
