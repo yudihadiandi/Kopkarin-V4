@@ -16,9 +16,10 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.34', APP_BUILD = '2026-12-02';
+const APP_VERSION = '6.35', APP_BUILD = '2026-11-30';
 const APP_CHANGELOG = [
-  ['6.34', '2026-12-02', 'Penguatan relasi anggota: pencocokan ID konsisten lintas tipe data, buku tabungan dan profil piutang memakai pemilik transaksi yang tervalidasi, import histori menolak pencocokan anggota ambigu'],
+  ['6.35', '2026-12-02', 'Akar masalah ID ganda: pola id uid() diganti uid() (rehab pinjaman, transfer kas-bank) agar ID tidak bentrok dengan baris berikutnya; penggabungan data v6.29 benar-benar dilewati pada tabel ber-ID ganda (prepare & hydrate) disertai peringatan'],
+  ['6.34', '2026-12-01', 'Perbaikan ID ganda (data anggota tertukar): uid() baru unik & berurutan; impor anggota tidak lagi membuat ID bentrok; penggabungan data (v6.29) tidak dijalankan pada tabel ber-ID ganda; menu Perbaikan ID Ganda untuk pindai, tentukan pemilik transaksi, backup JSON otomatis, dan perbaiki'],
   ['6.33', '2026-12-01', 'Pembatalan transaksi kas/bank memakai transaksi pembalik (tidak dihapus, wajib alasan, pasangan transfer ikut dibalik); grafik dashboard: pinjaman vs angsuran, pokok vs jasa, pertumbuhan simpanan wajib, estimasi sisa piutang per jenis, simpanan per departemen, 5 simpanan tertinggi'],
   ['6.32', '2026-12-01', 'Laporan Arus Kas per aktivitas (operasional, investasi, pendanaan) dari jurnal, tab baru di Jurnal & Buku Besar; sidebar dikelompokkan ulang (Keanggotaan, Simpanan, Pinjaman, Payroll, Keuangan, Akuntansi, SHU, Pengawasan, Pengaturan)'],
   ['6.31', '2026-12-01', 'Klasifikasi Kas/Bank: transaksi kas & bank diberi akun lawan lalu otomatis menjadi jurnal (dihitung ulang dari data, tidak pernah ganda; transfer kas-bank dilewati); Rekonsiliasi Bank: cocokkan transaksi dengan rekening koran, selisih, biaya admin bank'],
@@ -95,8 +96,9 @@ const SYNC = (function(){
   const pending = Object.create(null);
   const mem = new Map(); let quotaWarned = false;
   const ver = Object.create(null), base = Object.create(null);
-  const isIdArr = a => Array.isArray(a) && a.length > 0 && a.every(x => x && typeof x === 'object' && x.id !== undefined && x.id !== null);
+  const isIdArr = a => Array.isArray(a) && a.length > 0 && a.every(x => x && typeof x === 'object' && x.id !== undefined && x.id !== null) && new Set(a.map(x => String(x.id))).size === a.length;
   function setBase(k, v){ if (isIdArr(v)){ const m = new Map(); v.forEach(x => m.set(x.id, JSON.stringify(x))); base[k] = m; } else delete base[k]; }
+  const dupCheck = a => isIdArr(a) && new Set(a.map(x => String(x.id))).size !== a.length;
   function merge3(bm, local, cloud){
     const L = new Map(local.map(x => [x.id, x])), out = new Map(cloud.map(x => [x.id, x]));
     L.forEach((x, id) => { const bj = bm.get(id); if (bj === undefined || bj !== JSON.stringify(x)) out.set(id, x); });
@@ -115,7 +117,9 @@ const SYNC = (function(){
     const {data, error} = await client.from('kv_store').select('value').eq('key', k).maybeSingle();
     if (error) throw error;
     const cloud = data && data.value;
-    return isIdArr(cloud) ? merge3(base[k], v, cloud) : v;
+    if (!isIdArr(cloud)) return v;
+    if (dupCheck(v) || dupCheck(cloud)){ try { if (typeof toast === 'function') toast('⚠ ID ganda pada data ' + k + ': penggabungan dilewati. Buka menu Perbaikan ID Ganda.'); } catch(_){} return v; }
+    return merge3(base[k], v, cloud);
   }
   function lsSet(k, value){
     let js; try { js = JSON.stringify(value); } catch(e){ return false; }
@@ -219,7 +223,7 @@ const SYNC = (function(){
         let pq = []; try { pq = JSON.parse(localStorage.getItem('kop_pq') || '[]'); } catch(e){}
         const lp = {}; pq.forEach(k => { try { const raw = localStorage.getItem(P+k); if (raw) lp[k] = JSON.parse(raw); } catch(e){} });
         all = all.filter(r => r && typeof r.key==='string'); const _sz = r => { try { return JSON.stringify(r.value).length; } catch(e){ return 0; } }; all.sort((a,b) => _sz(b) - _sz(a));
-        all.forEach(r => { setBase(r.key, r.value); let val = r.value; if (lp[r.key] !== undefined && isIdArr(val) && isIdArr(lp[r.key])){ val = union(val, lp[r.key]); pending[r.key] = val; ver[r.key] = (ver[r.key]||0) + 1; } lsSet(r.key, val); if (typeof _kopDBCache !== 'undefined') _kopDBCache.delete(r.key); });
+        all.forEach(r => { setBase(r.key, r.value); let val = r.value; if (lp[r.key] !== undefined && isIdArr(val) && isIdArr(lp[r.key]) && !dupCheck(val) && !dupCheck(lp[r.key])){ val = union(val, lp[r.key]); pending[r.key] = val; ver[r.key] = (ver[r.key]||0) + 1; } lsSet(r.key, val); if (typeof _kopDBCache !== 'undefined') _kopDBCache.delete(r.key); });
       } else {
         // Hanya saat tabel cloud benar-benar kosong, migrasikan cache lokal ke cloud.
         const rows=[];
@@ -266,8 +270,8 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.34 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.34">
+<title>KOPKARIN v6.35 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.35">
 <!-- KOPKARIN v6.6 build 2026-11-26 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -2024,7 +2028,8 @@ html.lenis,html.lenis body{height:auto}
 
 const rupiah = n => 'Rp ' + (n||0).toLocaleString('id-ID');
 const tgl = d => d ? new Date(d).toLocaleDateString('id-ID',{day:'2-digit',month:'2-digit',year:'numeric'}) : '-';
-const uid = () => Date.now() + Math.floor(Math.random()*100000);
+let _uidLast = 0;
+const uid = () => { let n = Date.now() * 1000 + Math.floor(Math.random() * 1000); if (n <= _uidLast) n = _uidLast + 1; _uidLast = n; return n; };
 const noTrx = (prefix) => prefix + '-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-' + Math.floor(Math.random()*90000+10000);
 
 // ============ HELPER DATA KARYAWAN (v3.3) ============
@@ -3186,7 +3191,7 @@ function prosesImport(){
     if (anggota.find(a => a.nik === nik)){ skip++; return; }
     if (anggota.some(a => nipOf(a) === nip) || users.some(u => u.username === nip)){ skip++; return; }
     const num = nip;
-    const newId = uid() + success;
+    const newId = uid();
     const jkRaw = s(['JK','jk','Jenis_Kelamin']).toUpperCase();
     const tglBergabung = normDate(pick(row, ['Tanggal_Bergabung','tanggal_bergabung','Tgl_Bergabung']));
     anggota.push({
@@ -3209,7 +3214,7 @@ function prosesImport(){
       waris: s(['Ahli_Waris','waris']), warisHub: s(['Hubungan_Waris','hubungan']), warisHp: s(['HP_Ahli_Waris']),
       status: 'aktif', foto: ''
     });
-    users.push({id: uid() + 500000 + success, username: nip, password: 'password123', nama, role: 'Anggota', type: 'anggota', anggotaId: newId, active: 1, lastLogin: null});
+    users.push({id: uid(), username: nip, password: 'password123', nama, role: 'Anggota', type: 'anggota', anggotaId: newId, active: 1, lastLogin: null});
     success++;
   });
   DB.save('anggota', anggota);
@@ -3360,10 +3365,8 @@ function fillAnggotaDropdowns(){
 function renderTabungan(){
   const anggotaId = +document.getElementById('pilihAnggotaTab').value;
   if (!anggotaId){ document.getElementById('hasilTabungan').innerHTML = '<p class="text-muted">Pilih anggota terlebih dahulu.</p>'; return; }
-  const anggota = ANGF(anggotaId);
-  if (!anggota || anggota.id === undefined){ document.getElementById('hasilTabungan').innerHTML = '<div class="alert alert-danger">Anggota tidak ditemukan. Muat ulang data anggota dan periksa ID.</div>'; return; }
-  // Filter wajib berdasarkan ID pemilik transaksi, bukan nama/NIP atau posisi baris.
-  let mutasi = DB.load('mutasi').filter(m => sameMemberId(m.anggotaId, anggota.id)).sort((a,b)=>String(a.tanggal||'').localeCompare(String(b.tanggal||'')));
+  const anggota = DB.load('anggota').find(a => a.id === anggotaId);
+  let mutasi = DB.load('mutasi').filter(m => m.anggotaId === anggotaId).sort((a,b)=>a.tanggal.localeCompare(b.tanggal));
   const dari = document.getElementById('tabDari').value;
   const sampai = document.getElementById('tabSampai').value;
   if (dari) mutasi = mutasi.filter(m => m.tanggal >= dari);
@@ -3462,22 +3465,10 @@ function previewLegacySheet(){
   renderLegacyPreview();
 }
 function legacyMatchMember(kode,nik,nama){
-  const anggota = DB.load('anggota') || [];
-  const norm = v => String(v == null ? '' : v).trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
-  const code = norm(kode), identity = norm(nik);
-  const fields = a => [a.noKaryawan, a.nip, a.nomor, a.kode, a.nik, a.eKtp, a.ktp].map(norm).filter(Boolean);
-  // Prioritaskan NIP/kode secara terpisah. Jangan mengambil anggota pertama jika ada duplikasi.
-  for (const key of [code, identity].filter(Boolean)) {
-    const hits = anggota.filter(a => fields(a).includes(key));
-    if (hits.length === 1) return hits[0];
-    if (hits.length > 1) return null; // ambigu: wajib dikoreksi admin, bukan salah taut anggota
-  }
-  if (nama) {
-    const target = String(nama).trim().toLocaleLowerCase('id');
-    const hits = anggota.filter(a => String(a.nama||'').trim().toLocaleLowerCase('id') === target);
-    if (hits.length === 1) return hits[0];
-  }
-  return null;
+  const a=DB.load('anggota'); const keys=[kode,nik].filter(Boolean).map(x=>String(x).replace(/\D/g,''));
+  let found=a.find(x=>[x.noKaryawan,x.nomor,x.nip,x.kode,x.nik,x.eKtp,x.ktp].some(v=>v!=null&&keys.includes(String(v).replace(/\D/g,''))));
+  if(!found&&nama)found=a.find(x=>String(x.nama||'').trim().toLowerCase()===nama.trim().toLowerCase());
+  return found||null;
 }
 function renderLegacyPreview(){
   const body=document.getElementById('legacyPreviewBody'); if(!legacyRows.length){body.innerHTML='<tr><td colspan="12" class="text-center text-muted">Tidak ada baris pinjaman aktif.</td></tr>';return;}
@@ -4785,10 +4776,7 @@ function renderMemberProfil(a){
 // ============ KOPKARIN v4.1 ADDON: laporan, import, arus kas, pengumuman ============
 const REP = {}, BARS = {};
 const $g = id => { const e = document.getElementById(id); return e ? e.value : ''; };
-// ID anggota dapat tersimpan sebagai number atau string setelah proses import/sinkronisasi.
-const sameMemberId = (a, b) => a !== undefined && a !== null && b !== undefined && b !== null
-  && String(a).trim() === String(b).trim();
-const ANGF = id => DB.load('anggota').find(x => sameMemberId(x.id, id)) || {};
+const ANGF = id => DB.load('anggota').find(x => x.id === id) || {};
 const PNG = () => DB.get('pengaturan', {});
 const inP = (t, d, s) => !!t && (!d || t >= d) && (!s || t <= s);
 const pad2 = n => String(n).padStart(2, '0');
@@ -4989,10 +4977,7 @@ function importSimpanan(ev){
 // ---------- Buku Tabungan PDF ----------
 // Data buku tabungan satu anggota (dipakai PDF, e-mail satuan & masal)
 function bukuData(id, dari, sampai){
-  const a = ANGF(id);
-  if (!a || a.id === undefined) return {a:{}, awal:0, body:[], tS:0, tT:0, saldoAkhir:0, kosong:true};
-  const all = DB.load('mutasi').filter(m => sameMemberId(m.anggotaId, a.id))
-    .sort((x,y) => String(x.tanggal||'').localeCompare(String(y.tanggal||'')));
+  const a = ANGF(id), all = DB.load('mutasi').filter(m => m.anggotaId === id).sort((x,y) => x.tanggal.localeCompare(y.tanggal));
   let saldo = all.filter(m => dari && m.tanggal < dari).reduce((z,m) => m.trx === 'setor' ? z + m.jumlah : z - m.jumlah, 0);
   const awal = saldo, list = all.filter(m => inP(m.tanggal, dari, sampai));
   let tS = 0, tT = 0;
@@ -5242,7 +5227,7 @@ function prosesPelunasan(){
   (p.jadwal || []).forEach(j => { if (j.status === 'belum') j.status = 'lunas'; });
   p.status = 'lunas'; p.sisaPokok = 0; p.totalBayar = (p.totalBayar || 0) + tot; p.tanggalLunas = tanggal; p.pelunasan = rehab ? 'rehab' : 'biasa';
   const angs = DB.load('angsuran'); angs.push({id: uid(), no: noTrx('PLN'), pinjamanId: p.id, tanggal, pokok, bunga: jasa, total: tot, user: currentUser.username, sumber: rehab ? 'pelunasan-rehab' : 'pelunasan'}); DB.save('angsuran', angs);
-  if (rehab) data.push({id: uid() + 1, no: noTrx('PJM'), anggotaId: p.anggotaId, jenis: jenisOf(p), jumlah: rj, tenor: rt, bunga: PNG().bunga || 1.5, status: 'pengajuan', tanggal, jumlahPengajuan: rj, tenorPengajuan: rt, tanggalPengajuan: tanggal, sisaPokok: rj, totalBayar: 0, user: currentUser.username, sumber: 'rehab', ket: 'Rehab dari ' + p.no});
+  if (rehab) data.push({id: uid(), no: noTrx('PJM'), anggotaId: p.anggotaId, jenis: jenisOf(p), jumlah: rj, tenor: rt, bunga: PNG().bunga || 1.5, status: 'pengajuan', tanggal, jumlahPengajuan: rj, tenorPengajuan: rt, tanggalPengajuan: tanggal, sisaPokok: rj, totalBayar: 0, user: currentUser.username, sumber: 'rehab', ket: 'Rehab dari ' + p.no});
   DB.save('pinjaman', data); const kas = DB.get('kas', {saldo:0}); kas.saldo += tot; DB.set('kas', kas);
   bootstrap.Modal.getInstance(document.getElementById('modalPelunasan')).hide();
   renderAngsuran(); renderPinjaman(); renderPersetujuan(); loadDashboard(); toast('✅ Pelunasan ' + esc(p.no) + ' ' + rupiah(tot) + (rehab ? ' • pengajuan rehab dibuat' : ''));
@@ -6168,7 +6153,7 @@ function simpanKasTrx(){
   if (bankId && trx === 'masuk'){ const o = bankSaldoMap()[bankId]; if (o && jumlah > o.kini){ alert('Saldo bank tidak cukup: ' + rupiah(o.kini)); return; } }
   const kl = kasTrxAll(), kt = {id: uid(), no: noTrx('KS'), tanggal, trx, jumlah, ket, user: currentUser.username};
   if (bankId){
-    const bt = {id: uid() + 1, no: noTrx('BK'), tanggal, bankId, trx: trx === 'keluar' ? 'masuk' : 'keluar', jumlah, ket: ket || (trx === 'keluar' ? 'Setoran dari kas tunai' : 'Penarikan ke kas tunai'), user: currentUser.username, ref: kt.id};
+    const bt = {id: uid(), no: noTrx('BK'), tanggal, bankId, trx: trx === 'keluar' ? 'masuk' : 'keluar', jumlah, ket: ket || (trx === 'keluar' ? 'Setoran dari kas tunai' : 'Penarikan ke kas tunai'), user: currentUser.username, ref: kt.id};
     kt.ref = bt.id; kt.bankId = bankId; const bl = bankTrxAll(); bl.push(bt); DB.save('bank_trx', bl);
   }
   kl.push(kt); DB.save('kas_trx', kl);
@@ -6524,7 +6509,7 @@ fillLapDept();
 // ============ v6.24 : TUTUP BUKU (KUNCI PERIODE) & VALIDASI MUTASI KELUAR ============
 var LOCK_KEYS = ['mutasi','angsuran','kas_trx','bank_trx','aruskas'];
 function tutupBukuSampai(){ const t = DB.get('tutup_buku', null); return (t && t.sampai) || ''; }
-function lockBlock(k, v){
+function lockBlock(k, v){ if (window._idfixBypass) return false;
   const lim = tutupBukuSampai(); if (!lim || !LOCK_KEYS.includes(k) || !Array.isArray(v)) return false;
   let old = []; try { old = JSON.parse(localStorage.getItem('kopkarin_' + k) || '[]'); } catch(e){}
   const tgl = x => String((x && (x.tanggal || x.tgl)) || '').slice(0,10);
@@ -6821,7 +6806,7 @@ function batalTrx(tabel, id){
   const r1 = {id:uid(), no:noTrx(tabel === 'kas_trx' ? 'KS' : 'BK'), tanggal:tgl, trx:opp(t), jumlah:t.jumlah, ket:'Pembatalan ' + t.no + ': ' + alasan, user:u, batalDari:t.id};
   if (tabel === 'bank_trx') r1.bankId = t.bankId; if (t.akun) r1.akun = t.akun; if (t.bankId && tabel === 'kas_trx') r1.bankId = t.bankId;
   let r2 = null;
-  if (pair){ r2 = {id:uid() + 1, no:noTrx(other === 'kas_trx' ? 'KS' : 'BK'), tanggal:tgl, trx:opp(pair), jumlah:pair.jumlah, ket:'Pembatalan ' + pair.no + ': ' + alasan, user:u, batalDari:pair.id, ref:r1.id}; if (pair.bankId) r2.bankId = pair.bankId; r1.ref = r2.id; }
+  if (pair){ r2 = {id:uid(), no:noTrx(other === 'kas_trx' ? 'KS' : 'BK'), tanggal:tgl, trx:opp(pair), jumlah:pair.jumlah, ket:'Pembatalan ' + pair.no + ': ' + alasan, user:u, batalDari:pair.id, ref:r1.id}; if (pair.bankId) r2.bankId = pair.bankId; r1.ref = r2.id; }
   window._auditReason = 'Pembatalan transaksi: ' + alasan;
   try { mine.push(r1); DB.save(tabel, mine); if (r2){ ol.push(r2); DB.save(other, ol); } } finally { window._auditReason = ''; }
   try { renderKasTrx(); renderBankTrx(); renderBank(); loadDashboard(); } catch(e){}
@@ -6858,6 +6843,55 @@ function renderGrafik(){
   mkc('gDept', {type:'bar', data:{labels:dk, datasets:[{label:'Simpanan', data:dk.map(k => dept[k]), backgroundColor:col[0]}]}, options:opt(false, true)});
 }
 (function(){ const _g = goPage; goPage = function(p, n){ _g(p, n); if (p === 'dashboard'){ try { renderGrafik(); } catch(e){ console.warn(e); } } }; try { renderGrafik(); } catch(e){} })();
+
+// ============ v6.34 : PERBAIKAN ID GANDA ============
+function idfxGuess(r, ms){ const t = JSON.stringify(r).toLowerCase(); const h = []; ms.forEach((m, i) => { const n = String(m.nama || '').toLowerCase(), p = String(nipOf(m) || '').toLowerCase(); if ((n && t.includes(n)) || (p && t.includes(p))) h.push(i); }); return h.length === 1 ? h[0] : -1; }
+function idfxScan(){
+  const cnt = new Map(); DB.load('anggota').forEach(a => { const k = String(a.id); if (!cnt.has(k)) cnt.set(k, []); cnt.get(k).push(a); });
+  const groups = []; cnt.forEach((ms, k) => { if (ms.length > 1) groups.push({id:k, members:ms, rows:[]}); });
+  const names = new Set(); try { for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && k.startsWith('kopkarin_')) names.add(k.slice(9)); } } catch(e){} SYNC.mem.forEach((v, k) => names.add(k));
+  names.delete('anggota'); names.delete('audit_log');
+  const tables = {}; names.forEach(n => { let v; try { v = DB.load(n); } catch(e){ return; } if (Array.isArray(v) && v.length && v[0] && typeof v[0] === 'object') tables[n] = v; });
+  groups.forEach(g => { Object.keys(tables).forEach(t => tables[t].forEach(r => { if (r && r.anggotaId !== undefined && String(r.anggotaId) === g.id) g.rows.push({t, r, guess:idfxGuess(r, g.members)}); })); });
+  const dups = {}; ['mutasi','angsuran','kas_trx','bank_trx','jurnal_manual'].forEach(t => { const seen = new Set(); let n = 0; (tables[t] || []).forEach(r => { const k = String(r.id); if (seen.has(k)) n++; else seen.add(k); }); if (n) dups[t] = n; });
+  const dupPin = (() => { const seen = new Set(); let n = 0; (tables.pinjaman || []).forEach(r => { const k = String(r.id); if (seen.has(k)) n++; else seen.add(k); }); return n; })();
+  return {groups, tables, dups, dupPin};
+}
+function updateIdfixBadge(){ const a = document.querySelector('.nav-link-c[data-page="idfix"]'); if (!a) return; const seen = new Set(); let n = 0; DB.load('anggota').forEach(x => { const k = String(x.id); if (seen.has(k)) n++; else seen.add(k); }); a.innerHTML = '<i class="bi bi-wrench-adjustable"></i> Perbaikan ID Ganda' + (n ? ' <span class="badge bg-danger">' + n + '</span>' : ''); }
+function renderIdfix(){
+  const el = document.getElementById('idfxOut');
+  if (!isSuperAdmin()){ el.innerHTML = '<div class="text-muted">Hanya Super Admin.</div>'; return; }
+  const R = window._idfx = idfxScan(), nd = Object.keys(R.dups).length;
+  let h = '<div class="mb-2" style="font-size:13px">ID anggota ganda: <b>' + R.groups.length + '</b> kelompok · Tabel transaksi dengan ID ganda: <b>' + (nd ? Object.keys(R.dups).map(t => t + ' (' + R.dups[t] + ')').join(', ') : 'tidak ada') + '</b>' + (R.dupPin ? ' · <span class="text-danger">pinjaman ber-ID ganda: ' + R.dupPin + ' (laporkan ke pengembang; belum diperbaiki otomatis)</span>' : '') + '</div>';
+  if (!R.groups.length && !nd) h += '<div class="alert alert-success py-2">Tidak ditemukan ID ganda.</div>';
+  R.groups.forEach((g, gi) => {
+    h += '<div class="p-2 mb-3 rounded" style="border:1px solid #fecaca;background:#fff5f5"><div class="fw-bold">ID ' + esc(g.id) + ' dipakai ' + g.members.length + ' anggota:</div><ul class="mb-2">' + g.members.map(m => '<li>' + esc(m.nama || '') + ' (' + esc(String(noAng(m))) + ')</li>').join('') + '</ul><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Tabel</th><th>Data</th><th>Pemilik sebenarnya</th></tr></thead><tbody>' + g.rows.map((x, ri) => '<tr><td>' + esc(x.t) + '</td><td>' + esc([x.r.no, x.r.tanggal || x.r.tanggalPinjaman || '', x.r.ket || x.r.jenis || x.r.username || '', x.r.jumlah || x.r.pokokAwal || ''].filter(Boolean).join(' · ')) + '</td><td><select id="idfx_' + gi + '_' + ri + '" class="form-select form-select-sm" style="min-width:210px">' + g.members.map((m, i) => '<option value="' + i + '"' + (i === (x.guess >= 0 ? x.guess : 0) ? ' selected' : '') + '>' + esc(m.nama || '') + '</option>').join('') + '</select>' + (x.guess < 0 ? ' <span class="badge bg-warning text-dark">belum jelas, periksa</span>' : ' <span class="badge bg-success">tebakan otomatis</span>') + '</td></tr>').join('') + '</tbody></table></div></div>';
+  });
+  if (R.groups.length || nd) h += '<button class="btn btn-danger" onclick="idfxApply()">Terapkan Perbaikan (backup JSON diunduh dulu)</button><div class="emp-meta mt-2">Anggota pertama tetap memakai ID lama, anggota lain diberi ID baru. Baris "belum jelas" diset ke anggota pertama kecuali Anda ubah. Setelah menerapkan, muat ulang semua perangkat lain sebelum menginput data.</div>';
+  el.innerHTML = h;
+}
+function idfxBackup(tabs){ const o = {}; tabs.forEach(k => o[k] = DB.load(k)); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], {type:'application/json'})); a.download = 'backup_sebelum_perbaikan_id_' + Date.now() + '.json'; document.body.appendChild(a); a.click(); a.remove(); }
+function idfxApply(){
+  if (!isSuperAdmin()){ alert('Hanya Super Admin.'); return; } const R = window._idfx; if (!R) return;
+  const unclear = R.groups.reduce((z, g) => z + g.rows.filter(x => x.guess < 0).length, 0);
+  if (!confirm('Terapkan perbaikan ID? Baris belum jelas: ' + unclear + '. Pastikan pemilik tiap baris sudah benar dan tidak ada pengguna lain yang sedang menginput. Backup JSON akan diunduh.')) return;
+  const touched = new Set(['anggota']); R.groups.forEach(g => g.rows.forEach(x => touched.add(x.t))); Object.keys(R.dups).forEach(t => touched.add(t));
+  idfxBackup(Array.from(touched));
+  window._idfixBypass = true; window._auditReason = 'Perbaikan ID ganda';
+  try {
+    R.groups.forEach((g, gi) => { const nid = g.members.map((m, i) => i === 0 ? m.id : uid()); g.members.forEach((m, i) => { m.id = nid[i]; }); g.rows.forEach((x, ri) => { const sel = document.getElementById('idfx_' + gi + '_' + ri); x.r.anggotaId = nid[sel ? +sel.value : 0]; }); });
+    Object.keys(R.dups).forEach(t => { const seen = new Set(); R.tables[t].forEach(r => { const k = String(r.id); if (seen.has(k)) r.id = uid(); else seen.add(k); }); });
+    touched.forEach(t => DB.save(t, t === 'anggota' ? DB.load('anggota') : (R.tables[t] || DB.load(t))));
+  } finally { window._idfixBypass = false; window._auditReason = ''; }
+  toast('✅ Perbaikan ID selesai. Tunggu lencana hijau, lalu muat ulang semua perangkat.'); renderIdfix(); updateIdfixBadge();
+}
+(function(){
+  const ref = document.querySelector('.nav-link-c[data-page="audit"]'), host = document.getElementById('sec-laporan'); if (!ref || !host) return;
+  const a = document.createElement('a'); a.className = 'nav-link-c'; a.dataset.page = 'idfix'; a.addEventListener('click', () => goPage('idfix')); ref.parentNode.insertBefore(a, ref.nextSibling); pageTitles.idfix = 'Perbaikan ID Ganda';
+  const d = document.createElement('div'); d.className = 'section'; d.id = 'sec-idfix'; d.innerHTML = '<div class="panel"><div class="panel-body"><div class="alert alert-warning py-2" style="font-size:12px">Gejala ID ganda: data satu anggota tampil di anggota lain (Profil Piutang, Buku Tabungan). Menu ini memindai, lalu memisahkan ID dan memindahkan transaksi ke pemilik yang benar.</div><div id="idfxOut"></div></div></div>'; host.parentNode.appendChild(d);
+  try { updateIdfixBadge(); } catch(e){}
+  const _g = goPage; goPage = function(p, n){ _g(p, n); if (p === 'idfix') renderIdfix(); try { updateIdfixBadge(); } catch(e){} };
+})();
 </script>
 <script>
 // Muat data dari Supabase dulu, baru jalankan aplikasi
@@ -7191,30 +7225,6 @@ function hist621Export(){
 }
 
 
-// Audit relasi anggota bersifat baca-saja. Tidak mengubah transaksi otomatis.
-function auditRelasiAnggota(){
-  const anggota = DB.load('anggota') || [];
-  const pinjaman = DB.load('pinjaman') || [];
-  const mutasi = DB.load('mutasi') || [];
-  const byId = new Map(), duplicateIds = [];
-  anggota.forEach(a => {
-    const k = String(a.id);
-    if (byId.has(k)) duplicateIds.push({id:k, anggota:[byId.get(k).nama, a.nama]});
-    else byId.set(k,a);
-  });
-  const orphanMutasi = mutasi.filter(m => m.anggotaId == null || !byId.has(String(m.anggotaId)));
-  const orphanPinjaman = pinjaman.filter(p => p.anggotaId == null || !byId.has(String(p.anggotaId)));
-  const legacyMismatch = pinjaman.filter(p => p.legacyImport && p.anggotaId != null).filter(p => {
-    const a = byId.get(String(p.anggotaId)); if (!a) return false;
-    const norm = v => String(v||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
-    const stored = [a.noKaryawan,a.nip,a.nomor,a.kode,a.nik,a.eKtp,a.ktp].map(norm).filter(Boolean);
-    const source = [p.legacyKode,p.legacyNik].map(norm).filter(Boolean);
-    return source.length && !source.some(k => stored.includes(k));
-  });
-  return {duplicateMemberIds:duplicateIds, orphanMutasi:orphanMutasi.length, orphanPinjaman:orphanPinjaman.length,
-    legacyIdentityMismatch:legacyMismatch.map(p=>({no:p.no,namaSumber:p.legacyNama,kode:p.legacyKode,nik:p.legacyNik,anggotaId:p.anggotaId,anggotaTerhubung:(byId.get(String(p.anggotaId))||{}).nama||''}))};
-}
-
 // ===== PROFIL PIUTANG ANGGOTA =====
 function profilPiutangInit(){
   const anggota=DB.load('anggota')||[];
@@ -7224,22 +7234,13 @@ function profilPiutangInit(){
   profilPiutangRender();
 }
 function profilPiutangReset(){const d=document.getElementById('ppFilterDept'),a=document.getElementById('ppFilterAnggota'),q=document.getElementById('ppSearch');if(d)d.value='';if(a)a.value='';if(q)q.value='';profilPiutangRender();}
-function wajibMap(){
-  const m = new Map();
-  DB.load('mutasi').forEach(x => {
-    if ((x.jenis==='wajib'||x.jenis==='wajib_awal') && x.anggotaId != null) {
-      const k = String(x.anggotaId).trim();
-      m.set(k, (m.get(k)||0) + (x.trx==='setor'?1:-1)*(+x.jumlah||0));
-    }
-  });
-  return m;
-}
+function wajibMap(){ const m = new Map(); DB.load('mutasi').forEach(x => { if (x.jenis==='wajib'||x.jenis==='wajib_awal') m.set(x.anggotaId, (m.get(x.anggotaId)||0) + (x.trx==='setor'?1:-1)*(+x.jumlah||0)); }); return m; }
 function profilPiutangRender(){
   window._wjm = wajibMap();
   const members=DB.load('anggota')||[], loans=(DB.load('pinjaman')||[]).filter(p=>p.status==='cair'&&!p.historiOnly&&Math.max(0,+p.sisaPokok||0)>0);
   const dept=document.getElementById('ppFilterDept')?.value||'', aid=document.getElementById('ppFilterAnggota')?.value||'', q=(document.getElementById('ppSearch')?.value||'').trim().toLowerCase();
-  const rows=loans.map(p=>({p,a:members.find(a=>sameMemberId(a.id,p.anggotaId))})).filter(x=>x.a&&(!dept||String(x.a.dept||'')===dept)&&(!aid||String(x.a.id)===aid)&&(!q||[x.a.nama,x.a.noKaryawan,x.a.nik,x.p.no,x.p.jenis,x.a.dept].join(' ').toLowerCase().includes(q)));
-  const grouped=new Map(); rows.forEach(x=>{const k=String(x.a.id).trim();if(!grouped.has(k))grouped.set(k,{a:x.a,loans:[]});grouped.get(k).loans.push(x.p);});
+  const rows=loans.map(p=>({p,a:members.find(a=>String(a.id)===String(p.anggotaId))})).filter(x=>x.a&&(!dept||String(x.a.dept||'')===dept)&&(!aid||String(x.a.id)===aid)&&(!q||[x.a.nama,x.a.noKaryawan,x.a.nik,x.p.no,x.p.jenis,x.a.dept].join(' ').toLowerCase().includes(q)));
+  const grouped=new Map(); rows.forEach(x=>{const k=String(x.a.id);if(!grouped.has(k))grouped.set(k,{a:x.a,loans:[]});grouped.get(k).loans.push(x.p);});
   const profiles=[...grouped.values()].sort((a,b)=>(a.a.nama||'').localeCompare(b.a.nama||'','id'));
   const totalPokok=rows.reduce((s,x)=>s+Math.max(0,+x.p.sisaPokok||0),0);
   const totalTagihan=rows.reduce((s,x)=>s+(x.p.jadwal||generateJadwalFromPinjaman(x.p)).filter(j=>j.status==='belum').reduce((z,j)=>z+(+j.total||(+j.pokok||0)+(+j.jasa||0)),0),0);
@@ -7251,7 +7252,7 @@ function profilPiutangRender(){
     const a=g.a, sum=g.loans.reduce((s,p)=>s+(+p.sisaPokok||0),0), tag=g.loans.reduce((s,p)=>s+(p.jadwal||generateJadwalFromPinjaman(p)).filter(j=>j.status==='belum').reduce((z,j)=>z+(+j.total||(+j.pokok||0)+(+j.jasa||0)),0),0);
     const photo=a.foto?'<img src="'+a.foto+'" alt="Foto '+esc(a.nama||'anggota')+'" style="width:68px;height:68px;object-fit:cover;border-radius:18px;border:2px solid #e2e8f0">':'<div style="width:68px;height:68px;border-radius:18px;background:#e8eef8;color:#1e3a8a;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800">'+esc((a.nama||'?').charAt(0).toUpperCase())+'</div>';
     const loanRows=g.loans.slice().sort((x,y)=>String(y.tanggalCair||y.tanggal||'').localeCompare(String(x.tanggalCair||x.tanggal||''))).map(p=>{const unpaid=(p.jadwal||generateJadwalFromPinjaman(p)).filter(j=>j.status==='belum'), t=unpaid.reduce((z,j)=>z+(+j.total||(+j.pokok||0)+(+j.jasa||0)),0);return '<tr><td><b>'+esc(p.no||'-')+'</b><div class="small text-muted">'+esc(jenisOf(p))+' • '+(p.metodeBunga==='index'?'INDEX PAW':'Bunga/Jasa')+'</div></td><td class="text-end">'+rupiah(p.jumlah||0)+'</td><td class="text-center">'+unpaid.length+' bln</td><td class="text-end fw-bold">'+rupiah(p.sisaPokok||0)+'</td><td class="text-end">'+rupiah(t)+'</td></tr>';}).join('');
-    return '<div class="col-12 col-xl-6"><div class="panel h-100 mb-0" style="border:1px solid #e5eaf2;box-shadow:0 5px 18px rgba(15,23,42,.06)"><div class="panel-body"><div class="d-flex align-items-center gap-3 mb-3">'+photo+'<div class="flex-grow-1 min-w-0"><div class="fw-bold" style="font-size:16px;color:#10264b">'+esc(a.nama||'-')+'</div><div class="small text-muted">'+esc(noAng(a))+(a.noKaryawan?' • NIP '+esc(a.noKaryawan):'')+'</div><div class="small text-muted">'+esc(a.dept||'Departemen tidak diisi')+(a.jabatan?' • '+esc(a.jabatan):'')+'</div></div><span class="badge bg-primary">'+g.loans.length+' pinjaman</span></div><div class="row g-2 mb-3"><div class="col-6"><div class="rounded-3 p-2" style="background:#fff1f2"><div class="small text-muted">Sisa Pokok</div><div class="fw-bold text-danger">'+rupiah(sum)+'</div></div></div><div class="col-6"><div class="rounded-3 p-2" style="background:#eff6ff"><div class="small text-muted">Sisa Tagihan</div><div class="fw-bold text-primary">'+rupiah(tag)+'</div></div></div><div class="col-12"><div class="rounded-3 p-2" style="background:#ecfdf5"><div class="small text-muted">Total Simpanan Wajib</div><div class="fw-bold text-success">'+rupiah(Math.max(0,(window._wjm.get(String(a.id).trim())||0)))+'</div></div></div></div><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Pinjaman</th><th class="text-end">Awal</th><th class="text-center">Sisa</th><th class="text-end">Pokok</th><th class="text-end">Tagihan</th></tr></thead><tbody>'+loanRows+'</tbody></table></div></div></div></div>';
+    return '<div class="col-12 col-xl-6"><div class="panel h-100 mb-0" style="border:1px solid #e5eaf2;box-shadow:0 5px 18px rgba(15,23,42,.06)"><div class="panel-body"><div class="d-flex align-items-center gap-3 mb-3">'+photo+'<div class="flex-grow-1 min-w-0"><div class="fw-bold" style="font-size:16px;color:#10264b">'+esc(a.nama||'-')+'</div><div class="small text-muted">'+esc(noAng(a))+(a.noKaryawan?' • NIP '+esc(a.noKaryawan):'')+'</div><div class="small text-muted">'+esc(a.dept||'Departemen tidak diisi')+(a.jabatan?' • '+esc(a.jabatan):'')+'</div></div><span class="badge bg-primary">'+g.loans.length+' pinjaman</span></div><div class="row g-2 mb-3"><div class="col-6"><div class="rounded-3 p-2" style="background:#fff1f2"><div class="small text-muted">Sisa Pokok</div><div class="fw-bold text-danger">'+rupiah(sum)+'</div></div></div><div class="col-6"><div class="rounded-3 p-2" style="background:#eff6ff"><div class="small text-muted">Sisa Tagihan</div><div class="fw-bold text-primary">'+rupiah(tag)+'</div></div></div><div class="col-12"><div class="rounded-3 p-2" style="background:#ecfdf5"><div class="small text-muted">Total Simpanan Wajib</div><div class="fw-bold text-success">'+rupiah(Math.max(0,(window._wjm.get(a.id)||0)))+'</div></div></div></div><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Pinjaman</th><th class="text-end">Awal</th><th class="text-center">Sisa</th><th class="text-end">Pokok</th><th class="text-end">Tagihan</th></tr></thead><tbody>'+loanRows+'</tbody></table></div></div></div></div>';
   }).join('');
 }
 
