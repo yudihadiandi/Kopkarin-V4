@@ -777,6 +777,29 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
 #msec-home .row>.col-6{flex:0 0 25%;max-width:25%}
 .member-hero .avatar{width:124px!important;height:124px!important;font-size:52px!important}}
 @media(max-width:991px){.sidebar{transform:translateX(-115%)}.sidebar.show{transform:translateX(0)}.topbar{left:12px}.content{margin-left:0;padding:14px 12px}}
+/* ===== MENU CHAT (OPSI A: kv_store) ===== */
+.chat-shell{display:grid;grid-template-columns:300px 1fr;gap:14px;min-height:480px}
+@media(max-width:991px){.chat-shell{grid-template-columns:1fr}}
+.chat-list{max-height:480px;overflow-y:auto;border:1px solid rgba(31,51,71,.14);border-radius:18px;background:rgba(244,248,251,.85);padding:6px}
+.chat-room-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;cursor:pointer;transition:background .15s;border-bottom:1px solid rgba(31,51,71,.06)}
+.chat-room-item:last-child{border-bottom:0}
+.chat-room-item:hover{background:rgba(88,179,189,.18)}
+.chat-room-item.active{background:linear-gradient(145deg,#5AAFB9,#2F7580);color:#fff;box-shadow:var(--raise-sm)}
+.chat-room-item.active .emp-meta,.chat-room-item.active .chat-preview{color:rgba(255,255,255,.85)!important}
+.chat-preview{font-size:12px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px}
+.chat-pane{display:flex;flex-direction:column;border:1px solid rgba(31,51,71,.14);border-radius:18px;background:rgba(248,251,253,.92);overflow:hidden}
+.chat-pane-head{padding:12px 16px;border-bottom:1px solid rgba(31,51,71,.12);display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(232,239,245,.85)}
+.chat-box{flex:1;min-height:320px;max-height:440px;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:rgba(244,248,251,.65)}
+.chat-row{display:flex;flex-direction:column;max-width:80%}
+.chat-row.me{align-self:flex-end;align-items:flex-end}
+.chat-row.them{align-self:flex-start;align-items:flex-start}
+.chat-bubble{padding:10px 14px;border-radius:16px;font-size:13.5px;line-height:1.45;word-break:break-word;box-shadow:0 3px 10px rgba(24,42,60,.10)}
+.chat-row.me .chat-bubble{background:linear-gradient(145deg,#5AAFB9,#2F7580);color:#fff;border-bottom-right-radius:4px}
+.chat-row.them .chat-bubble{background:#fff;color:var(--tx);border:1px solid rgba(31,51,71,.10);border-bottom-left-radius:4px}
+.chat-meta{font-size:11px;color:var(--tx2);margin-top:3px;padding:0 4px}
+.chat-compose{padding:10px 12px;border-top:1px solid rgba(31,51,71,.12);display:flex;gap:8px;align-items:center;background:#fff}
+.online-dot{width:9px;height:9px;border-radius:50%;background:#16a34a;display:inline-block;box-shadow:0 0 0 2px #fff,0 0 6px rgba(22,163,74,.65);flex-shrink:0}
+.online-pill{font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:20px;background:#dcfce7;color:#166534;display:inline-flex;align-items:center;gap:5px}
 </style>
 </head>
 <body>
@@ -868,6 +891,7 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
       <a class="nav-link-c" data-page="pengumuman"><i class="bi bi-megaphone"></i> Pengumuman</a>
       <a class="nav-link-c" data-page="logs"><i class="bi bi-shield-check"></i> Log Aktivitas</a>
       <a class="nav-link-c" data-page="keluar"><i class="bi bi-person-dash"></i> Mutasi Keluar</a>
+      <a class="nav-link-c" data-page="chat"><i class="bi bi-chat-dots"></i> Chat Anggota <span class="nav-badge" id="badgeChat" style="display:none">0</span></a>
       <a class="nav-link-c" data-page="laporan"><i class="bi bi-file-earmark-bar-graph"></i> Laporan</a>
       <a class="nav-link-c" data-page="pengaturan"><i class="bi bi-gear"></i> Pengaturan</a>
     </nav>
@@ -1538,6 +1562,40 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
         </div>
       </div>
     </div>
+
+    <!-- CHAT ANGGOTA (OPSI A) -->
+    <div class="section" id="sec-chat">
+      <div class="panel">
+        <div class="panel-head">
+          <h6><i class="bi bi-chat-dots me-1"></i> Chat dengan Anggota</h6>
+          <div class="d-flex align-items-center gap-2">
+            <span class="online-pill" id="aOnlineCount"><span class="online-dot"></span> 0 online</span>
+            <span class="emp-meta d-none d-sm-inline" id="chatAdminSyncInfo">Sinkronisasi kv_store</span>
+            <button class="btn btn-sm btn-outline-primary" onclick="refreshChatNow()"><i class="bi bi-arrow-clockwise me-1"></i> Segarkan</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="chat-shell">
+            <div>
+              <input type="search" class="form-control form-control-sm mb-2" id="chatAdminSearch" placeholder="🔍 Cari nama / NIP anggota..." oninput="renderChatAdminList()">
+              <div class="chat-list" id="chatAdminList" data-lenis-prevent></div>
+            </div>
+            <div class="chat-pane">
+              <div class="chat-pane-head" id="chatAdminHead">
+                <div class="emp-meta">Pilih anggota di sebelah kiri untuk memulai percakapan.</div>
+              </div>
+              <div class="chat-box" id="chatAdminBox" data-lenis-prevent>
+                <div class="empty-mini"><i class="bi bi-chat-dots"></i>Belum ada percakapan dipilih.</div>
+              </div>
+              <form class="chat-compose" onsubmit="event.preventDefault();kirimChatAdmin()">
+                <input type="text" class="form-control" id="chatAdminInput" placeholder="Tulis balasan untuk anggota..." maxlength="1000" autocomplete="off">
+                <button type="submit" class="btn btn-primary-c px-3" id="btnKirimChatAdmin"><i class="bi bi-send-fill"></i></button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </main>
 </div>
 
@@ -1562,6 +1620,7 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
   </div>
   <div class="member-tabs">
     <div class="tab active" data-mtab="home" onclick="switchMemberTab('home')"><i class="bi bi-house-door"></i> Beranda</div>
+    <div class="tab" data-mtab="chat" onclick="switchMemberTab('chat')"><i class="bi bi-chat-dots"></i> Chat <span class="badge bg-danger rounded-pill ms-1" id="mBadgeChat" style="display:none;font-size:10px">0</span></div>
     <div class="tab" data-mtab="simpanan" onclick="switchMemberTab('simpanan')"><i class="bi bi-piggy-bank"></i> Simpanan</div>
     <div class="tab" data-mtab="pinjaman" onclick="switchMemberTab('pinjaman')"><i class="bi bi-cash-coin"></i> Pinjaman</div>
     <div class="tab" data-mtab="angsuran" onclick="switchMemberTab('angsuran')"><i class="bi bi-receipt"></i> Angsuran</div>
@@ -1634,6 +1693,37 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
           <button class="btn btn-outline-warning flex-fill" onclick="openGantiPass()"><i class="bi bi-key me-1"></i> Ganti Password</button>
           <button class="btn btn-primary-c flex-fill" onclick="cetakKartu(currentUser.anggotaId)"><i class="bi bi-person-vcard me-1"></i> Cetak Kartu Anggota</button>
           <button class="btn btn-outline-primary flex-fill" onclick="cetakProfil(currentUser.anggotaId)"><i class="bi bi-printer me-1"></i> Cetak Profil</button>
+        </div>
+      </div>
+    </div>
+    <div class="msection" id="msec-chat" style="display:none">
+      <div class="panel">
+        <div class="panel-head">
+          <h6><i class="bi bi-chat-dots me-1"></i> Chat KOPKARIN</h6>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="online-pill" id="mOnlineCount"><span class="online-dot"></span> 0 online</span>
+            <button class="btn btn-sm btn-outline-primary" onclick="refreshChatNow()"><i class="bi bi-arrow-clockwise me-1"></i> Segarkan</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="chat-shell">
+            <div>
+              <input type="search" class="form-control form-control-sm mb-2" id="chatMemberSearch" placeholder="🔍 Cari pengurus / anggota..." oninput="renderChatMemberList()">
+              <div class="chat-list" id="chatMemberList" data-lenis-prevent></div>
+            </div>
+            <div class="chat-pane">
+              <div class="chat-pane-head" id="chatMemberHead">
+                <div><div class="fw-bold" style="font-size:14px">Pengurus KOPKARIN</div><div class="emp-meta">Chat resmi dengan pengurus</div></div>
+              </div>
+              <div class="chat-box" id="chatMemberBox" data-lenis-prevent>
+                <div class="empty-mini"><i class="bi bi-chat-dots"></i>Belum ada pesan. Mulai percakapan di bawah.</div>
+              </div>
+              <form class="chat-compose" onsubmit="event.preventDefault();kirimChatMember()">
+                <input type="text" class="form-control" id="chatMemberInput" placeholder="Tulis pesan..." maxlength="1000" autocomplete="off">
+                <button type="submit" class="btn btn-primary-c px-3" id="btnKirimChatMember"><i class="bi bi-send-fill"></i></button>
+              </form>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -6984,7 +7074,7 @@ function updateNavSec(){ document.querySelectorAll('.sidebar-nav .nav-sec').forE
   const lr = document.querySelector('#sec-jurnal button[onclick="renderJurnal(\'lr\')"]');
   if (lr){ const b = document.createElement('button'); b.className = 'btn btn-sm btn-outline-primary'; b.textContent = 'Arus Kas (Aktivitas)'; b.setAttribute('onclick', "renderJurnal('aruskas')"); lr.after(b); }
   const nav = document.querySelector('.sidebar-nav'); if (!nav) return;
-  const G = [['Utama',['dashboard']],['Keanggotaan',['anggota','profilpiutang','keluar']],['Simpanan',['simpanan','sukarela','tabungan']],['Pinjaman',['pinjaman','persetujuan','pencairan','angsuran','jadwal','batas','histori621']],['Payroll',['payroll','potongwajib']],['Keuangan',['kastrx','banktrx','bank','donasi','aruskas']],['Akuntansi',['coa','jurnal','klas','rekon','laporan']],['SHU',['shu']],['Pengawasan',['audit','logs']],['Pengaturan',['users','pengaturan','pengumuman']]];
+  const G = [['Utama',['dashboard']],['Keanggotaan',['anggota','profilpiutang','keluar','chat']],['Simpanan',['simpanan','sukarela','tabungan']],['Pinjaman',['pinjaman','persetujuan','pencairan','angsuran','jadwal','batas','histori621']],['Payroll',['payroll','potongwajib']],['Keuangan',['kastrx','banktrx','bank','donasi','aruskas']],['Akuntansi',['coa','jurnal','klas','rekon','laporan']],['SHU',['shu']],['Pengawasan',['audit','logs']],['Pengaturan',['users','pengaturan','pengumuman']]];
   const links = {}; nav.querySelectorAll('.nav-link-c').forEach(a => links[a.dataset.page] = a); const used = new Set();
   nav.querySelectorAll('.nav-sec').forEach(h => h.remove());
   const add = (t, pages) => { const ls = pages.filter(p => links[p] && !used.has(p)); if (!ls.length) return; const h = document.createElement('div'); h.className = 'nav-sec'; h.textContent = t; nav.appendChild(h); ls.forEach(p => { used.add(p); nav.appendChild(links[p]); }); };
@@ -7134,6 +7224,486 @@ function hapusUserMasal(){
   try { const logs = DB.load('logs'); logs.push({id: uid(), tanggal: todayStr(), user: currentUser.username, aksi: 'HAPUS MASAL USER', detail: 'Menghapus ' + sel.length + ' user: ' + sel.slice(0,30).map(u => u.username).join(', ') + (sel.length > 30 ? ' …' : '')}); DB.save('logs', logs); } catch(e){}
   renderUsers(); toast('✅ ' + sel.length + ' user dihapus.');
 }
+
+// ============ v6.42 : CHAT ADMIN + SESAMA ANGGOTA + NOTIFIKASI ONLINE (OPSI A: kv_store) ============
+const CHAT_KEY = 'chat_messages';
+const CHAT_PRESENCE_KEY = 'chat_presence';
+const CHAT_MAX = 600;
+const ONLINE_TTL_MS = 90000;
+let _chatSelectedAid = null;
+let _chatMemberTarget = 'admin'; // 'admin' atau String(anggotaId)
+let _chatPollTimer = null;
+let _presenceTimer = null;
+let _chatLastSig = '';
+let _onlineKnown = null;
+let _notifiedMsgIds = new Set();
+
+function chatMsgs(){
+  const list = DB.load(CHAT_KEY);
+  return Array.isArray(list) ? list : [];
+}
+function activeMemberMap(){
+  const m = new Map();
+  DB.load('anggota').forEach(a => { if (a.status === 'aktif') m.set(String(a.id), a); });
+  return m;
+}
+function isMemberActive(aid){
+  return activeMemberMap().has(String(aid));
+}
+function p2pRoomKey(a1, a2){
+  return [String(a1), String(a2)].sort().join('_');
+}
+function onlineMemberMap(){
+  const raw = DB.get(CHAT_PRESENCE_KEY, {}) || {};
+  const act = activeMemberMap();
+  const now = Date.now();
+  const out = new Map();
+  Object.keys(raw).forEach(k => {
+    const ts = +raw[k] || 0;
+    if (act.has(k) && (now - ts) <= ONLINE_TTL_MS) out.set(k, act.get(k));
+  });
+  return out;
+}
+function updateOnlineCounters(){
+  const on = onlineMemberMap();
+  const selfId = currentUser && currentUser.type === 'anggota' ? String(currentUser.anggotaId) : '';
+  const nAll = on.size;
+  const nOther = selfId && on.has(selfId) ? nAll - 1 : nAll;
+  const ae = document.getElementById('aOnlineCount');
+  if (ae) ae.innerHTML = '<span class="online-dot"></span> ' + nAll + ' anggota online';
+  const me = document.getElementById('mOnlineCount');
+  if (me) me.innerHTML = '<span class="online-dot"></span> ' + nOther + ' anggota online';
+}
+function notifyOnlineChanges(announce){
+  const on = onlineMemberMap();
+  const selfId = currentUser && currentUser.type === 'anggota' ? String(currentUser.anggotaId) : '';
+  // Notifikasi hanya untuk anggota yang berstatus aktif; jika user sendiri anggota tidak aktif, jangan tampilkan
+  if (currentUser && currentUser.type === 'anggota' && !isMemberActive(selfId)) return;
+  const curSet = new Set();
+  on.forEach((a, k) => { if (k !== selfId) curSet.add(k); });
+  if (_onlineKnown === null){
+    _onlineKnown = curSet;
+    return;
+  }
+  if (announce){
+    curSet.forEach(k => {
+      if (!_onlineKnown.has(k)){
+        const a = on.get(k);
+        if (a) toast('🟢 <b>' + esc(a.nama) + '</b> sedang online');
+      }
+    });
+  }
+  _onlineKnown = curSet;
+}
+async function pingPresence(offline){
+  if (!currentUser || currentUser.type !== 'anggota') return;
+  const aid = String(currentUser.anggotaId);
+  if (!offline && !isMemberActive(aid)) return;
+  try { await SYNC.pull(CHAT_PRESENCE_KEY); } catch(_){}
+  const raw = Object.assign({}, DB.get(CHAT_PRESENCE_KEY, {}) || {});
+  const now = Date.now();
+  Object.keys(raw).forEach(k => { if (now - (+raw[k] || 0) > 300000) delete raw[k]; });
+  if (offline) delete raw[aid]; else raw[aid] = now;
+  SYNC.lsSet(CHAT_PRESENCE_KEY, raw);
+  _kopDBCache.set(CHAT_PRESENCE_KEY, raw);
+  SYNC.push(CHAT_PRESENCE_KEY, raw);
+}
+function chatSig(list){
+  const last = list.length ? list[list.length - 1] : null;
+  return list.length + ':' + (last ? last.id : '');
+}
+function chatTime(iso){
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleString('id-ID', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit', hour12:false});
+  } catch(e){ return String(iso).slice(0, 16); }
+}
+function updateChatBadges(){
+  const msgs = chatMsgs();
+  const act = activeMemberMap();
+  const bc = document.getElementById('badgeChat');
+  if (bc){
+    const nAdm = msgs.filter(m => m.channel !== 'p2p' && m.senderType === 'anggota' && !m.readAdmin && act.has(String(m.anggotaId))).length;
+    bc.textContent = nAdm > 99 ? '99+' : nAdm;
+    bc.style.display = nAdm ? 'inline-block' : 'none';
+  }
+  const mbc = document.getElementById('mBadgeChat');
+  if (mbc && currentUser && currentUser.type === 'anggota'){
+    const myId = String(currentUser.anggotaId);
+    if (!act.has(myId)){ mbc.style.display = 'none'; return; }
+    const nAdminMsg = msgs.filter(m => m.channel !== 'p2p' && String(m.anggotaId) === myId && m.senderType === 'admin' && !m.readMember).length;
+    const nP2pMsg = msgs.filter(m => m.channel === 'p2p' && String(m.toAnggotaId) === myId && !m.readByTarget && act.has(String(m.fromAnggotaId))).length;
+    const tot = nAdminMsg + nP2pMsg;
+    mbc.textContent = tot > 99 ? '99+' : tot;
+    mbc.style.display = tot ? 'inline-block' : 'none';
+  }
+}
+function markChatRead(aid, readerType, peerAid){
+  if (!aid || isReadOnly()) return;
+  const msgs = chatMsgs();
+  let changed = false;
+  msgs.forEach(m => {
+    if (readerType === 'admin'){
+      if (m.channel !== 'p2p' && String(m.anggotaId) === String(aid) && m.senderType === 'anggota' && !m.readAdmin){
+        m.readAdmin = true; changed = true;
+      }
+    } else if (readerType === 'anggota'){
+      if (!peerAid || peerAid === 'admin'){
+        if (m.channel !== 'p2p' && String(m.anggotaId) === String(aid) && m.senderType === 'admin' && !m.readMember){
+          m.readMember = true; changed = true;
+        }
+      } else {
+        if (m.channel === 'p2p' && String(m.toAnggotaId) === String(aid) && String(m.fromAnggotaId) === String(peerAid) && !m.readByTarget){
+          m.readByTarget = true; changed = true;
+        }
+      }
+    }
+  });
+  if (changed){
+    DB.save(CHAT_KEY, msgs);
+    updateChatBadges();
+  }
+}
+function renderChatBubbles(boxId, msgs, isMeFn){
+  const box = document.getElementById(boxId);
+  if (!box) return;
+  if (!msgs.length){
+    box.innerHTML = '<div class="empty-mini"><i class="bi bi-chat-dots"></i>Belum ada pesan. Mulai percakapan sekarang.</div>';
+    return;
+  }
+  box.innerHTML = msgs.map(m => {
+    const isMe = isMeFn(m);
+    const who = isMe ? 'Anda' : (esc(m.senderName || m.senderUsername || '-') + (m.senderRole ? ' • ' + esc(m.senderRole) : ''));
+    return '<div class="chat-row ' + (isMe ? 'me' : 'them') + '">'
+      + '<div class="chat-bubble">' + esc(m.text || '').replace(/\n/g, '<br>') + '</div>'
+      + '<div class="chat-meta">' + who + ' • ' + chatTime(m.createdAt) + '</div>'
+      + '</div>';
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+// ---------- ADMIN CHAT ----------
+function renderChatAdminList(){
+  const host = document.getElementById('chatAdminList');
+  if (!host) return;
+  const q = ($g('chatAdminSearch') || '').toLowerCase().trim();
+  const msgs = chatMsgs().filter(m => m.channel !== 'p2p');
+  const on = onlineMemberMap();
+  const byAid = new Map();
+  msgs.forEach(m => {
+    const k = String(m.anggotaId);
+    let o = byAid.get(k);
+    if (!o){ o = {last: null, unread: 0}; byAid.set(k, o); }
+    o.last = m;
+    if (m.senderType === 'anggota' && !m.readAdmin) o.unread++;
+  });
+  const list = DB.load('anggota').filter(a => a.status === 'aktif' && (!q || [a.nama, noAng(a), a.dept].join(' ').toLowerCase().includes(q)));
+  list.sort((a, b) => {
+    const oa = byAid.get(String(a.id)), ob = byAid.get(String(b.id));
+    const ua = oa ? oa.unread : 0, ub = ob ? ob.unread : 0;
+    if (ub !== ua) return ub - ua;
+    const onA = on.has(String(a.id)) ? 1 : 0, onB = on.has(String(b.id)) ? 1 : 0;
+    if (onB !== onA) return onB - onA;
+    const ta = oa && oa.last ? oa.last.createdAt : '', tb = ob && ob.last ? ob.last.createdAt : '';
+    if (tb !== ta) return tb.localeCompare(ta);
+    return String(a.nama || '').localeCompare(String(b.nama || ''), 'id', {sensitivity:'base'});
+  });
+  if (!list.length){
+    host.innerHTML = '<div class="empty-mini"><i class="bi bi-people"></i>Tidak ada anggota aktif ditemukan.</div>';
+    return;
+  }
+  host.innerHTML = list.map(a => {
+    const info = byAid.get(String(a.id));
+    const isOn = on.has(String(a.id));
+    const active = _chatSelectedAid && String(_chatSelectedAid) === String(a.id);
+    const prev = info && info.last ? (info.last.senderType === 'admin' ? 'Anda: ' : '') + info.last.text : (noAng(a) + ' • ' + (a.dept || '-'));
+    return '<div class="chat-room-item' + (active ? ' active' : '') + '" onclick="pilihChatAnggota(\'' + esc(String(a.id)) + '\')">'
+      + avatarHTML(a)
+      + '<div class="flex-grow-1" style="min-width:0"><div class="fw-bold d-flex align-items-center gap-1" style="font-size:13px"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(a.nama) + '</span>' + (isOn ? '<span class="online-dot" title="Online"></span>' : '') + '</div><div class="chat-preview">' + esc(prev) + '</div></div>'
+      + (info && info.unread ? '<span class="badge bg-danger rounded-pill">' + info.unread + '</span>' : '')
+      + '</div>';
+  }).join('');
+}
+function pilihChatAnggota(aid){
+  _chatSelectedAid = aid;
+  renderChatAdminThread();
+  renderChatAdminList();
+}
+function renderChatAdminThread(){
+  const head = document.getElementById('chatAdminHead');
+  const box = document.getElementById('chatAdminBox');
+  if (!head || !box) return;
+  if (!_chatSelectedAid){
+    head.innerHTML = '<div class="emp-meta">Pilih anggota di sebelah kiri untuk memulai percakapan.</div>';
+    box.innerHTML = '<div class="empty-mini"><i class="bi bi-chat-dots"></i>Belum ada percakapan dipilih.</div>';
+    return;
+  }
+  const a = DB.load('anggota').find(x => String(x.id) === String(_chatSelectedAid) && x.status === 'aktif');
+  if (!a){ _chatSelectedAid = null; renderChatAdminThread(); return; }
+  markChatRead(a.id, 'admin');
+  const isOn = onlineMemberMap().has(String(a.id));
+  head.innerHTML = '<div class="d-flex align-items-center gap-2">' + avatarHTML(a) + '<div><div class="fw-bold d-flex align-items-center gap-2" style="font-size:14px">' + esc(a.nama) + (isOn ? '<span class="online-pill"><span class="online-dot"></span> Online</span>' : '') + '</div><div class="emp-meta">NIP ' + esc(noAng(a)) + ' • ' + esc(val(a.dept)) + '</div></div></div>'
+    + '<button type="button" class="btn btn-sm btn-outline-danger" onclick="hapusChatAdmin()"><i class="bi bi-trash me-1"></i> Hapus Chat</button>';
+  const msgs = chatMsgs().filter(m => m.channel !== 'p2p' && String(m.anggotaId) === String(a.id));
+  renderChatBubbles('chatAdminBox', msgs, m => m.senderType === 'admin');
+}
+function renderChatAdmin(){
+  updateOnlineCounters();
+  updateChatBadges();
+  renderChatAdminList();
+  renderChatAdminThread();
+}
+
+// ---------- MEMBER CHAT (PENGURUS + SESAMA ANGGOTA AKTIF) ----------
+function renderChatMemberList(){
+  const host = document.getElementById('chatMemberList');
+  if (!host || !currentUser || currentUser.type !== 'anggota') return;
+  const myId = String(currentUser.anggotaId);
+  const q = ($g('chatMemberSearch') || '').toLowerCase().trim();
+  const msgs = chatMsgs();
+  const on = onlineMemberMap();
+
+  const admMsgs = msgs.filter(m => m.channel !== 'p2p' && String(m.anggotaId) === myId);
+  const admUnread = admMsgs.filter(m => m.senderType === 'admin' && !m.readMember).length;
+  const admLast = admMsgs.length ? admMsgs[admMsgs.length - 1] : null;
+  let html = '';
+  if (!q || 'pengurus kopkarin admin'.includes(q)){
+    html += '<div class="chat-room-item' + (_chatMemberTarget === 'admin' ? ' active' : '') + '" onclick="pilihChatMemberTarget(\'admin\')">'
+      + '<div class="avatar-sm" style="background:linear-gradient(145deg,#0a1e3f,#1d4ed8)"><i class="bi bi-shield-check"></i></div>'
+      + '<div class="flex-grow-1" style="min-width:0"><div class="fw-bold" style="font-size:13px">Pengurus KOPKARIN</div><div class="chat-preview">' + esc(admLast ? (admLast.senderType === 'anggota' ? 'Anda: ' : '') + admLast.text : 'Chat resmi pengurus') + '</div></div>'
+      + (admUnread ? '<span class="badge bg-danger rounded-pill">' + admUnread + '</span>' : '')
+      + '</div>';
+  }
+
+  const peers = DB.load('anggota').filter(a => a.status === 'aktif' && String(a.id) !== myId && (!q || [a.nama, noAng(a), a.dept].join(' ').toLowerCase().includes(q)));
+  const p2pInfo = new Map();
+  msgs.filter(m => m.channel === 'p2p' && (String(m.fromAnggotaId) === myId || String(m.toAnggotaId) === myId)).forEach(m => {
+    const peerId = String(m.fromAnggotaId) === myId ? String(m.toAnggotaId) : String(m.fromAnggotaId);
+    let o = p2pInfo.get(peerId);
+    if (!o){ o = {last: null, unread: 0}; p2pInfo.set(peerId, o); }
+    o.last = m;
+    if (String(m.toAnggotaId) === myId && !m.readByTarget) o.unread++;
+  });
+  peers.sort((a, b) => {
+    const oa = p2pInfo.get(String(a.id)), ob = p2pInfo.get(String(b.id));
+    const ua = oa ? oa.unread : 0, ub = ob ? ob.unread : 0;
+    if (ub !== ua) return ub - ua;
+    const onA = on.has(String(a.id)) ? 1 : 0, onB = on.has(String(b.id)) ? 1 : 0;
+    if (onB !== onA) return onB - onA;
+    const ta = oa && oa.last ? oa.last.createdAt : '', tb = ob && ob.last ? ob.last.createdAt : '';
+    if (tb !== ta) return tb.localeCompare(ta);
+    return String(a.nama || '').localeCompare(String(b.nama || ''), 'id', {sensitivity:'base'});
+  });
+  html += peers.map(a => {
+    const pid = String(a.id);
+    const info = p2pInfo.get(pid);
+    const isOn = on.has(pid);
+    const active = _chatMemberTarget === pid;
+    const prev = info && info.last ? (String(info.last.fromAnggotaId) === myId ? 'Anda: ' : '') + info.last.text : (noAng(a) + ' • ' + (a.dept || '-'));
+    return '<div class="chat-room-item' + (active ? ' active' : '') + '" onclick="pilihChatMemberTarget(\'' + esc(pid) + '\')">'
+      + avatarHTML(a)
+      + '<div class="flex-grow-1" style="min-width:0"><div class="fw-bold d-flex align-items-center gap-1" style="font-size:13px"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(a.nama) + '</span>' + (isOn ? '<span class="online-dot" title="Online"></span>' : '') + '</div><div class="chat-preview">' + esc(prev) + '</div></div>'
+      + (info && info.unread ? '<span class="badge bg-danger rounded-pill">' + info.unread + '</span>' : '')
+      + '</div>';
+  }).join('');
+  host.innerHTML = html || '<div class="empty-mini"><i class="bi bi-people"></i>Tidak ada kontak ditemukan.</div>';
+}
+function pilihChatMemberTarget(target){
+  _chatMemberTarget = target || 'admin';
+  renderChatMemberThread();
+  renderChatMemberList();
+}
+function renderChatMemberThread(){
+  const head = document.getElementById('chatMemberHead');
+  const box = document.getElementById('chatMemberBox');
+  if (!head || !box || !currentUser || currentUser.type !== 'anggota') return;
+  const myId = String(currentUser.anggotaId);
+  if (_chatMemberTarget === 'admin'){
+    markChatRead(myId, 'anggota', 'admin');
+    head.innerHTML = '<div><div class="fw-bold" style="font-size:14px">Pengurus KOPKARIN</div><div class="emp-meta">Chat resmi dengan pengurus koperasi</div></div>'
+      + '<button type="button" class="btn btn-sm btn-outline-danger" onclick="hapusChatMember()"><i class="bi bi-trash me-1"></i> Hapus Chat</button>';
+    const msgs = chatMsgs().filter(m => m.channel !== 'p2p' && String(m.anggotaId) === myId);
+    renderChatBubbles('chatMemberBox', msgs, m => m.senderType === 'anggota');
+  } else {
+    const peer = activeMemberMap().get(String(_chatMemberTarget));
+    if (!peer){ _chatMemberTarget = 'admin'; renderChatMemberThread(); return; }
+    markChatRead(myId, 'anggota', peer.id);
+    const isOn = onlineMemberMap().has(String(peer.id));
+    head.innerHTML = '<div class="d-flex align-items-center gap-2">' + avatarHTML(peer) + '<div><div class="fw-bold d-flex align-items-center gap-2" style="font-size:14px">' + esc(peer.nama) + (isOn ? '<span class="online-pill"><span class="online-dot"></span> Online</span>' : '') + '</div><div class="emp-meta">NIP ' + esc(noAng(peer)) + ' • ' + esc(val(peer.dept)) + '</div></div></div>'
+      + '<button type="button" class="btn btn-sm btn-outline-danger" onclick="hapusChatMember()"><i class="bi bi-trash me-1"></i> Hapus Chat</button>';
+    const rk = p2pRoomKey(myId, peer.id);
+    const msgs = chatMsgs().filter(m => m.channel === 'p2p' && m.roomKey === rk);
+    renderChatBubbles('chatMemberBox', msgs, m => String(m.fromAnggotaId) === myId);
+  }
+}
+function renderChatMember(){
+  if (!currentUser || currentUser.type !== 'anggota') return;
+  updateOnlineCounters();
+  renderChatMemberList();
+  renderChatMemberThread();
+  updateChatBadges();
+}
+
+async function _sendChatMsg(opts){
+  if (isReadOnly()){ toast('🔒 Akun Badan Pengawas hanya dapat melihat data.'); return; }
+  const inp = document.getElementById(opts.inputId);
+  if (!inp) return;
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.disabled = true;
+  try { await SYNC.pull(CHAT_KEY); } catch(_){}
+  const msgs = chatMsgs();
+  const msgObj = Object.assign({
+    id: uid(),
+    senderUsername: currentUser.username,
+    senderName: currentUser.nama,
+    senderRole: currentUser.role,
+    text: text.slice(0, 1000),
+    createdAt: new Date().toISOString()
+  }, opts.fields);
+  msgs.push(msgObj);
+  _notifiedMsgIds.add(String(msgObj.id));
+  if (msgs.length > CHAT_MAX) msgs.splice(0, msgs.length - CHAT_MAX);
+  DB.save(CHAT_KEY, msgs);
+  _chatLastSig = chatSig(msgs);
+  inp.value = '';
+  inp.disabled = false;
+  inp.focus();
+  if (opts.onDone) opts.onDone();
+}
+function kirimChatAdmin(){
+  if (!_chatSelectedAid){ alert('Pilih anggota terlebih dahulu.'); return; }
+  if (!isMemberActive(_chatSelectedAid)){ alert('Anggota tidak berstatus aktif.'); return; }
+  _sendChatMsg({
+    inputId: 'chatAdminInput',
+    fields: {channel:'admin', anggotaId:_chatSelectedAid, senderType:'admin', readAdmin:true, readMember:false},
+    onDone: renderChatAdmin
+  });
+}
+function kirimChatMember(){
+  if (!currentUser || currentUser.type !== 'anggota') return;
+  const myId = currentUser.anggotaId;
+  if (!isMemberActive(myId)){ alert('Akun anggota Anda tidak berstatus aktif.'); return; }
+  if (_chatMemberTarget === 'admin'){
+    _sendChatMsg({
+      inputId: 'chatMemberInput',
+      fields: {channel:'admin', anggotaId:myId, senderType:'anggota', readAdmin:false, readMember:true},
+      onDone: renderChatMember
+    });
+  } else {
+    if (!isMemberActive(_chatMemberTarget)){ alert('Anggota tujuan tidak berstatus aktif.'); return; }
+    _sendChatMsg({
+      inputId: 'chatMemberInput',
+      fields: {channel:'p2p', anggotaId:myId, fromAnggotaId:myId, toAnggotaId:_chatMemberTarget, roomKey:p2pRoomKey(myId, _chatMemberTarget), senderType:'anggota', readByTarget:false},
+      onDone: renderChatMember
+    });
+  }
+}
+async function hapusChatAdmin(){
+  if (isReadOnly()){ toast('🔒 Akun Badan Pengawas hanya dapat melihat data.'); return; }
+  if (!_chatSelectedAid){ alert('Pilih anggota terlebih dahulu.'); return; }
+  const cur = chatMsgs().filter(m => m.channel !== 'p2p' && String(m.anggotaId) === String(_chatSelectedAid));
+  if (!cur.length){ toast('Percakapan sudah kosong.'); return; }
+  if (!confirm('Hapus seluruh riwayat chat dengan anggota ini?')) return;
+  try { await SYNC.pull(CHAT_KEY); } catch(_){}
+  const next = chatMsgs().filter(m => !(m.channel !== 'p2p' && String(m.anggotaId) === String(_chatSelectedAid)));
+  DB.save(CHAT_KEY, next);
+  _chatLastSig = chatSig(next);
+  renderChatAdmin();
+  toast('🗑️ Riwayat chat dihapus.');
+}
+async function hapusChatMember(){
+  if (!currentUser || currentUser.type !== 'anggota') return;
+  const myId = String(currentUser.anggotaId);
+  const isAdm = _chatMemberTarget === 'admin';
+  const rk = isAdm ? '' : p2pRoomKey(myId, _chatMemberTarget);
+  const cur = chatMsgs().filter(m => isAdm ? (m.channel !== 'p2p' && String(m.anggotaId) === myId) : (m.channel === 'p2p' && m.roomKey === rk));
+  if (!cur.length){ toast('Percakapan sudah kosong.'); return; }
+  if (!confirm('Hapus seluruh riwayat chat pada percakapan ini?')) return;
+  try { await SYNC.pull(CHAT_KEY); } catch(_){}
+  const next = chatMsgs().filter(m => isAdm ? !(m.channel !== 'p2p' && String(m.anggotaId) === myId) : !(m.channel === 'p2p' && m.roomKey === rk));
+  DB.save(CHAT_KEY, next);
+  _chatLastSig = chatSig(next);
+  renderChatMember();
+  toast('🗑️ Riwayat chat dihapus.');
+}
+function _notifyNewMessages(msgs){
+  if (!currentUser) return;
+  const act = activeMemberMap();
+  if (_notifiedMsgIds.size === 0 && msgs.length){
+    msgs.forEach(m => _notifiedMsgIds.add(String(m.id)));
+    return;
+  }
+  msgs.forEach(m => {
+    const idStr = String(m.id);
+    if (_notifiedMsgIds.has(idStr)) return;
+    _notifiedMsgIds.add(idStr);
+    if (currentUser.type === 'admin'){
+      if (m.channel !== 'p2p' && m.senderType === 'anggota' && !m.readAdmin && act.has(String(m.anggotaId))){
+        toast('💬 Pesan baru dari <b>' + esc(m.senderName || 'Anggota') + '</b>');
+      }
+    } else if (currentUser.type === 'anggota'){
+      const myId = String(currentUser.anggotaId);
+      if (!act.has(myId)) return; // notifikasi hanya untuk anggota yang aktif
+      if (m.channel !== 'p2p' && String(m.anggotaId) === myId && m.senderType === 'admin' && !m.readMember){
+        toast('💬 Pesan baru dari <b>Pengurus KOPKARIN</b>');
+      } else if (m.channel === 'p2p' && String(m.toAnggotaId) === myId && !m.readByTarget && act.has(String(m.fromAnggotaId))){
+        toast('💬 Pesan baru dari <b>' + esc(m.senderName || 'Anggota') + '</b>');
+      }
+    }
+  });
+}
+async function refreshChatNow(){
+  try { await Promise.all([SYNC.pull(CHAT_KEY), SYNC.pull(CHAT_PRESENCE_KEY)]); } catch(_){}
+  updateOnlineCounters();
+  if (currentUser && currentUser.type === 'admin') renderChatAdmin();
+  else if (currentUser && currentUser.type === 'anggota') renderChatMember();
+  toast('💬 Chat disegarkan.');
+}
+async function pollChat(){
+  if (!currentUser || document.hidden) return;
+  const [okMsg, okPres] = await Promise.all([SYNC.pull(CHAT_KEY), SYNC.pull(CHAT_PRESENCE_KEY)]);
+  if (okPres){
+    updateOnlineCounters();
+    notifyOnlineChanges(true);
+    if (currentUser.type === 'admin' && _activeAdminPage === 'chat') renderChatAdminList();
+    if (currentUser.type === 'anggota' && document.getElementById('msec-chat')?.classList.contains('active')) renderChatMemberList();
+  }
+  if (okMsg){
+    const msgs = chatMsgs(), sig = chatSig(msgs);
+    if (sig !== _chatLastSig){
+      _chatLastSig = sig;
+      _notifyNewMessages(msgs);
+      updateChatBadges();
+      if (currentUser.type === 'admin' && _activeAdminPage === 'chat') renderChatAdmin();
+      if (currentUser.type === 'anggota' && document.getElementById('msec-chat')?.classList.contains('active')) renderChatMember();
+    }
+  }
+}
+function startChatLoops(){
+  notifyOnlineChanges(false);
+  updateOnlineCounters();
+  _notifyNewMessages(chatMsgs());
+  if (!_chatPollTimer) _chatPollTimer = setInterval(pollChat, 10000);
+  if (currentUser && currentUser.type === 'anggota' && !_presenceTimer){
+    pingPresence(false);
+    _presenceTimer = setInterval(() => { if (!document.hidden) pingPresence(false); }, 30000);
+  }
+}
+(function wireChat(){
+  pageTitles.chat = 'Chat Anggota';
+  const _gpc = goPage;
+  goPage = function(p, n){ _gpc(p, n); if (p === 'chat') renderChatAdmin(); };
+  const _smtc = switchMemberTab;
+  switchMemberTab = function(t){ _smtc(t); if (t === 'chat') renderChatMember(); };
+  const _sac = showApp;
+  showApp = function(){ _sac(); updateChatBadges(); startChatLoops(); };
+  const _smpc = showMemberPortal;
+  showMemberPortal = function(){ _smpc(); updateChatBadges(); startChatLoops(); };
+  const _lo = logout;
+  logout = function(){ try { pingPresence(true); } catch(_){} return _lo.apply(this, arguments); };
+  if (currentUser){ updateChatBadges(); startChatLoops(); }
+})();
 </script>
 <script>
 // Muat data dari Supabase dulu, baru jalankan aplikasi
