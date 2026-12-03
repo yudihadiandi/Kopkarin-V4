@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.37', APP_BUILD = '2026-12-03';
+const APP_VERSION = '6.38', APP_BUILD = '2026-12-03';
 const APP_CHANGELOG = [
+  ['6.38', '2026-12-03', 'Akar masalah login macet setelah user dihapus/reset: penyimpanan data saat aplikasi baru dibuka (membuat ulang akun bawaan) memanggil pencatat audit yang belum siap sehingga inisialisasi berhenti dan tombol Masuk tidak berfungsi. Perbaikan: audit tidak lagi menggagalkan penyimpanan, dan inisialisasi login selalu dipasang meski seed/migrasi gagal'],
   ['6.37', '2026-12-03', 'Perbaikan login Super Admin setelah user dihapus: akun Super Admin tidak bisa dihapus/diturunkan/dinonaktifkan (satu-satunya); bila tidak ada Super Admin, dibuat ulang otomatis saat aplikasi dibuka; akun bawaan yang dibuat ulang tidak lagi mengosongkan data anggota, bank, simpanan, dan pinjaman'],
   ['6.36', '2026-12-03', 'ID relasi anggota = NIK (No. KTP 16 digit; migrasi otomatis oleh Super Admin dengan backup JSON; ubah NIK ikut memindahkan relasi); Reset Semua dibuat tuntas (antrean kirim dihentikan, cloud diverifikasi kosong, penanda reset agar perangkat lain tidak mengunggah ulang data lama); hapus anggota dan Reset Data Anggota ikut menghapus seluruh data terkait; menu Pengguna: hapus user massal'],
   ['6.35', '2026-12-02', 'Akar masalah ID ganda: pola id uid()+1 diganti uid() (rehab pinjaman, transfer kas-bank) agar ID tidak bentrok dengan baris berikutnya; penggabungan data v6.29 benar-benar dilewati pada tabel ber-ID ganda (prepare & hydrate) disertai peringatan'],
@@ -291,9 +292,9 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.37 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.37">
-<!-- KOPKARIN v6.37 build 2026-12-03 -->
+<title>KOPKARIN v6.38 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.38">
+<!-- KOPKARIN v6.38 build 2026-12-03 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -2163,7 +2164,7 @@ function hitungMasaKerja(tglMasuk){
 const _kopDBCache = new Map();
 const DB = {
   load(k){ if (SYNC.mem.has(k)) return SYNC.mem.get(k); if (_kopDBCache.has(k)) return _kopDBCache.get(k); try { const v=JSON.parse(localStorage.getItem('kopkarin_'+k) || '[]'); _kopDBCache.set(k,v); return v; } catch(e){ _kopDBCache.set(k,[]); return _kopDBCache.get(k); } },
-  save(k,v){ if (roBlock(k)) return; if (typeof lockBlock==='function' && lockBlock(k,v)) return; if (typeof audCheck==='function') audCheck(k,v); try { notifDiff(k, v); } catch(e){} SYNC.lsSet(k,v); _kopDBCache.set(k,v); SYNC.push(k,v); },
+  save(k,v){ if (roBlock(k)) return; if (typeof lockBlock==='function' && lockBlock(k,v)) return; if (typeof audCheck==='function') { try { audCheck(k,v); } catch(e){ console.warn('audCheck dilewati:', e); } } try { notifDiff(k, v); } catch(e){} SYNC.lsSet(k,v); _kopDBCache.set(k,v); SYNC.push(k,v); },
   get(k,d){ if (SYNC.mem.has(k)) return SYNC.mem.get(k); if (_kopDBCache.has(k)) return _kopDBCache.get(k); const raw=localStorage.getItem('kopkarin_'+k); let v=d; if(raw){try{v=JSON.parse(raw);}catch(e){v=d;}} _kopDBCache.set(k,v); return v; },
   set(k,v){ if (roBlock(k)) return; try { notifDiff(k, v); } catch(e){} SYNC.lsSet(k,v); _kopDBCache.set(k,v); SYNC.push(k,v); }
 };
@@ -5456,8 +5457,7 @@ loadDashboard = function(){ _ld(); renderDashDana(); };
 // ============ INIT (PALING PENTING) ============
 (function init(){
   // 1. Seed & migrate dulu
-  seedData();
-  migrateData();
+  try { seedData(); migrateData(); } catch(e){ console.error('Seed/migrasi gagal, login tetap dipasang:', e); }
   if (window._saRestored) setTimeout(() => alert('Akun Super Admin tidak ditemukan/nonaktif sehingga dipulihkan.\nLogin: superadmin / password123 (tab Petugas).\nSegera ganti password setelah masuk.'), 300);
   // 2. Baru pasang event listener
   initLoginForm(); applyLogo(); fillJenisSelects(); addBackButtons();
