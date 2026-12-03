@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.36', APP_BUILD = '2026-12-03';
+const APP_VERSION = '6.37', APP_BUILD = '2026-12-03';
 const APP_CHANGELOG = [
+  ['6.37', '2026-12-03', 'Perbaikan login Super Admin setelah user dihapus: akun Super Admin tidak bisa dihapus/diturunkan/dinonaktifkan (satu-satunya); bila tidak ada Super Admin, dibuat ulang otomatis saat aplikasi dibuka; akun bawaan yang dibuat ulang tidak lagi mengosongkan data anggota, bank, simpanan, dan pinjaman'],
   ['6.36', '2026-12-03', 'ID relasi anggota = NIK (No. KTP 16 digit; migrasi otomatis oleh Super Admin dengan backup JSON; ubah NIK ikut memindahkan relasi); Reset Semua dibuat tuntas (antrean kirim dihentikan, cloud diverifikasi kosong, penanda reset agar perangkat lain tidak mengunggah ulang data lama); hapus anggota dan Reset Data Anggota ikut menghapus seluruh data terkait; menu Pengguna: hapus user massal'],
   ['6.35', '2026-12-02', 'Akar masalah ID ganda: pola id uid()+1 diganti uid() (rehab pinjaman, transfer kas-bank) agar ID tidak bentrok dengan baris berikutnya; penggabungan data v6.29 benar-benar dilewati pada tabel ber-ID ganda (prepare & hydrate) disertai peringatan'],
   ['6.34', '2026-12-01', 'Perbaikan ID ganda (data anggota tertukar): uid() baru unik & berurutan; impor anggota tidak lagi membuat ID bentrok; penggabungan data (v6.29) tidak dijalankan pada tabel ber-ID ganda; menu Perbaikan ID Ganda untuk pindai, tentukan pemilik transaksi, backup JSON otomatis, dan perbaiki'],
@@ -290,9 +291,9 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.36 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.36">
-<!-- KOPKARIN v6.36 build 2026-12-03 -->
+<title>KOPKARIN v6.37 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.37">
+<!-- KOPKARIN v6.37 build 2026-12-03 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -2198,6 +2199,13 @@ const todayStr = () => new Date().toISOString().slice(0,10);
 
 function seedData(){
   if (DB.load('users').length > 0) return;
+  if (DB.get('demo_cleaned', false)){ // bukan instalasi baru: hanya pulihkan akun bawaan, data lain jangan disentuh
+    DB.save('users', [
+      {id:uid(), username:'superadmin', password:'password123', nama:'Super Admin', role:'Super Admin', type:'admin', active:1, lastLogin:null},
+      {id:uid(), username:'admin', password:'password123', nama:'Admin Koperasi', role:'Admin Koperasi', type:'admin', active:1, lastLogin:null}
+    ]);
+    window._saRestored = true; return;
+  }
   DB.save('users', [
     {id:1, username:'superadmin', password:'password123', nama:'Super Admin', role:'Super Admin', type:'admin', active:1, lastLogin:null},
     {id:2, username:'admin', password:'password123', nama:'Admin Koperasi', role:'Admin Koperasi', type:'admin', active:1, lastLogin:null},
@@ -2343,7 +2351,17 @@ function repairLegacyIndexSchedule(p){
   return changed;
 }
 
+function ensureSuperAdmin(){
+  const us = DB.load('users'); let sa = us.find(u => u.type === 'admin' && u.role === 'Super Admin');
+  if (!sa){
+    const ex = us.find(u => u.username === 'superadmin');
+    if (ex){ ex.type = 'admin'; ex.role = 'Super Admin'; ex.active = 1; }
+    else us.unshift({id: uid(), username:'superadmin', password:'password123', nama:'Super Admin', role:'Super Admin', type:'admin', active:1, lastLogin:null});
+    DB.save('users', us); window._saRestored = true;
+  } else if (!us.some(u => u.type === 'admin' && u.role === 'Super Admin' && u.active)){ sa.active = 1; DB.save('users', us); window._saRestored = true; }
+}
 function migrateData(){
+  ensureSuperAdmin();
   cleanupDemo(); migrateV4();
   const users = DB.load('users');
   if (!users.length) return;
@@ -4399,6 +4417,10 @@ function simpanUser(){
   if (id){
     const u = users.find(x => String(x.id) === String(id));
     if (!u) return;
+    if (u.role === 'Super Admin' && u.type === 'admin'){
+      const newRole = document.getElementById('userRoleSel').value, others = users.some(x => x !== u && x.type === 'admin' && x.role === 'Super Admin' && x.active);
+      if (!others && (newRole !== 'Super Admin' || !active)){ alert('Super Admin terakhir tidak boleh diturunkan rolenya atau dinonaktifkan.'); return; }
+    }
     if (u.type === 'anggota'){ u.password = password; u.active = active; }
     else Object.assign(u, {username, nama, password, role: document.getElementById('userRoleSel').value, active, type: 'admin'});
   } else {
@@ -4412,6 +4434,7 @@ function simpanUser(){
 function hapusUser(id){
   if (!isSuperAdmin()){ alert('Hanya Super Admin yang dapat menghapus user.'); return; }
   if (currentUser && currentUser.id === id){ alert('Akun yang sedang dipakai tidak dapat dihapus.'); return; }
+  { const t = DB.load('users').find(u => u.id === id); if (t && t.role === 'Super Admin'){ alert('Akun Super Admin tidak dapat dihapus.'); return; } }
   if (!confirm('Hapus user ini?')) return;
   DB.save('users', DB.load('users').filter(u => u.id !== id));
   renderUsers();
@@ -5435,6 +5458,7 @@ loadDashboard = function(){ _ld(); renderDashDana(); };
   // 1. Seed & migrate dulu
   seedData();
   migrateData();
+  if (window._saRestored) setTimeout(() => alert('Akun Super Admin tidak ditemukan/nonaktif sehingga dipulihkan.\nLogin: superadmin / password123 (tab Petugas).\nSegera ganti password setelah masuk.'), 300);
   // 2. Baru pasang event listener
   initLoginForm(); applyLogo(); fillJenisSelects(); addBackButtons();
   initNav();
