@@ -16,8 +16,10 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.40', APP_BUILD = '2026-12-03';
+const APP_VERSION = '6.43', APP_BUILD = '2026-12-04';
 const APP_CHANGELOG = [
+  ['6.43', '2026-12-04', 'Perbaikan menu Arus Kas Buku Besar (pos dana) yang tidak ter-update karena nama fungsi bentrok dengan laporan Arus Kas per aktivitas; penyeragaman nomor versi'],
+  ['6.42', '-', 'Chat admin dan sesama anggota serta notifikasi online'],
   ['6.40', '2026-12-03', 'Redesign seluruh tampilan bergaya slate-teal 3D yang lebih tegas (sidebar biru tua, panel kaca, kartu statistik teal/biru/ungu, header tabel gelap, tombol teal timbul); portal anggota dengan foto profil besar dan menu samping di desktop. Hanya CSS: fungsi, data, perhitungan, dan Supabase tidak diubah.'],
   ['6.39', '2026-12-03', 'Redesign tampilan bergaya clay (soft neumorphism pastel: krem, sage, peach) pada login, sidebar, topbar, kartu, tabel, form, modal; portal anggota bergaya dashboard referensi dengan foto profil lebih besar dan menu samping di desktop. Hanya CSS: fungsi, data, perhitungan, dan Supabase tidak diubah.'],
   ['6.38', '2026-12-03', 'Akar masalah login macet setelah user dihapus/reset: penyimpanan data saat aplikasi baru dibuka (membuat ulang akun bawaan) memanggil pencatat audit yang belum siap sehingga inisialisasi berhenti dan tombol Masuk tidak berfungsi. Perbaikan: audit tidak lagi menggagalkan penyimpanan, dan inisialisasi login selalu dipasang meski seed/migrasi gagal'],
@@ -294,9 +296,9 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.40 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.40">
-<!-- KOPKARIN v6.40 build 2026-12-03 -->
+<title>KOPKARIN v6.43 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.43">
+<!-- KOPKARIN v6.43 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -7081,7 +7083,7 @@ function rekonAdmin(){
 
 // ============ v6.32 : ARUS KAS PER AKTIVITAS & SIDEBAR TERKELOMPOK ============
 function kelArusKas(a){ if (a[0] === '4' || a[0] === '5' || a === '1201' || ['2202','2203','2204','2205','2206'].includes(a)) return 'op'; if (a[0] === '2' || a[0] === '3') return 'dana'; return 'inv'; }
-function renderArusKas(){
+function renderArusKasJurnal(){
   const [d, e] = jrRange(), all = jurnalSemua(), el = document.getElementById('jrOut'), pv = new Date(d + 'T00:00:00'); pv.setDate(pv.getDate() - 1);
   const awalS = saldoAkun('', pv.toISOString().slice(0,10), all)['1101'], awal = awalS ? awalS.d - awalS.k : 0, akS = saldoAkun('', e, all)['1101'], akhirJ = akS ? akS.d - akS.k : 0;
   const g = {op:{}, inv:{}, dana:{}};
@@ -7090,7 +7092,7 @@ function renderArusKas(){
   const a = sec('Aktivitas Operasional', g.op), b = sec('Aktivitas Investasi', g.inv), c = sec('Aktivitas Pendanaan', g.dana), net = a.tot + b.tot + c.tot, akhir = awal + net;
   el.innerHTML = '<table class="table table-sm" style="max-width:620px"><tbody>' + a.html + b.html + c.html + '<tr class="table-success fw-bold"><td>Kenaikan (penurunan) kas & bank</td><td class="text-end">' + rupiah(net) + '</td></tr><tr><td>Saldo kas & bank awal periode</td><td class="text-end">' + rupiah(awal) + '</td></tr><tr class="fw-bold"><td>Saldo kas & bank akhir periode</td><td class="text-end">' + rupiah(akhir) + '</td></tr></tbody></table>' + (Math.abs(akhir - akhirJ) < 1 ? '' : '<div class="alert alert-danger py-2" style="font-size:12px">Saldo akhir arus kas (' + rupiah(akhir) + ') berbeda dari saldo akun 1101 (' + rupiah(akhirJ) + '). Periksa jurnal.</div>') + '<div class="emp-meta">Penerimaan positif, pengeluaran negatif. Operasional: pendapatan, beban, pinjaman anggota, dana pengurus/pendidikan/sosial/karyawan/PDK. Pendanaan: simpanan pokok/wajib/sukarela, dana cadangan, SHU anggota. Investasi: aset lain. Hanya mencakup transaksi yang sudah menjadi jurnal (kas/bank yang belum diklasifikasi dan saldo awal manual ikut sesuai jurnalnya). Sesuaikan pengelompokan dengan akuntan.</div>';
 }
-(function(){ const _rj = renderJurnal; renderJurnal = function(mode){ if (mode === 'aruskas' || (!mode && _jrMode === 'aruskas')){ _jrMode = 'aruskas'; renderArusKas(); return; } _rj(mode); }; })();
+(function(){ const _rj = renderJurnal; renderJurnal = function(mode){ if (mode === 'aruskas' || (!mode && _jrMode === 'aruskas')){ _jrMode = 'aruskas'; renderArusKasJurnal(); return; } _rj(mode); }; })();
 function updateNavSec(){ document.querySelectorAll('.sidebar-nav .nav-sec').forEach(h => { let n = h.nextElementSibling, vis = false; while (n && !n.classList.contains('nav-sec')){ if (n.offsetParent !== null || (n.style.display !== 'none' && getComputedStyle(n).display !== 'none')) vis = true; n = n.nextElementSibling; } h.style.display = vis ? '' : 'none'; }); }
 (function(){
   const lr = document.querySelector('#sec-jurnal button[onclick="renderJurnal(\'lr\')"]');
