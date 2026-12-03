@@ -778,8 +778,18 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
 .member-hero .avatar{width:124px!important;height:124px!important;font-size:52px!important}}
 @media(max-width:991px){.sidebar{transform:translateX(-115%)}.sidebar.show{transform:translateX(0)}.topbar{left:12px}.content{margin-left:0;padding:14px 12px}}
 /* ===== MENU CHAT (OPSI A: kv_store) ===== */
-.chat-shell{display:grid;grid-template-columns:300px 1fr;gap:14px;min-height:480px}
-@media(max-width:991px){.chat-shell{grid-template-columns:1fr}}
+.chat-shell{display:grid;grid-template-columns:290px 1fr;gap:14px;min-height:480px}
+.chat-sidebar{display:flex;flex-direction:column;min-width:0}
+.chat-sidebar-head{display:none;align-items:center;justify-content:space-between;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid rgba(31,51,71,.14)}
+.chat-backdrop{display:none;position:fixed;inset:0;background:rgba(10,30,63,.45);z-index:1054}
+.chat-backdrop.show{display:block}
+@media(max-width:991px){
+  .chat-shell{grid-template-columns:1fr;min-height:420px}
+  .chat-sidebar{position:fixed;top:0;left:0;bottom:0;width:min(320px,86vw);z-index:1055;background:#e9f0f5;padding:14px;box-shadow:0 20px 50px rgba(10,30,63,.38);transform:translateX(-105%);transition:transform .25s ease}
+  .chat-sidebar.show{transform:translateX(0)}
+  .chat-sidebar-head{display:flex}
+  .chat-sidebar .chat-list{max-height:none;flex:1}
+}
 .chat-list{max-height:480px;overflow-y:auto;border:1px solid rgba(31,51,71,.14);border-radius:18px;background:rgba(244,248,251,.85);padding:6px}
 .chat-room-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;cursor:pointer;transition:background .15s;border-bottom:1px solid rgba(31,51,71,.06)}
 .chat-room-item:last-child{border-bottom:0}
@@ -1568,15 +1578,21 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
       <div class="panel">
         <div class="panel-head">
           <h6><i class="bi bi-chat-dots me-1"></i> Chat dengan Anggota</h6>
-          <div class="d-flex align-items-center gap-2">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" class="btn btn-sm btn-primary-c d-lg-none" onclick="toggleChatSidebar('admin', true)"><i class="bi bi-people me-1"></i> Daftar Anggota</button>
             <span class="online-pill" id="aOnlineCount"><span class="online-dot"></span> 0 online</span>
             <span class="emp-meta d-none d-sm-inline" id="chatAdminSyncInfo">Sinkronisasi kv_store</span>
             <button class="btn btn-sm btn-outline-primary" onclick="refreshChatNow()"><i class="bi bi-arrow-clockwise me-1"></i> Segarkan</button>
           </div>
         </div>
         <div class="panel-body">
+          <div class="chat-backdrop" id="chatAdminBackdrop" onclick="toggleChatSidebar('admin', false)"></div>
           <div class="chat-shell">
-            <div>
+            <div class="chat-sidebar" id="chatAdminSidebar">
+              <div class="chat-sidebar-head">
+                <b style="font-size:14px;color:var(--tx)"><i class="bi bi-people me-1"></i> Daftar Anggota</b>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleChatSidebar('admin', false)"><i class="bi bi-x-lg"></i></button>
+              </div>
               <input type="search" class="form-control form-control-sm mb-2" id="chatAdminSearch" placeholder="🔍 Cari nama / NIP anggota..." oninput="renderChatAdminList()">
               <div class="chat-list" id="chatAdminList" data-lenis-prevent></div>
             </div>
@@ -1701,13 +1717,19 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
         <div class="panel-head">
           <h6><i class="bi bi-chat-dots me-1"></i> Chat KOPKARIN</h6>
           <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" class="btn btn-sm btn-primary-c d-lg-none" onclick="toggleChatSidebar('member', true)"><i class="bi bi-people me-1"></i> Daftar Anggota</button>
             <span class="online-pill" id="mOnlineCount"><span class="online-dot"></span> 0 online</span>
             <button class="btn btn-sm btn-outline-primary" onclick="refreshChatNow()"><i class="bi bi-arrow-clockwise me-1"></i> Segarkan</button>
           </div>
         </div>
         <div class="panel-body">
+          <div class="chat-backdrop" id="chatMemberBackdrop" onclick="toggleChatSidebar('member', false)"></div>
           <div class="chat-shell">
-            <div>
+            <div class="chat-sidebar" id="chatMemberSidebar">
+              <div class="chat-sidebar-head">
+                <b style="font-size:14px;color:var(--tx)"><i class="bi bi-people me-1"></i> Daftar Kontak</b>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="toggleChatSidebar('member', false)"><i class="bi bi-x-lg"></i></button>
+              </div>
               <input type="search" class="form-control form-control-sm mb-2" id="chatMemberSearch" placeholder="🔍 Cari pengurus / anggota..." oninput="renderChatMemberList()">
               <div class="chat-list" id="chatMemberList" data-lenis-prevent></div>
             </div>
@@ -7424,8 +7446,17 @@ function renderChatAdminList(){
       + '</div>';
   }).join('');
 }
+function toggleChatSidebar(mode, show){
+  const sb = document.getElementById(mode === 'admin' ? 'chatAdminSidebar' : 'chatMemberSidebar');
+  const bd = document.getElementById(mode === 'admin' ? 'chatAdminBackdrop' : 'chatMemberBackdrop');
+  if (!sb || !bd) return;
+  const open = show !== undefined ? !!show : !sb.classList.contains('show');
+  sb.classList.toggle('show', open);
+  bd.classList.toggle('show', open);
+}
 function pilihChatAnggota(aid){
   _chatSelectedAid = aid;
+  toggleChatSidebar('admin', false);
   renderChatAdminThread();
   renderChatAdminList();
 }
@@ -7510,6 +7541,7 @@ function renderChatMemberList(){
 }
 function pilihChatMemberTarget(target){
   _chatMemberTarget = target || 'admin';
+  toggleChatSidebar('member', false);
   renderChatMemberThread();
   renderChatMemberList();
 }
