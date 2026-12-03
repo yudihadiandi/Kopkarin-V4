@@ -16,9 +16,10 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.35', APP_BUILD = '2026-11-30';
+const APP_VERSION = '6.36', APP_BUILD = '2026-12-03';
 const APP_CHANGELOG = [
-  ['6.35', '2026-12-02', 'Akar masalah ID ganda: pola id uid() diganti uid() (rehab pinjaman, transfer kas-bank) agar ID tidak bentrok dengan baris berikutnya; penggabungan data v6.29 benar-benar dilewati pada tabel ber-ID ganda (prepare & hydrate) disertai peringatan'],
+  ['6.36', '2026-12-03', 'ID relasi anggota = NIK (No. KTP 16 digit; migrasi otomatis oleh Super Admin dengan backup JSON; ubah NIK ikut memindahkan relasi); Reset Semua dibuat tuntas (antrean kirim dihentikan, cloud diverifikasi kosong, penanda reset agar perangkat lain tidak mengunggah ulang data lama); hapus anggota dan Reset Data Anggota ikut menghapus seluruh data terkait; menu Pengguna: hapus user massal'],
+  ['6.35', '2026-12-02', 'Akar masalah ID ganda: pola id uid()+1 diganti uid() (rehab pinjaman, transfer kas-bank) agar ID tidak bentrok dengan baris berikutnya; penggabungan data v6.29 benar-benar dilewati pada tabel ber-ID ganda (prepare & hydrate) disertai peringatan'],
   ['6.34', '2026-12-01', 'Perbaikan ID ganda (data anggota tertukar): uid() baru unik & berurutan; impor anggota tidak lagi membuat ID bentrok; penggabungan data (v6.29) tidak dijalankan pada tabel ber-ID ganda; menu Perbaikan ID Ganda untuk pindai, tentukan pemilik transaksi, backup JSON otomatis, dan perbaiki'],
   ['6.33', '2026-12-01', 'Pembatalan transaksi kas/bank memakai transaksi pembalik (tidak dihapus, wajib alasan, pasangan transfer ikut dibalik); grafik dashboard: pinjaman vs angsuran, pokok vs jasa, pertumbuhan simpanan wajib, estimasi sisa piutang per jenis, simpanan per departemen, 5 simpanan tertinggi'],
   ['6.32', '2026-12-01', 'Laporan Arus Kas per aktivitas (operasional, investasi, pendanaan) dari jurnal, tab baru di Jurnal & Buku Besar; sidebar dikelompokkan ulang (Keanggotaan, Simpanan, Pinjaman, Payroll, Keuangan, Akuntansi, SHU, Pengawasan, Pengaturan)'],
@@ -138,7 +139,7 @@ const SYNC = (function(){
     return '\nPenyimpanan lokal: ' + Math.round(t/1024) + ' KB (batas sekitar 5000 KB)\nTerbesar: ' + big.slice(0,3).map(x => x[0] + ' ' + Math.round(x[1]/1024) + 'KB').join(', ') + (mem.size ? '\nHanya di memori: ' + Array.from(mem.keys()).join(', ') : '');
   }
   let timer = null, state = client ? 'connecting' : 'local', stateMsg = sdkError;
-  let flushPromise = null, retryDelay = RETRY_BASE_MS, lastSuccess = null, lastError = null;
+  let wiping = false, flushPromise = null, retryDelay = RETRY_BASE_MS, lastSuccess = null, lastError = null;
 
   function paint(){
     if (!document.body) return;
@@ -166,7 +167,7 @@ const SYNC = (function(){
     retryDelay = Math.min(RETRY_MAX_MS, Math.round(retryDelay*1.8));
     timer = setTimeout(() => { timer=null; flush().catch(()=>{}); }, delay);
   }
-  async function flush(){
+  async function flush(){ if(wiping) return;
     if (!client) return false;
     if (flushPromise) return flushPromise;
     clearTimeout(timer); timer=null;
@@ -202,7 +203,7 @@ const SYNC = (function(){
     return flushPromise;
   }
   function push(k,v){
-    if(!client) return;
+    if(!client||wiping) return;
     pending[k]=v; ver[k]=(ver[k]||0)+1; savePQ();
     if(state==='ok') setState('connecting','Perubahan lokal menunggu dikirim.'); else paint();
     clearTimeout(timer); timer=setTimeout(()=>{timer=null;flush().catch(()=>{});},500);
@@ -219,12 +220,18 @@ const SYNC = (function(){
         if(page.length<pageSize) break;
         offset+=pageSize;
       }
+      const _ep=all.find(r=>r&&r.key==='reset_epoch'); all=all.filter(r=>!(r&&r.key==='reset_epoch'));
+      const _epv=_ep?String(_ep.value):null;
+      if(_epv && _epv!==localStorage.getItem('kop_epoch')){
+        // Cloud pernah di-reset: buang cache lokal lama agar tidak diunggah ulang.
+        try{ Object.keys(localStorage).filter(k=>k.startsWith(P)).forEach(k=>localStorage.removeItem(k)); localStorage.removeItem('kop_pq'); localStorage.setItem('kop_epoch',_epv); mem.clear(); }catch(e){}
+      }
       if(all.length){
         let pq = []; try { pq = JSON.parse(localStorage.getItem('kop_pq') || '[]'); } catch(e){}
         const lp = {}; pq.forEach(k => { try { const raw = localStorage.getItem(P+k); if (raw) lp[k] = JSON.parse(raw); } catch(e){} });
         all = all.filter(r => r && typeof r.key==='string'); const _sz = r => { try { return JSON.stringify(r.value).length; } catch(e){ return 0; } }; all.sort((a,b) => _sz(b) - _sz(a));
         all.forEach(r => { setBase(r.key, r.value); let val = r.value; if (lp[r.key] !== undefined && isIdArr(val) && isIdArr(lp[r.key]) && !dupCheck(val) && !dupCheck(lp[r.key])){ val = union(val, lp[r.key]); pending[r.key] = val; ver[r.key] = (ver[r.key]||0) + 1; } lsSet(r.key, val); if (typeof _kopDBCache !== 'undefined') _kopDBCache.delete(r.key); });
-      } else {
+      } else if(!_epv){
         // Hanya saat tabel cloud benar-benar kosong, migrasikan cache lokal ke cloud.
         const rows=[];
         for(let i=0;i<localStorage.length;i++){
@@ -249,9 +256,22 @@ const SYNC = (function(){
     }
   }
   async function wipe(){
-    if(!client) return;
-    const {error}=await client.from('kv_store').delete().neq('key','');
-    if(error) throw error;
+    if(!client) return null;
+    wiping=true; clearTimeout(timer); timer=null;
+    Object.keys(pending).forEach(k => delete pending[k]);
+    try { localStorage.removeItem('kop_pq'); } catch(e){}
+    try { if(flushPromise) await flushPromise; } catch(e){}
+    try {
+      const d=await client.from('kv_store').delete().neq('key','');
+      if(d.error) throw d.error;
+      const c=await client.from('kv_store').select('key',{count:'exact',head:true});
+      if(c.error) throw c.error;
+      if(c.count>0) throw new Error('Data cloud belum terhapus ('+c.count+' baris tersisa). Periksa izin DELETE (RLS) pada tabel kv_store.');
+      const ep=String(Date.now());
+      const u=await client.from('kv_store').upsert([{key:'reset_epoch',value:ep,updated_at:new Date().toISOString()}],{onConflict:'key'});
+      if(u.error) throw u.error;
+      return ep;
+    } catch(e){ wiping=false; throw e; }
   }
   async function pull(k){
     if(!client) return false;
@@ -270,9 +290,9 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.35 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.35">
-<!-- KOPKARIN v6.6 build 2026-11-26 -->
+<title>KOPKARIN v6.36 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.36">
+<!-- KOPKARIN v6.36 build 2026-12-03 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -836,6 +856,7 @@ html.lenis,html.lenis body{height:auto}
           <h6><i class="bi bi-people me-1"></i> Data Anggota &amp; Karyawan</h6>
           <div class="d-flex gap-2 flex-wrap">
             <button class="btn btn-sm btn-outline-success" onclick="openImportAnggota()" style="font-size:12px"><i class="bi bi-file-earmark-arrow-up"></i> Import XLS</button>
+            <button class="btn btn-sm btn-outline-danger" onclick="resetAnggota()" style="font-size:12px"><i class="bi bi-trash"></i> Reset Data Anggota</button>
             <button class="btn btn-sm btn-outline-primary" onclick="exportAnggotaPDF()" style="font-size:12px"><i class="bi bi-file-pdf"></i> PDF</button>
             <button class="btn btn-sm btn-outline-success" onclick="exportAnggotaXLS()" style="font-size:12px"><i class="bi bi-file-excel"></i> XLS</button>
             <button class="btn btn-sm btn-outline-info" onclick="exportAnggotaCSV()" style="font-size:12px"><i class="bi bi-file-text"></i> CSV</button>
@@ -1314,13 +1335,21 @@ html.lenis,html.lenis body{height:auto}
     <div class="section" id="sec-users">
       <div class="panel">
         <div class="panel-head"><h6><i class="bi bi-person-gear me-1"></i> Manajemen Pengguna</h6>
-          <button class="btn btn-sm btn-primary-c" id="btnTambahUser" onclick="openUserModal()" style="font-size:12px"><i class="bi bi-plus-lg"></i> Tambah User</button>
+          <div class="d-flex gap-2 flex-wrap align-items-center">
+            <span id="usrMasalBar" class="d-flex gap-1 flex-wrap">
+              <button class="btn btn-sm btn-outline-secondary" onclick="usrPilih('anggota')" style="font-size:12px">Pilih Semua Anggota</button>
+              <button class="btn btn-sm btn-outline-secondary" onclick="usrPilih('petugas')" style="font-size:12px">Pilih Petugas</button>
+              <button class="btn btn-sm btn-outline-secondary" onclick="usrPilih('')" style="font-size:12px">Kosongkan</button>
+              <button class="btn btn-sm btn-danger" id="btnHapusMasalUser" onclick="hapusUserMasal()" style="font-size:12px"><i class="bi bi-trash"></i> Hapus Terpilih (0)</button>
+            </span>
+            <button class="btn btn-sm btn-primary-c" id="btnTambahUser" onclick="openUserModal()" style="font-size:12px"><i class="bi bi-plus-lg"></i> Tambah User</button>
+          </div>
         </div>
         <div class="panel-body">
           <div class="alert alert-warning py-2 mb-3" style="font-size:12px">
             <i class="bi bi-key me-1"></i> Hanya <b>Super Admin</b> yang bisa menambah user serta mengoreksi password. Username anggota otomatis = <b>NIP</b> (ubah NIP di menu Data Anggota).
           </div>
-          <div class="table-responsive"><table class="table"><thead><tr><th>Username</th><th>Nama</th><th>Role</th><th>Tipe</th><th>Password</th><th>Status</th><th class="text-end">Aksi</th></tr></thead><tbody id="tblUsers"></tbody></table></div>
+          <div class="table-responsive"><table class="table"><thead><tr><th style="width:28px"><input type="checkbox" title="Pilih semua" onchange="usrToggleAll(this)"></th><th>Username</th><th>Nama</th><th>Role</th><th>Tipe</th><th>Password</th><th>Status</th><th class="text-end">Aksi</th></tr></thead><tbody id="tblUsers"></tbody></table></div>
         </div>
       </div>
     </div>
@@ -2030,6 +2059,29 @@ const rupiah = n => 'Rp ' + (n||0).toLocaleString('id-ID');
 const tgl = d => d ? new Date(d).toLocaleDateString('id-ID',{day:'2-digit',month:'2-digit',year:'numeric'}) : '-';
 let _uidLast = 0;
 const uid = () => { let n = Date.now() * 1000 + Math.floor(Math.random() * 1000); if (n <= _uidLast) n = _uidLast + 1; _uidLast = n; return n; };
+// v6.36: ID anggota = NIK (16 digit). Angka murni agar kompatibel dengan seluruh relasi anggotaId.
+function nikId(v){ const s = String(v == null ? '' : v).replace(/\D/g,''); if (s.length !== 16) return null; const n = Number(s); return (Number.isSafeInteger(n) && String(n) === s) ? n : null; }
+const NIK_SKIP = ['audit_log','logs','log_login','koreksi_log'];
+function nikTables(){ const s = new Set(); try { for (let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if (k && k.startsWith('kopkarin_')) s.add(k.slice(9)); } } catch(e){} SYNC.mem.forEach((v,k) => s.add(k)); return Array.from(s); }
+function nikWalk(o, fn){ if (Array.isArray(o)) o.forEach(x => nikWalk(x, fn)); else if (o && typeof o === 'object'){ if ('anggotaId' in o) fn(o); Object.keys(o).forEach(k => { const v = o[k]; if (v && typeof v === 'object') nikWalk(v, fn); }); } }
+function nikGuard(reason, fn){ window._idfixBypass = true; window._auditReason = reason; try { return fn(); } finally { window._idfixBypass = false; window._auditReason = ''; } }
+function nikRemap(map){ // Map String(idLama) -> idBaru, diterapkan ke seluruh tabel
+  return nikGuard('Migrasi ID anggota ke NIK', () => { let n = 0;
+    nikTables().forEach(t => { if (NIK_SKIP.includes(t)) return; const v = DB.get(t, null); if (!v || typeof v !== 'object') return; let ch = false;
+      nikWalk(v, o => { const k = String(o.anggotaId); if (map.has(k)){ o.anggotaId = map.get(k); ch = true; n++; } });
+      if (t === 'anggota' && Array.isArray(v)) v.forEach(a => { const k = String(a.id); if (map.has(k)){ a.id = map.get(k); ch = true; n++; } });
+      if (ch){ if (Array.isArray(v)) DB.save(t, v); else DB.set(t, v); } });
+    return n; });
+}
+function nikCount(id){ const S = String(id), r = {}; nikTables().forEach(t => { if (NIK_SKIP.includes(t) || t === 'anggota' || t === 'users') return; const v = DB.get(t, null); if (!Array.isArray(v)) return; const c = v.filter(x => x && typeof x === 'object' && x.anggotaId !== undefined && String(x.anggotaId) === S).length; if (c) r[t] = c; }); return r; }
+function nikPurge(ids){ // ids = daftar ID anggota; null = semua baris ber-anggotaId (termasuk data yatim)
+  const S = ids ? new Set(Array.from(ids).map(String)) : null;
+  return nikGuard('Hapus data anggota beserta data terkait', () => { let n = 0;
+    nikTables().forEach(t => { if (NIK_SKIP.includes(t) || t === 'anggota') return; const v = DB.get(t, null); if (!Array.isArray(v) || !v.length) return;
+      const keep = v.filter(r => !(r && typeof r === 'object' && r.anggotaId !== undefined && r.anggotaId !== null && (!S || S.has(String(r.anggotaId)))));
+      if (keep.length !== v.length){ n += v.length - keep.length; DB.save(t, keep); } });
+    return n; });
+}
 const noTrx = (prefix) => prefix + '-' + new Date().toISOString().slice(0,10).replace(/-/g,'') + '-' + Math.floor(Math.random()*90000+10000);
 
 // ============ HELPER DATA KARYAWAN (v3.3) ============
@@ -2895,9 +2947,12 @@ function simpanAnggota(){
     users.forEach(u => { if (u.anggotaId == id){ u.nama = nama; if (u.type === 'anggota') u.username = nip; } });
     DB.save('users', users);
     toast('✅ Data <b>' + esc(nama) + '</b> berhasil diperbarui.');
+    try { nikSyncEdit(id, nik); } catch(e){ console.warn(e); }
   } else {
     const num = nip;
-    const newId = uid();
+    if (nikId(nik) === null && !confirm('NIK "' + nik + '" bukan 16 digit angka (atau di luar batas aman angka). ID relasi memakai ID sistem, bukan NIK. Lanjutkan?')) return;
+    const newId = nikId(nik) ?? uid();
+    if (data.some(x => String(x.id) === String(newId))){ showAngTab('tabPribadi'); alert('NIK ' + nik + ' sudah terdaftar.'); return; }
     data.push({ id: newId, nomor: num, status: 'aktif', ...payload });
     const users = DB.load('users');
     users.push({id: uid(), username: nip, password: 'password123', nama, role: 'Anggota', type: 'anggota', anggotaId: newId, active: 1, lastLogin: null});
@@ -3046,10 +3101,29 @@ function renderDashKaryawan(){
 }
 
 function hapusAnggota(id){
-  if (!confirm('Hapus anggota ini?')) return;
-  DB.save('anggota', DB.load('anggota').filter(a => a.id !== id));
-  DB.save('users', DB.load('users').filter(u => u.anggotaId !== id));
-  renderAnggota(); fillAnggotaDropdowns();
+  const a = DB.load('anggota').find(x => String(x.id) === String(id)); if (!a) return;
+  const cnt = nikCount(id), tot = Object.values(cnt).reduce((x,y) => x + y, 0);
+  if (tot > 0){
+    const det = Object.keys(cnt).map(t => t + ' ' + cnt[t]).join(', ');
+    if (!isSuperAdmin()){ alert('Anggota ini memiliki ' + tot + ' data terkait (' + det + ').\nHanya Super Admin yang dapat menghapus anggota beserta seluruh datanya.'); return; }
+    if (!confirm('Hapus ' + a.nama + ' BESERTA ' + tot + ' data terkait (' + det + ')?\nSaldo kas/bank tidak berubah otomatis. Tidak bisa dibatalkan.')) return;
+  } else if (!confirm('Hapus anggota ini?')) return;
+  nikPurge([id]);
+  DB.save('anggota', DB.load('anggota').filter(x => String(x.id) !== String(id)));
+  DB.save('users', DB.load('users').filter(u => String(u.anggotaId) !== String(id)));
+  renderAnggota(); fillAnggotaDropdowns(); try { loadDashboard(); } catch(e){}
+}
+function resetAnggota(){
+  if (!isSuperAdmin()){ alert('Reset Data Anggota hanya dapat dilakukan oleh Super Admin.'); return; }
+  const A = DB.load('anggota'); if (!A.length){ alert('Belum ada data anggota.'); return; }
+  const t = prompt('Menghapus SEMUA ' + A.length + ' anggota beserta akun login anggota dan seluruh data terkait (simpanan, pinjaman, angsuran, dan data lain yang memuat anggota, termasuk data yatim).\nSaldo kas/bank & jurnal TIDAK diubah (untuk mengosongkan semuanya gunakan Reset Semua di Pengaturan).\n\nKetik HAPUS untuk melanjutkan:');
+  if (t !== 'HAPUS') return;
+  idfxBackup(nikTables().filter(k => !NIK_SKIP.includes(k)));
+  const n = nikPurge(null);
+  DB.save('anggota', []);
+  DB.save('users', DB.load('users').filter(u => u.type !== 'anggota'));
+  renderAnggota(); fillAnggotaDropdowns(); try { loadDashboard(); } catch(e){}
+  toast('✅ Data anggota direset. ' + n + ' baris data terkait ikut dihapus (backup JSON diunduh).');
 }
 
 function openSimpananPokokManual(id){
@@ -3191,7 +3265,8 @@ function prosesImport(){
     if (anggota.find(a => a.nik === nik)){ skip++; return; }
     if (anggota.some(a => nipOf(a) === nip) || users.some(u => u.username === nip)){ skip++; return; }
     const num = nip;
-    const newId = uid();
+    const newId = nikId(nik) ?? uid();
+    if (anggota.some(a => String(a.id) === String(newId))){ skip++; return; }
     const jkRaw = s(['JK','jk','Jenis_Kelamin']).toUpperCase();
     const tglBergabung = normDate(pick(row, ['Tanggal_Bergabung','tanggal_bergabung','Tgl_Bergabung']));
     anggota.push({
@@ -4275,8 +4350,8 @@ function hapusBank(id){
 // ============ USERS ============
 function renderUsers(){
   const users = DB.load('users').slice().sort((x,y) => String(x.nama||'').localeCompare(String(y.nama||''), 'id', {sensitivity:'base'})), sa = isSuperAdmin();
-  const bt = document.getElementById('btnTambahUser'); if (bt) bt.style.display = sa ? '' : 'none';
-  document.getElementById('tblUsers').innerHTML = users.filter(u => !/^AGT-/i.test(String(u.username || ''))).map(u => '<tr><td>'+esc(u.username)+'</td><td>'+esc(u.nama)+'</td><td>'+esc(u.role)+'</td><td>'+(u.type === 'admin' ? 'Petugas' : 'Anggota')+'</td><td>'+(sa ? '<code>'+esc(u.password)+'</code>' : '<span class="text-muted">••••••••</span>')+'</td><td><span class="badge-soft '+(u.active ? 'active' : 'inactive')+'">'+(u.active ? 'Aktif' : 'Nonaktif')+'</span></td><td class="text-end">'+(sa ? '<button class="btn btn-sm btn-outline-warning btn-sm-c" title="Ganti password" onclick="gantiPassUser('+u.id+')"><i class="bi bi-key"></i></button> <button class="btn btn-sm btn-outline-primary btn-sm-c" onclick="openUserModal('+u.id+')"><i class="bi bi-pencil"></i></button> <button class="btn btn-sm btn-outline-danger btn-sm-c" onclick="hapusUser('+u.id+')"><i class="bi bi-trash"></i></button>' : '<span class="text-muted" style="font-size:11px"><i class="bi bi-lock"></i> Super Admin</span>')+'</td></tr>').join('');
+  const bt = document.getElementById('btnTambahUser'); if (bt) bt.style.display = sa ? '' : 'none'; const mb = document.getElementById('usrMasalBar'); if (mb) mb.style.display = sa ? '' : 'none'; setTimeout(usrCount, 0);
+  document.getElementById('tblUsers').innerHTML = users.filter(u => !/^AGT-/i.test(String(u.username || ''))).map(u => '<tr><td>'+usrChk(u, sa)+'</td><td>'+esc(u.username)+'</td><td>'+esc(u.nama)+'</td><td>'+esc(u.role)+'</td><td>'+(u.type === 'admin' ? 'Petugas' : 'Anggota')+'</td><td>'+(sa ? '<code>'+esc(u.password)+'</code>' : '<span class="text-muted">••••••••</span>')+'</td><td><span class="badge-soft '+(u.active ? 'active' : 'inactive')+'">'+(u.active ? 'Aktif' : 'Nonaktif')+'</span></td><td class="text-end">'+(sa ? '<button class="btn btn-sm btn-outline-warning btn-sm-c" title="Ganti password" onclick="gantiPassUser('+u.id+')"><i class="bi bi-key"></i></button> <button class="btn btn-sm btn-outline-primary btn-sm-c" onclick="openUserModal('+u.id+')"><i class="bi bi-pencil"></i></button> <button class="btn btn-sm btn-outline-danger btn-sm-c" onclick="hapusUser('+u.id+')"><i class="bi bi-trash"></i></button>' : '<span class="text-muted" style="font-size:11px"><i class="bi bi-lock"></i> Super Admin</span>')+'</td></tr>').join('');
 }
 function openUserModal(id){
   if (!isSuperAdmin()){ alert('Hanya Super Admin yang dapat menambah/mengubah user dan password.'); return; }
@@ -4519,10 +4594,17 @@ function exportData(){
 }
 async function resetData(){
   if (!isSuperAdmin()){ alert('Reset semua data hanya dapat dilakukan oleh Super Admin.'); return; }
-  if (!confirm('⚠️ Hapus SEMUA data? Tidak bisa dibatalkan!')) return;
+  if (!confirm('⚠️ Hapus SEMUA data (anggota, simpanan, pinjaman, angsuran, kas, bank, jurnal, dll)? Tidak bisa dibatalkan!')) return;
   if (!confirm('Yakin 100%?')) return;
-  await SYNC.wipe();
-  Object.keys(localStorage).filter(k => k.startsWith('kopkarin_')).forEach(k => localStorage.removeItem(k));
+  let ep = null;
+  try { ep = await SYNC.wipe(); }
+  catch(e){ alert('Reset dibatalkan: data cloud gagal dihapus.\n' + (e.message || e)); return; }
+  try {
+    Object.keys(localStorage).filter(k => k.startsWith('kopkarin_') || k === 'kop_pq').forEach(k => localStorage.removeItem(k));
+    if (ep) localStorage.setItem('kop_epoch', ep);
+    SYNC.mem.clear(); _kopDBCache.clear(); sessionStorage.clear();
+  } catch(e){}
+  alert('✅ Semua data sudah dihapus (cloud dan perangkat ini). Perangkat lain otomatis dibersihkan saat dibuka.');
   location.reload();
 }
 
@@ -6892,6 +6974,49 @@ function idfxApply(){
   try { updateIdfixBadge(); } catch(e){}
   const _g = goPage; goPage = function(p, n){ _g(p, n); if (p === 'idfix') renderIdfix(); try { updateIdfixBadge(); } catch(e){} };
 })();
+
+// ============ v6.36 : NIK SEBAGAI ID RELASI + PENGGUNA MASSAL ============
+function nikSyncEdit(oldId, nik){
+  const nid = nikId(nik); if (nid === null || String(nid) === String(oldId)) return;
+  if (DB.load('anggota').some(x => String(x.id) === String(nid))){ alert('NIK ' + nik + ' sudah menjadi ID anggota lain; relasi tidak dipindahkan.'); return; }
+  nikRemap(new Map([[String(oldId), nid]])); renderAnggota(); fillAnggotaDropdowns();
+}
+function nikPlan(){
+  const A = DB.load('anggota'), cnt = new Map(), want = new Map(), map = new Map(), skip = [], dupOld = [];
+  A.forEach(a => { const k = String(a.id); cnt.set(k, (cnt.get(k) || 0) + 1); const n = nikId(a.nik); if (n !== null) want.set(String(n), (want.get(String(n)) || 0) + 1); });
+  A.forEach(a => { const n = nikId(a.nik); if (n === null){ skip.push(a); return; } if (String(a.id) === String(n)) return;
+    if (cnt.get(String(a.id)) > 1){ dupOld.push(a); return; }
+    if (want.get(String(n)) > 1 || cnt.has(String(n))){ skip.push(a); return; }
+    map.set(String(a.id), n); });
+  return {map, skip, dupOld};
+}
+function nikMigrateAsk(){
+  if (!isSuperAdmin()) return; const P = nikPlan();
+  if (P.dupOld.length){ toast('⚠ Ada ID anggota ganda. Selesaikan di menu Perbaikan ID Ganda dulu, lalu muat ulang agar ID dimigrasi ke NIK.'); return; }
+  if (!P.map.size) return;
+  if (!confirm('Migrasi ID relasi ke NIK (No. KTP)\\n\\n' + P.map.size + ' anggota akan memakai NIK sebagai ID, dan seluruh data terkait (simpanan, pinjaman, angsuran, akun login, dll) dipindahkan otomatis.' + (P.skip.length ? '\\n' + P.skip.length + ' anggota dilewati (NIK kosong/bukan 16 digit/ganda).' : '') + '\\n\\nBackup JSON diunduh dulu. Pastikan tidak ada pengguna lain yang sedang menginput. Lanjutkan?')) return;
+  idfxBackup(nikTables().filter(k => !NIK_SKIP.includes(k)));
+  const n = nikRemap(P.map);
+  try { renderAnggota(); fillAnggotaDropdowns(); loadDashboard(); } catch(e){}
+  toast('✅ Migrasi ID ke NIK selesai (' + n + ' referensi diperbarui). Muat ulang perangkat lain; anggota yang sedang login perlu masuk ulang.');
+}
+(function(){ const _g2 = goPage; goPage = function(p, n){ _g2(p, n); if (!window._nikAsked && isSuperAdmin()){ window._nikAsked = true; setTimeout(nikMigrateAsk, 800); } }; })();
+function usrChk(u, sa){ const dis = !sa || (currentUser && String(currentUser.id) === String(u.id)) || u.role === 'Super Admin'; return '<input type="checkbox" class="usr-chk" value="' + u.id + '"' + (dis ? ' disabled' : '') + ' onchange="usrCount()">'; }
+function usrCount(){ const b = document.getElementById('btnHapusMasalUser'); if (b) b.innerHTML = '<i class="bi bi-trash"></i> Hapus Terpilih (' + document.querySelectorAll('#tblUsers .usr-chk:checked').length + ')'; }
+function usrToggleAll(el){ document.querySelectorAll('#tblUsers .usr-chk:not(:disabled)').forEach(c => { c.checked = el.checked; }); usrCount(); }
+function usrPilih(mode){ const us = DB.load('users'); document.querySelectorAll('#tblUsers .usr-chk').forEach(c => { if (c.disabled) return; const u = us.find(x => String(x.id) === c.value); c.checked = !!u && ((mode === 'anggota' && u.type === 'anggota') || (mode === 'petugas' && u.type !== 'anggota')); }); usrCount(); }
+function hapusUserMasal(){
+  if (!isSuperAdmin()){ alert('Hanya Super Admin yang dapat menghapus user.'); return; }
+  const ids = new Set(Array.from(document.querySelectorAll('#tblUsers .usr-chk:checked')).map(c => c.value));
+  const us = DB.load('users'), sel = us.filter(u => ids.has(String(u.id)) && u.role !== 'Super Admin' && !(currentUser && String(currentUser.id) === String(u.id)));
+  if (!sel.length){ alert('Belum ada user yang dipilih. Akun Super Admin dan akun yang sedang dipakai tidak dapat dihapus.'); return; }
+  const na = sel.filter(u => u.type === 'anggota').length;
+  if (!confirm('Hapus ' + sel.length + ' user (' + na + ' akun anggota, ' + (sel.length - na) + ' akun petugas)?\\nData anggota tidak ikut terhapus; hanya akun login. Tidak bisa dibatalkan.')) return;
+  const del = new Set(sel.map(u => String(u.id)));
+  DB.save('users', us.filter(u => !del.has(String(u.id))));
+  try { const logs = DB.load('logs'); logs.push({id: uid(), tanggal: todayStr(), user: currentUser.username, aksi: 'HAPUS MASAL USER', detail: 'Menghapus ' + sel.length + ' user: ' + sel.slice(0,30).map(u => u.username).join(', ') + (sel.length > 30 ? ' …' : '')}); DB.save('logs', logs); } catch(e){}
+  renderUsers(); toast('✅ ' + sel.length + ' user dihapus.');
+}
 </script>
 <script>
 // Muat data dari Supabase dulu, baru jalankan aplikasi
