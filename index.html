@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.45', APP_BUILD = '2026-12-04';
+const APP_VERSION = '6.46', APP_BUILD = '2026-12-04';
 const APP_CHANGELOG = [
+  ['6.46', '2026-12-04', 'Perbaikan upload template koreksi wajib awal: pembacaan nama kolom lebih fleksibel, memilih sheet yang benar, dan pesan kesalahan menjelaskan penyebab (kolom terbaca, jumlah baris kosong)'],
   ['6.45', '2026-12-04', 'Koreksi masal simpanan wajib awal ke saldo penuh (hak anggota): unduh template / upload Excel atau isi otomatis dari persentase, pratinjau selisih, terapkan; transaksi koreksi non-kas (kas tidak bertambah, jurnal lawan Aset Lain 1301), aman diulang, bisa dibatalkan'],
   ['6.44', '2026-12-04', 'Menu admin baru Penyesuaian Simpanan Wajib Awal: saldo awal anggota tetap ditampilkan penuh (hak anggota), dibagi Dana Tersedia (persentase bisa diatur & diperbarui sesuai pengembalian) dan Dana Dalam Proses; riwayat perubahan persentase + audit; terhubung ke dashboard, Simpanan, dan menu baru Buku Tabungan di portal anggota; PDF buku tabungan memuat rincian; opsi batas pinjaman & mutasi keluar memakai dana tersedia'],
   ['6.43', '2026-12-04', 'Perbaikan menu Arus Kas Buku Besar (pos dana) yang tidak ter-update karena nama fungsi bentrok dengan laporan Arus Kas per aktivitas; penyeragaman nomor versi'],
@@ -298,9 +299,9 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.45 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.45">
-<!-- KOPKARIN v6.45 build 2026-12-04 -->
+<title>KOPKARIN v6.46 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.46">
+<!-- KOPKARIN v6.46 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -8392,20 +8393,29 @@ function pwKmUpload(ev){
   rd.onload = e => {
     try {
       const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:''}), ang = DB.load('anggota'), m = new Map(), err = [];
-      rows.forEach((r, i) => {
-        const no = String(r.NIP || r.No_Karyawan || r.No_Anggota || '').trim(); if (!no) return;
-        const a = ang.find(x => noAng(x) === no || String(x.nomor).trim() === no);
-        const raw = r.Saldo_Awal_Penuh !== undefined ? r.Saldo_Awal_Penuh : (r['Saldo Awal Penuh'] !== undefined ? r['Saldo Awal Penuh'] : '');
-        if (String(raw).trim() === '') return;
-        const v = pwNum(raw);
+      const nk = k => String(k).toLowerCase().replace(/[^a-z0-9]/g, '');
+      // pilih sheet yang punya kolom NIP (bukan sheet Petunjuk)
+      let rows = [], sheetName = wb.SheetNames[0];
+      for (const sn of wb.SheetNames){ const r0 = XLSX.utils.sheet_to_json(wb.Sheets[sn], {defval:''}); if (r0.length && Object.keys(r0[0]).some(k => ['nip','nokaryawan','noanggota','nomor'].includes(nk(k)))){ rows = r0; sheetName = sn; break; } }
+      const ang = DB.load('anggota'), m = new Map(), err = [];
+      const headers = rows.length ? Object.keys(rows[0]) : [];
+      let nBaris = 0, nKosong = 0;
+      rows.forEach((r0, i) => {
+        const r = {}; Object.keys(r0).forEach(k => { r[nk(k)] = r0[k]; });
+        const no = String(r.nip || r.nokaryawan || r.noanggota || r.nomor || '').trim(); if (!no) return;
+        nBaris++;
+        let raw = ''; ['saldoawalpenuh', 'saldopenuh', 'awalpenuh', 'hakpenuh', 'penuh'].some(k => { if (r[k] !== undefined && String(r[k]).trim() !== ''){ raw = r[k]; return true; } return false; });
+        if (String(raw).trim() === ''){ nKosong++; return; }
+        const a = ang.find(x => noAng(x) === no || String(x.nomor).trim() === no), v = pwNum(raw);
         if (!a) err.push('Baris ' + (i + 2) + ': NIP "' + no + '" tidak ditemukan');
         else if (isNaN(v) || v < 0) err.push('Baris ' + (i + 2) + ': nominal tidak valid (' + a.nama + ')');
         else if (m.has(a.id)) err.push('Baris ' + (i + 2) + ': ' + a.nama + ' ganda (dilewati)');
         else m.set(a.id, Math.round(v));
       });
-      if (!m.size){ alert('Tidak ada data valid.\n\n' + err.slice(0, 15).join('\n')); }
-      else pwKmBuildRows(m, err);
+      if (!m.size){
+        alert('Tidak ada data valid.\n\nSheet dibaca: ' + sheetName + '\nBaris ber-NIP: ' + nBaris + ' | Saldo_Awal_Penuh kosong: ' + nKosong + '\nKolom terbaca: ' + (headers.join(', ') || '(tidak ada)')
+          + '\n\nPastikan kolom Saldo_Awal_Penuh (bukan kolom Usulan) terisi angka, kolom NIP tidak diubah, dan file disimpan sebagai .xlsx.' + (err.length ? '\n\n' + err.slice(0, 10).join('\n') : ''));
+      } else { if (nKosong) err.push(nKosong + ' baris dilewati karena Saldo_Awal_Penuh kosong.'); pwKmBuildRows(m, err); }
     } catch(x){ alert('File tidak dapat dibaca: ' + x.message); }
     ev.target.value = '';
   };
