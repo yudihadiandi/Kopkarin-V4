@@ -16,8 +16,10 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.43', APP_BUILD = '2026-12-04';
+const APP_VERSION = '6.45', APP_BUILD = '2026-12-04';
 const APP_CHANGELOG = [
+  ['6.45', '2026-12-04', 'Koreksi masal simpanan wajib awal ke saldo penuh (hak anggota): unduh template / upload Excel atau isi otomatis dari persentase, pratinjau selisih, terapkan; transaksi koreksi non-kas (kas tidak bertambah, jurnal lawan Aset Lain 1301), aman diulang, bisa dibatalkan'],
+  ['6.44', '2026-12-04', 'Menu admin baru Penyesuaian Simpanan Wajib Awal: saldo awal anggota tetap ditampilkan penuh (hak anggota), dibagi Dana Tersedia (persentase bisa diatur & diperbarui sesuai pengembalian) dan Dana Dalam Proses; riwayat perubahan persentase + audit; terhubung ke dashboard, Simpanan, dan menu baru Buku Tabungan di portal anggota; PDF buku tabungan memuat rincian; opsi batas pinjaman & mutasi keluar memakai dana tersedia'],
   ['6.43', '2026-12-04', 'Perbaikan menu Arus Kas Buku Besar (pos dana) yang tidak ter-update karena nama fungsi bentrok dengan laporan Arus Kas per aktivitas; penyeragaman nomor versi'],
   ['6.42', '-', 'Chat admin dan sesama anggota serta notifikasi online'],
   ['6.40', '2026-12-03', 'Redesign seluruh tampilan bergaya slate-teal 3D yang lebih tegas (sidebar biru tua, panel kaca, kartu statistik teal/biru/ungu, header tabel gelap, tombol teal timbul); portal anggota dengan foto profil besar dan menu samping di desktop. Hanya CSS: fungsi, data, perhitungan, dan Supabase tidak diubah.'],
@@ -296,9 +298,9 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.43 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.43">
-<!-- KOPKARIN v6.43 build 2026-12-04 -->
+<title>KOPKARIN v6.45 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.45">
+<!-- KOPKARIN v6.45 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -893,6 +895,7 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
       <a class="nav-link-c" data-page="profilpiutang"><i class="bi bi-person-vcard"></i> Profil Piutang Anggota</a>
       <a class="nav-link-c" data-page="persetujuan"><i class="bi bi-clipboard-check"></i> Persetujuan Pengajuan <span class="nav-badge" id="badgePengajuan" style="display:none">0</span></a>
       <a class="nav-link-c" data-page="batas"><i class="bi bi-speedometer2"></i> Maksimal Pinjaman</a>
+      <a class="nav-link-c" data-page="penyesuaian"><i class="bi bi-shield-exclamation"></i> Penyesuaian Simpanan Wajib</a>
       <a class="nav-link-c" data-page="pencairan"><i class="bi bi-cash-stack"></i> Pencairan Masal</a>
       <a class="nav-link-c" data-page="angsuran"><i class="bi bi-receipt"></i> Angsuran</a>
       <a class="nav-link-c" data-page="jadwal"><i class="bi bi-calendar-week"></i> Jadwal Angsuran</a>
@@ -1311,6 +1314,72 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
       </div>
     </div>
 
+    <!-- PENYESUAIAN SIMPANAN WAJIB AWAL (v6.44) -->
+    <div class="section" id="sec-penyesuaian">
+      <div class="row g-3 mb-3" id="pwStats"></div>
+      <div class="row g-3 mb-3">
+        <div class="col-lg-7"><div class="panel h-100">
+          <div class="panel-head"><h6><i class="bi bi-shield-exclamation me-1"></i> Pengaturan Penyesuaian Simpanan Wajib Awal</h6></div>
+          <div class="panel-body">
+            <div class="alert alert-info py-2" style="font-size:12px"><i class="bi bi-info-circle me-1"></i> Saldo simpanan wajib awal anggota <b>tetap tampil penuh</b> sebagai hak anggota. Sistem membaginya menjadi <b>Dana Tersedia</b> (sesuai persentase di bawah) dan <b>Dana Dalam Proses</b> (sisanya). Ubah persentase setiap ada pengembalian; data transaksi anggota tidak diubah.</div>
+            <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" id="pwAktif"><label class="form-check-label fw-semibold" for="pwAktif">Aktifkan penyesuaian simpanan wajib awal</label></div>
+            <div class="row g-3">
+              <div class="col-md-5"><label class="form-label">Persentase dana tersedia (%)</label><input type="number" class="form-control" id="pwPersen" step="0.01" min="0" max="100" value="32.49"><div class="emp-meta mt-1">Contoh: 32,49 berarti 32,49% dari saldo awal tersedia.</div></div>
+              <div class="col-md-4"><label class="form-label">Berlaku sejak</label><input type="date" class="form-control" id="pwTgl"></div>
+              <div class="col-md-3"><label class="form-label">No. perkara / dasar</label><input type="text" class="form-control" id="pwPerkara" placeholder="opsional"></div>
+              <div class="col-12"><label class="form-label">Pesan untuk anggota <span class="text-muted">(kosongkan = pesan standar)</span></label><textarea class="form-control" id="pwPesan" rows="2" placeholder="Sebagian dana simpanan wajib awal masih dalam proses penyelesaian. Persentase dana tersedia akan diperbarui sesuai pengembalian."></textarea></div>
+              <div class="col-12"><label class="form-label">Alasan perubahan <span class="text-muted">(wajib diisi bila persentase / status diubah, tercatat di riwayat &amp; audit)</span></label><input type="text" class="form-control" id="pwAlasan" placeholder="mis. Penerimaan pengembalian tahap 1 / hasil putusan"></div>
+              <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="pwTampil" checked><label class="form-check-label" for="pwTampil">Tampilkan rincian (tersedia &amp; dalam proses) di portal anggota &amp; buku tabungan anggota</label></div></div>
+              <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="pwBatas"><label class="form-check-label" for="pwBatas">Batas maksimal pinjaman memakai <b>dana tersedia</b> (bukan saldo penuh)</label></div></div>
+              <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="pwKeluar" checked><label class="form-check-label" for="pwKeluar">Tampilkan peringatan: pencairan saat anggota keluar hanya <b>dana tersedia</b></label></div></div>
+            </div>
+            <button class="btn btn-primary-c mt-4 w-100" onclick="simpanPenyesuaian()"><i class="bi bi-check2-circle me-1"></i> Simpan Pengaturan</button>
+          </div>
+        </div></div>
+        <div class="col-lg-5"><div class="panel mb-3">
+          <div class="panel-head"><h6><i class="bi bi-calculator me-1"></i> Hitung dari Pengembalian Baru</h6></div>
+          <div class="panel-body">
+            <label class="form-label">Dana pengembalian baru diterima (Rp)</label>
+            <input type="number" class="form-control" id="pwTambah" min="0" step="1000" placeholder="0">
+            <button class="btn btn-outline-primary w-100 mt-2" onclick="pwHitungBaru()"><i class="bi bi-arrow-repeat me-1"></i> Hitung persentase baru</button>
+            <div class="emp-meta mt-2" id="pwHint">Persentase baru = (dana tersedia saat ini + pengembalian) &divide; total hak simpanan wajib awal. Hasil diisikan ke kolom persentase, lalu klik Simpan.</div>
+          </div>
+        </div>
+        <div class="panel"><div class="panel-head"><h6><i class="bi bi-clock-history me-1"></i> Riwayat Perubahan Persentase</h6></div>
+          <div class="panel-body p-0"><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Tanggal</th><th class="text-end">Lama</th><th class="text-end">Baru</th><th>Oleh / Alasan</th></tr></thead><tbody id="pwRiwayat"></tbody></table></div></div>
+        </div></div>
+      </div>
+      <div class="panel mb-3">
+        <div class="panel-head"><h6><i class="bi bi-arrow-repeat me-1"></i> Koreksi Masal ke Saldo Awal Penuh</h6></div>
+        <div class="panel-body">
+          <div class="alert alert-warning py-2" style="font-size:12px"><i class="bi bi-exclamation-triangle me-1"></i> Gunakan bila saldo simpanan wajib awal yang sudah diinput masih <b>nominal yang diterima saja</b> (mis. 32,49%). Fitur ini menambah <b>transaksi koreksi (selisih)</b> agar saldo awal = hak penuh anggota. Transaksi lama tidak diubah, <b>kas tidak bertambah</b> (jurnal lawan: Aset Lain 1301), dan aman dijalankan ulang. <b>Backup data dulu</b> sebelum menerapkan.</div>
+          <div class="row g-2 align-items-end mb-2">
+            <div class="col-12 col-md-4"><label class="form-label">1. Unduh template lalu isi kolom <i>Saldo_Awal_Penuh</i></label><button class="btn btn-outline-primary w-100" onclick="pwKmTemplate()"><i class="bi bi-download me-1"></i> Unduh Template Excel</button></div>
+            <div class="col-12 col-md-4"><label class="form-label">2. Upload template yang sudah diisi</label><input type="file" class="form-control" accept=".xlsx,.xls,.csv" onchange="pwKmUpload(event)"></div>
+            <div class="col-12 col-md-4"><label class="form-label">atau isi otomatis (saldo sekarang &divide; persentase)</label><div class="input-group"><select class="form-select" id="pwKmUnit" style="max-width:130px"><option value="1">Rp 1</option><option value="100">Rp 100</option><option value="1000" selected>Rp 1.000</option><option value="10000">Rp 10.000</option></select><button class="btn btn-outline-secondary" onclick="pwKmAuto()">Hitung</button></div><div class="emp-meta mt-1">Pembulatan hasil. Periksa pratinjau sebelum diterapkan.</div></div>
+          </div>
+          <div class="row g-2 align-items-end mb-2">
+            <div class="col-12 col-md-3"><label class="form-label">Tanggal koreksi</label><input type="date" class="form-control" id="pwKmTgl"></div>
+            <div class="col-12 col-md-9"><label class="form-label">Alasan / keterangan *</label><input type="text" class="form-control" id="pwKmAlasan" value="Koreksi saldo wajib awal ke nilai penuh (hak anggota)"></div>
+          </div>
+          <div id="pwKmPreview" class="mb-2"></div>
+          <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-primary-c" id="pwKmApplyBtn" onclick="pwKmApply()" disabled><i class="bi bi-check2-circle me-1"></i> Terapkan Koreksi</button>
+            <button class="btn btn-outline-danger btn-sm" onclick="pwKmBatal()"><i class="bi bi-arrow-counterclockwise me-1"></i> Batalkan semua koreksi masal</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h6><i class="bi bi-people me-1"></i> Rincian Simpanan Wajib Awal per Anggota</h6>
+          <div class="d-flex gap-2"><button class="btn btn-sm btn-outline-secondary" onclick="rptPrint('pw')" style="font-size:12px"><i class="bi bi-printer"></i> Print</button><button class="btn btn-sm btn-outline-success" onclick="rptXLS('pw')" style="font-size:12px"><i class="bi bi-file-excel"></i> Excel</button></div></div>
+        <div class="panel-body">
+          <input class="form-control form-control-sm mb-2" style="max-width:340px" id="pwCari" oninput="renderPwTabel()" placeholder="&#128269; Cari nama / NIP...">
+          <div class="table-responsive"><table class="table table-hover-soft" style="min-width:760px"><thead><tr><th>NIP</th><th>Nama</th><th class="text-end">Hak Wajib Awal</th><th class="text-end">Dana Tersedia</th><th class="text-end">Dana Dalam Proses</th><th class="text-end">% Tersedia</th></tr></thead><tbody id="tblPw"></tbody></table></div>
+          <div class="emp-meta" id="pwInfo"></div>
+        </div>
+      </div>
+    </div>
+
     <!-- LOG AKTIVITAS LOGIN -->
     <div class="section" id="sec-logs">
       <div class="row g-3 mb-3" id="lgStats"></div>
@@ -1640,6 +1709,7 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
     <div class="tab active" data-mtab="home" onclick="switchMemberTab('home')"><i class="bi bi-house-door"></i> Beranda</div>
     <div class="tab" data-mtab="chat" onclick="switchMemberTab('chat')"><i class="bi bi-chat-dots"></i> Chat <span class="badge bg-danger rounded-pill ms-1" id="mBadgeChat" style="display:none;font-size:10px">0</span></div>
     <div class="tab" data-mtab="simpanan" onclick="switchMemberTab('simpanan')"><i class="bi bi-piggy-bank"></i> Simpanan</div>
+    <div class="tab" data-mtab="tabungan" onclick="switchMemberTab('tabungan')"><i class="bi bi-journal-bookmark"></i> Buku Tabungan</div>
     <div class="tab" data-mtab="pinjaman" onclick="switchMemberTab('pinjaman')"><i class="bi bi-cash-coin"></i> Pinjaman</div>
     <div class="tab" data-mtab="angsuran" onclick="switchMemberTab('angsuran')"><i class="bi bi-receipt"></i> Angsuran</div>
     <div class="tab" data-mtab="profil" onclick="switchMemberTab('profil')"><i class="bi bi-person"></i> Profil</div>
@@ -1659,12 +1729,14 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
         <div class="col-12"><div class="member-card red"><div class="ic"><i class="bi bi-exclamation-triangle"></i></div><div class="lbl">Hutang Pinjaman Aktif</div>
           <div class="tri"><div><div class="k">Pokok Hutang</div><div class="v" id="mHutPokok">Rp 0</div></div><div><div class="k">Jasa Hutang</div><div class="v" id="mHutJasa">Rp 0</div></div><div class="t"><div class="k">Total Hutang</div><div class="v" id="mSisaHutang">Rp 0</div></div></div></div></div>
       </div>
+      <div id="mPwBoxHome"></div>
       <div class="member-info-strip mb-3" id="mInfoKaryawan"></div>
       <div class="panel"><div class="panel-head"><h6><i class="bi bi-clock-history me-1"></i> Transaksi Terakhir</h6></div><div class="panel-body p-0"><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Tanggal</th><th>Keterangan</th><th class="text-end">Jumlah</th></tr></thead><tbody id="mTblTrx"></tbody></table></div></div></div>
     </div>
     <div class="msection" id="msec-simpanan" style="display:none">
       <div class="panel"><div class="panel-head"><h6><i class="bi bi-piggy-bank me-1"></i> Rincian Simpanan</h6></div>
         <div class="panel-body">
+          <div id="mPwBoxSim"></div>
           <div class="row g-2 mb-3">
             <div class="col-6 col-md-3"><div class="text-center p-2" style="background:#f8fafc;border-radius:10px"><div style="font-size:10px;color:var(--gray)">POKOK</div><div style="font-size:14px;font-weight:800;color:var(--navy)" id="mSimPokok">Rp 0</div></div></div>
             <div class="col-6 col-md-3"><div class="text-center p-2" style="background:#f8fafc;border-radius:10px"><div style="font-size:10px;color:var(--gray)">WAJIB AWAL</div><div style="font-size:14px;font-weight:800;color:var(--navy)" id="mSimWajibAwal">Rp 0</div></div></div>
@@ -1673,6 +1745,19 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
           </div>
           <h6 class="fw-bold mb-2" style="font-size:13px">Mutasi Simpanan</h6>
           <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Tanggal</th><th>Jenis</th><th>Transaksi</th><th class="text-end">Jumlah</th></tr></thead><tbody id="mTblSimpanan"></tbody></table></div>
+        </div>
+      </div>
+    </div>
+    <div class="msection" id="msec-tabungan" style="display:none">
+      <div class="panel"><div class="panel-head"><h6><i class="bi bi-journal-bookmark me-1"></i> Buku Tabungan</h6>
+        <button class="btn btn-sm btn-outline-danger" onclick="memberTabunganPDF()" style="font-size:12px"><i class="bi bi-file-pdf"></i> PDF</button></div>
+        <div class="panel-body">
+          <div id="mPwBoxTab"></div>
+          <div class="row g-2 mb-3">
+            <div class="col-6"><label class="form-label" style="font-size:11px">Dari tanggal</label><input type="date" class="form-control form-control-sm" id="mTabDari" onchange="renderMemberTabungan(ANGF(currentUser.anggotaId))"></div>
+            <div class="col-6"><label class="form-label" style="font-size:11px">Sampai tanggal</label><input type="date" class="form-control form-control-sm" id="mTabSampai" onchange="renderMemberTabungan(ANGF(currentUser.anggotaId))"></div>
+          </div>
+          <div id="mTabBody"></div>
         </div>
       </div>
     </div>
@@ -5322,6 +5407,7 @@ function buildBukuTabunganPDF(id, dari, sampai){
     columnStyles:{0:{cellWidth:9, halign:'center'}, 1:{cellWidth:19}, 2:{cellWidth:28}, 4:{halign:'right', cellWidth:26}, 5:{halign:'right', cellWidth:26}, 6:{halign:'right', fontStyle:'bold', cellWidth:28}},
     margin:{left:L, right:L, top:12, bottom:12}});
   let y = d.lastAutoTable.finalY + 5; if (y > 282){ d.addPage(); y = 16; }
+  try { y = pwPdfNote(d, a.id, y, L, R); } catch(e){}
   d.setFont('helvetica','italic'); d.setFontSize(7); d.setTextColor(120,120,120);
   d.text(pdfTxt('Dokumen ini dicetak otomatis oleh sistem ' + (p.nama || 'KOPKARIN') + '.'), L, y);
   pdfPages(d);
@@ -6226,7 +6312,8 @@ function mulaiOffset(){ return batasCfg().mulai === 'berikut' ? 1 : 0; }
 function simpananMap(){
   const mp = {};
   DB.load('mutasi').forEach(m => { const o = mp[m.anggotaId] || (mp[m.anggotaId] = {pokok:0, wajib:0, sukarela:0}), v = m.trx === 'setor' ? m.jumlah : -m.jumlah;
-    if (m.jenis === 'pokok') o.pokok += v; else if (m.jenis === 'sukarela') o.sukarela += v; else o.wajib += v; });
+    if (m.jenis === 'pokok') o.pokok += v; else if (m.jenis === 'sukarela') o.sukarela += v; else { o.wajib += v; if (m.jenis === 'wajib_awal') o.wa = (o.wa || 0) + v; } });
+  try { const pc = pwCfg(); if (pc.aktif && pc.pakaiBatasPinjaman) Object.keys(mp).forEach(k => { const o = mp[k]; if (o.wa > 0) o.wajib -= pwSplit(o.wa, pc).tertahan; }); } catch(e){}
   return mp;
 }
 function _bpHitung(c, sm, pinList, aid, jenis, excludeId){
@@ -6874,7 +6961,8 @@ function jurnalOtomatis(){
   const out = [], J = (tgl,no,ket,src,l) => out.push({tgl:String(tgl||'').slice(0,10),no,ket,src,lines:l});
   const ang = new Map(DB.load('anggota').map(a => [a.id, a]));
   DB.load('mutasi').forEach(m => { const ak = _smap[m.jenis]; if (!ak) return; const j = +m.jumlah||0, n = (ang.get(m.anggotaId)||{}).nama||'';
-    J(m.tanggal, m.no, jenisLabel(m.jenis)+(m.trx==='setor'?' setor ':' tarik ')+n, 'Simpanan', m.trx==='setor' ? [{a:'1101',d:j,k:0},{a:ak,d:0,k:j}] : [{a:ak,d:j,k:0},{a:'1101',d:0,k:j}]); });
+    const akL = (m.akunLawan && COA[m.akunLawan]) ? m.akunLawan : '1101';
+    J(m.tanggal, m.no, jenisLabel(m.jenis)+(m.trx==='setor'?' setor ':' tarik ')+n, 'Simpanan', m.trx==='setor' ? [{a:akL,d:j,k:0},{a:ak,d:0,k:j}] : [{a:ak,d:j,k:0},{a:akL,d:0,k:j}]); });
   DB.load('pinjaman').filter(p => p.status==='cair'||p.status==='lunas').forEach(p => { const j = +p.jumlah||0; if (j) J(p.tanggalCair||p.tanggal, p.no, 'Pencairan '+(p.jenis||'pinjaman')+' '+((ang.get(p.anggotaId)||{}).nama||''), 'Pinjaman', [{a:'1201',d:j,k:0},{a:'1101',d:0,k:j}]); });
   DB.load('angsuran').forEach(x => { const pk = +x.pokok||0, bg = +x.bunga||0; J(x.tanggal, x.no, 'Angsuran periode '+(x.periode||''), 'Angsuran', [{a:'1101',d:pk+bg,k:0},{a:'1201',d:0,k:pk},{a:'4101',d:0,k:bg}]); });
   const lw = (t, src) => { if (t.ref || !t.akun || t.akun === '-' || !COA[t.akun]) return; const j = +t.jumlah || 0; if (!j) return; J(t.tanggal, t.no, t.ket || (t.trx === 'masuk' ? 'Penerimaan' : 'Pengeluaran'), src, t.trx === 'masuk' ? [{a:'1101',d:j,k:0},{a:t.akun,d:0,k:j}] : [{a:t.akun,d:j,k:0},{a:'1101',d:0,k:j}]); };
@@ -7098,7 +7186,7 @@ function updateNavSec(){ document.querySelectorAll('.sidebar-nav .nav-sec').forE
   const lr = document.querySelector('#sec-jurnal button[onclick="renderJurnal(\'lr\')"]');
   if (lr){ const b = document.createElement('button'); b.className = 'btn btn-sm btn-outline-primary'; b.textContent = 'Arus Kas (Aktivitas)'; b.setAttribute('onclick', "renderJurnal('aruskas')"); lr.after(b); }
   const nav = document.querySelector('.sidebar-nav'); if (!nav) return;
-  const G = [['Utama',['dashboard']],['Keanggotaan',['anggota','profilpiutang','keluar','chat']],['Simpanan',['simpanan','sukarela','tabungan']],['Pinjaman',['pinjaman','persetujuan','pencairan','angsuran','jadwal','batas','histori621']],['Payroll',['payroll','potongwajib']],['Keuangan',['kastrx','banktrx','bank','donasi','aruskas']],['Akuntansi',['coa','jurnal','klas','rekon','laporan']],['SHU',['shu']],['Pengawasan',['audit','logs']],['Pengaturan',['users','pengaturan','pengumuman']]];
+  const G = [['Utama',['dashboard']],['Keanggotaan',['anggota','profilpiutang','keluar','chat']],['Simpanan',['simpanan','sukarela','tabungan','penyesuaian']],['Pinjaman',['pinjaman','persetujuan','pencairan','angsuran','jadwal','batas','histori621']],['Payroll',['payroll','potongwajib']],['Keuangan',['kastrx','banktrx','bank','donasi','aruskas']],['Akuntansi',['coa','jurnal','klas','rekon','laporan']],['SHU',['shu']],['Pengawasan',['audit','logs']],['Pengaturan',['users','pengaturan','pengumuman']]];
   const links = {}; nav.querySelectorAll('.nav-link-c').forEach(a => links[a.dataset.page] = a); const used = new Set();
   nav.querySelectorAll('.nav-sec').forEach(h => h.remove());
   const add = (t, pages) => { const ls = pages.filter(p => links[p] && !used.has(p)); if (!ls.length) return; const h = document.createElement('div'); h.className = 'nav-sec'; h.textContent = t; nav.appendChild(h); ls.forEach(p => { used.add(p); nav.appendChild(links[p]); }); };
@@ -8102,6 +8190,264 @@ function profilPiutangRender(){
   }).join('');
 }
 
+</script>
+
+<script>
+// ============ v6.44 : PENYESUAIAN SIMPANAN WAJIB AWAL (dana tersedia vs dalam proses) ============
+// Prinsip: transaksi/saldo anggota TIDAK diubah. Saldo awal tetap tampil penuh sebagai hak anggota,
+// lalu dibagi Dana Tersedia (persentase diatur admin) dan Dana Dalam Proses (sisanya).
+const PW_PESAN = 'Sebagian dana simpanan wajib awal masih dalam proses penyelesaian. Persentase dana tersedia akan diperbarui sesuai pengembalian yang diterima koperasi.';
+function pwCfg(){
+  const c = Object.assign({aktif:false, persen:32.49, tglBerlaku:'', perkara:'', pesan:'', tampilAnggota:true, pakaiBatasPinjaman:false, pakaiPencairan:true, riwayat:[]}, DB.get('penyesuaianWajib', {}) || {});
+  c.persen = Math.min(100, Math.max(0, +c.persen || 0)); if (!Array.isArray(c.riwayat)) c.riwayat = []; return c;
+}
+function pwSplit(hak, c, persenOverride){
+  c = c || pwCfg(); hak = Math.max(0, Math.round(+hak || 0));
+  const p = persenOverride !== undefined ? persenOverride : (c.aktif ? c.persen : 100);
+  const ters = Math.min(hak, Math.round(hak * p / 100));
+  return {hak, tersedia: ters, tertahan: hak - ters, persen: p};
+}
+function pwMapWA(){
+  const mp = new Map();
+  DB.load('mutasi').forEach(m => { if (m.jenis !== 'wajib_awal') return; mp.set(m.anggotaId, (mp.get(m.anggotaId) || 0) + (m.trx === 'setor' ? +m.jumlah : -m.jumlah)); });
+  return mp;
+}
+function pwWajibAwal(aid){ return pwMapWA().get(aid) || 0; }
+const pwPr = n => (+n).toLocaleString('id-ID', {minimumFractionDigits:0, maximumFractionDigits:2});
+// kotak rincian (portal anggota, buku tabungan). forAdmin=true: tampil walau pengaturan "tampilkan ke anggota" mati
+function pwBoxHTML(aid, forAdmin){
+  const c = pwCfg(); if (!c.aktif || (!forAdmin && !c.tampilAnggota)) return '';
+  const s = pwSplit(pwWajibAwal(aid), c); if (s.hak <= 0) return '';
+  const cell = (l, v, col) => '<div class="col-12 col-md-4"><div class="text-center p-2" style="background:#f8fafc;border-radius:10px"><div style="font-size:11px;color:var(--gray)">' + l + '</div><div style="font-size:15px;font-weight:800;color:' + col + '">' + rupiah(v) + '</div></div></div>';
+  return '<div class="panel mb-3" style="border-left:4px solid #d97706"><div class="panel-body"><div class="fw-bold mb-2" style="font-size:13px"><i class="bi bi-info-circle me-1"></i> Rincian Simpanan Wajib Awal</div>'
+    + '<div class="row g-2 mb-2">' + cell('Hak simpanan wajib awal', s.hak, '#10264b') + cell('Dana tersedia (' + pwPr(s.persen) + '%)', s.tersedia, '#15803d') + cell('Dana dalam proses (' + pwPr(100 - s.persen) + '%)', s.tertahan, '#b45309') + '</div>'
+    + '<div class="emp-meta">' + esc(c.pesan || PW_PESAN) + (c.tglBerlaku ? ' Persentase berlaku sejak ' + esc(tglID(c.tglBerlaku)) + '.' : '') + '</div></div></div>';
+}
+// catatan di PDF buku tabungan (admin, anggota, e-mail)
+function pwPdfNote(d, aid, y, L, R){
+  const c = pwCfg(); if (!c.aktif || !c.tampilAnggota) return y;
+  const s = pwSplit(pwWajibAwal(aid), c); if (s.hak <= 0) return y;
+  if (y > 262){ d.addPage(); y = 16; }
+  d.setFillColor(255,247,230); d.roundedRect(L, y, R - L, 19, 1.5, 1.5, 'F');
+  d.setTextColor(120,70,0); d.setFont('helvetica','bold'); d.setFontSize(8); d.text('RINCIAN SIMPANAN WAJIB AWAL', L + 3, y + 5);
+  d.setFont('helvetica','normal'); d.setFontSize(7.5);
+  d.text(pdfTxt('Hak anggota: ' + rupiah(s.hak) + '   |   Dana tersedia (' + pwPr(s.persen) + '%): ' + rupiah(s.tersedia) + '   |   Dana dalam proses: ' + rupiah(s.tertahan)), L + 3, y + 10);
+  const t = d.splitTextToSize(pdfTxt(c.pesan || PW_PESAN), R - L - 6); d.setFontSize(6.8); d.text(t.slice(0, 2), L + 3, y + 14.5);
+  return y + 23;
+}
+// ---- portal anggota ----
+function pwRenderMember(a){
+  const html = pwBoxHTML(a.id);
+  ['mPwBoxHome','mPwBoxSim','mPwBoxTab'].forEach(id => { const e = document.getElementById(id); if (e) e.innerHTML = html; });
+}
+function renderMemberTabungan(a){
+  const el = document.getElementById('mTabBody'); if (!el || !a || !a.id) return;
+  pwRenderMember(a);
+  const dari = $g('mTabDari'), sampai = $g('mTabSampai'), v = m => m.trx === 'setor' ? +m.jumlah : -m.jumlah;
+  const all = DB.load('mutasi').filter(m => m.anggotaId === a.id).sort((x, y) => String(x.tanggal).localeCompare(String(y.tanggal)));
+  let saldo = all.filter(m => dari && m.tanggal < dari).reduce((z, m) => z + v(m), 0);
+  const awal = saldo, list = all.filter(m => (!dari || m.tanggal >= dari) && (!sampai || m.tanggal <= sampai));
+  if (!list.length && !awal){ el.innerHTML = '<p class="text-muted text-center py-3 mb-0">Belum ada transaksi.</p>'; return; }
+  let tS = 0, tT = 0;
+  const rows = list.map(m => { saldo += v(m); if (m.trx === 'setor') tS += +m.jumlah; else tT += +m.jumlah;
+    return '<tr><td style="white-space:nowrap">' + tgl(m.tanggal) + '</td><td>' + esc(m.ket || (jenisLabel(m.jenis) + ' - ' + m.trx)) + '</td><td class="text-end text-danger">' + (m.trx === 'tarik' ? rupiah(m.jumlah) : '-') + '</td><td class="text-end text-success">' + (m.trx === 'setor' ? rupiah(m.jumlah) : '-') + '</td><td class="text-end fw-bold">' + rupiah(saldo) + '</td></tr>'; }).join('');
+  el.innerHTML = '<div class="row g-2 mb-3"><div class="col-4"><div class="text-center p-2" style="background:#f0fdf4;border-radius:10px"><div style="font-size:10px;color:var(--gray)">SETORAN</div><div style="font-size:13px;font-weight:800;color:#15803d">' + rupiah(tS) + '</div></div></div><div class="col-4"><div class="text-center p-2" style="background:#fef2f2;border-radius:10px"><div style="font-size:10px;color:var(--gray)">PENARIKAN</div><div style="font-size:13px;font-weight:800;color:#dc2626">' + rupiah(tT) + '</div></div></div><div class="col-4"><div class="text-center p-2" style="background:#f8fafc;border-radius:10px"><div style="font-size:10px;color:var(--gray)">SALDO AKHIR</div><div style="font-size:13px;font-weight:800;color:var(--navy)">' + rupiah(saldo) + '</div></div></div></div>'
+    + '<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Tanggal</th><th>Keterangan</th><th class="text-end">Penarikan</th><th class="text-end">Setoran</th><th class="text-end">Saldo</th></tr></thead><tbody>'
+    + (awal ? '<tr><td></td><td class="fst-italic">Saldo awal periode</td><td></td><td></td><td class="text-end fw-bold">' + rupiah(awal) + '</td></tr>' : '') + rows + '</tbody></table></div>';
+}
+function memberTabunganPDF(){
+  const id = currentUser && currentUser.anggotaId; if (!id) return;
+  if (!(window.jspdf && window.jspdf.jsPDF)){ alert('Library PDF belum termuat (perlu internet).'); return; }
+  const r = buildBukuTabunganPDF(id, $g('mTabDari'), $g('mTabSampai')); if (!r){ alert('Tidak ada transaksi.'); return; }
+  r.doc.save('buku-tabungan-' + (noAng(r.D.a) || id) + '.pdf');
+}
+// ---- halaman admin ----
+function pwRows(){
+  const q = ($g('pwCari') || '').toLowerCase().trim(), mp = pwMapWA(), c = pwCfg(), out = [];
+  DB.load('anggota').forEach(a => { const hak = mp.get(a.id) || 0; if (hak <= 0) return; if (q && ![a.nama, noAng(a), a.dept].join(' ').toLowerCase().includes(q)) return; out.push({a, s: pwSplit(hak, c)}); });
+  return out.sort((x, y) => String(x.a.nama || '').localeCompare(String(y.a.nama || ''), 'id', {sensitivity:'base'}));
+}
+function pwTotals(persen){
+  let hak = 0, ters = 0, n = 0; const c = pwCfg();
+  pwMapWA().forEach(v => { if (v <= 0) return; const s = pwSplit(v, c, persen); hak += s.hak; ters += s.tersedia; n++; });
+  return {hak, tersedia: ters, tertahan: hak - ters, n};
+}
+function renderPenyesuaian(){
+  if (!document.getElementById('pwPersen')) return;
+  const c = pwCfg();
+  document.getElementById('pwAktif').checked = !!c.aktif; document.getElementById('pwPersen').value = c.persen;
+  document.getElementById('pwTgl').value = c.tglBerlaku || ''; document.getElementById('pwPerkara').value = c.perkara || ''; document.getElementById('pwPesan').value = c.pesan || '';
+  document.getElementById('pwTampil').checked = !!c.tampilAnggota; document.getElementById('pwBatas').checked = !!c.pakaiBatasPinjaman; document.getElementById('pwKeluar').checked = !!c.pakaiPencairan;
+  document.getElementById('pwAlasan').value = ''; document.getElementById('pwTambah').value = '';
+  renderPwStat(); renderPwTabel(); renderPwRiwayat();
+}
+function renderPwStat(){
+  const c = pwCfg(), t = pwTotals(c.aktif ? c.persen : 100);
+  const card = (cls, ic, l, v, sub) => '<div class="col-6 col-md-3"><div class="stat-card ' + cls + '"><div class="ico-chip"><i class="bi ' + ic + '"></i></div><div class="stat-body"><div class="lbl">' + l + '</div><div class="val">' + v + '</div><div class="sub">' + sub + '</div></div></div></div>';
+  document.getElementById('pwStats').innerHTML = card('navy', 'bi-safe', 'Total Hak Wajib Awal', rupiah(t.hak), t.n + ' anggota')
+    + card('green', 'bi-check-circle', 'Dana Tersedia', rupiah(t.tersedia), c.aktif ? pwPr(c.persen) + '% dari hak' : 'Penyesuaian nonaktif (100%)')
+    + card('orange', 'bi-hourglass-split', 'Dana Dalam Proses', rupiah(t.tertahan), c.aktif ? pwPr(100 - c.persen) + '% dari hak' : '-')
+    + card('violet', 'bi-clock-history', 'Perubahan Persentase', String(c.riwayat.length) + 'x', 'Tercatat di riwayat');
+}
+function renderPwTabel(){
+  const tb = document.getElementById('tblPw'); if (!tb) return;
+  const rows = pwRows(), r = v => '<td class="text-end">' + rupiah(v) + '</td>';
+  tb.innerHTML = rows.length ? rows.slice(0, 500).map(x => '<tr><td><code style="font-size:12px">' + esc(noAng(x.a)) + '</code></td><td class="fw-semibold">' + esc(x.a.nama) + '</td>' + r(x.s.hak) + '<td class="text-end fw-bold text-success">' + rupiah(x.s.tersedia) + '</td><td class="text-end fw-bold" style="color:#b45309">' + rupiah(x.s.tertahan) + '</td><td class="text-end">' + pwPr(x.s.hak ? x.s.tersedia / x.s.hak * 100 : 0) + '%</td></tr>').join('')
+    : '<tr><td colspan="6" class="text-center text-muted py-4">Belum ada simpanan wajib awal</td></tr>';
+  const c = pwCfg(); document.getElementById('pwInfo').textContent = (c.aktif ? 'Penyesuaian aktif: ' + pwPr(c.persen) + '% tersedia. ' : 'Penyesuaian nonaktif: seluruh saldo dianggap tersedia. ') + rows.length + ' anggota memiliki simpanan wajib awal.';
+}
+function renderPwRiwayat(){
+  const el = document.getElementById('pwRiwayat'); if (!el) return; const l = pwCfg().riwayat.slice().reverse().slice(0, 30);
+  el.innerHTML = l.length ? l.map(x => '<tr><td style="white-space:nowrap">' + esc(tglID(String(x.tgl).slice(0, 10))) + '</td><td class="text-end">' + pwPr(x.lama) + '%</td><td class="text-end fw-bold">' + pwPr(x.baru) + '%</td><td><div style="font-size:12px">' + esc(x.oleh || '-') + '</div><div class="emp-meta">' + esc(x.ket || '') + '</div></td></tr>').join('')
+    : '<tr><td colspan="4" class="text-center text-muted py-3">Belum ada perubahan</td></tr>';
+}
+function pwHitungBaru(){
+  const j = +$g('pwTambah'); if (!(j > 0)){ alert('Isi jumlah pengembalian (Rp) terlebih dahulu.'); return; }
+  const c = pwCfg(), t = pwTotals(c.persen); if (!t.hak){ alert('Belum ada simpanan wajib awal anggota.'); return; }
+  const baru = Math.min(100, Math.round((t.tersedia + j) / t.hak * 10000) / 100);
+  document.getElementById('pwPersen').value = baru;
+  if (!$g('pwAlasan').trim()) document.getElementById('pwAlasan').value = 'Penerimaan pengembalian ' + rupiah(j);
+  document.getElementById('pwHint').innerHTML = 'Dana tersedia ' + rupiah(t.tersedia) + ' + pengembalian ' + rupiah(j) + ' = ' + rupiah(t.tersedia + j) + ' &divide; hak ' + rupiah(t.hak) + ' = <b>' + pwPr(baru) + '%</b>. Klik <b>Simpan Pengaturan</b> untuk menerapkan.';
+}
+function simpanPenyesuaian(){
+  if (isReadOnly()){ toast('🔒 Akun Badan Pengawas hanya dapat melihat data.'); return; }
+  const old = pwCfg(), persen = +$g('pwPersen');
+  if (isNaN(persen) || persen < 0 || persen > 100){ alert('Persentase harus antara 0 dan 100.'); return; }
+  const n = {aktif: document.getElementById('pwAktif').checked, persen: Math.round(persen * 100) / 100, tglBerlaku: $g('pwTgl'), perkara: $g('pwPerkara').trim(), pesan: $g('pwPesan').trim(),
+    tampilAnggota: document.getElementById('pwTampil').checked, pakaiBatasPinjaman: document.getElementById('pwBatas').checked, pakaiPencairan: document.getElementById('pwKeluar').checked};
+  const alasan = $g('pwAlasan').trim();
+  const efLama = old.aktif ? old.persen : 100, efBaru = n.aktif ? n.persen : 100;
+  const pctBerubah = Math.abs(efLama - efBaru) > 0.0001;
+  const flagBerubah = n.pakaiBatasPinjaman !== old.pakaiBatasPinjaman || n.pakaiPencairan !== old.pakaiPencairan || n.tampilAnggota !== old.tampilAnggota;
+  if ((pctBerubah || flagBerubah) && !alasan){ alert('Isi alasan perubahan (mis. penerimaan pengembalian tahap 1 / hasil putusan). Alasan dicatat di riwayat & audit.'); return; }
+  if (n.aktif && !confirm('Terapkan: dana tersedia ' + pwPr(n.persen) + '% dari simpanan wajib awal semua anggota? Anggota akan melihat rincian ini di portal mereka' + (n.tampilAnggota ? '.' : ' (rincian disembunyikan dari anggota).'))) return;
+  n.riwayat = old.riwayat.slice();
+  const u = (currentUser && currentUser.username) || '-';
+  if (pctBerubah || flagBerubah){
+    n.riwayat.push({id: uid(), tgl: new Date().toISOString(), lama: efLama, baru: efBaru, oleh: u, ket: alasan + (flagBerubah && !pctBerubah ? ' (pengaturan tampilan/batas pinjaman/pencairan diubah)' : '')});
+    try { const lg = DB.load('audit_log'); lg.push({id: uid(), waktu: new Date().toISOString(), user: u, aksi: 'UBAH', tabel: 'penyesuaian_wajib', ref: 'Dana tersedia ' + pwPr(efBaru) + '%', sebelum: JSON.stringify({aktif: old.aktif, persen: old.persen}), sesudah: JSON.stringify({aktif: n.aktif, persen: n.persen}), alasan, perangkat: (navigator.userAgent || '').slice(0, 90)}); DB.save('audit_log', lg); } catch(e){}
+  }
+  DB.save('penyesuaianWajib', n);
+  renderPenyesuaian(); try { renderBatasTabel(); } catch(e){} toast('✅ Penyesuaian simpanan wajib awal tersimpan.');
+}
+REP.pw = () => ({title:'Rincian Simpanan Wajib Awal (Dana Tersedia & Dalam Proses)', file:'simpanan-wajib-awal-penyesuaian', head:['NIP','Nama','Hak Wajib Awal','Dana Tersedia','Dana Dalam Proses','% Tersedia'],
+  rows: pwRows().map(x => [noAng(x.a), x.a.nama, x.s.hak, x.s.tersedia, x.s.tertahan, pwPr(x.s.hak ? x.s.tersedia / x.s.hak * 100 : 0) + '%']), money:[2,3,4], total:[2,3,4]});
+pageTitles.penyesuaian = 'Penyesuaian Simpanan Wajib';
+// ---- sambungan ke fungsi yang sudah ada ----
+(function(){
+  const _gp = goPage; goPage = function(p, n){ _gp(p, n); if (p === 'penyesuaian') renderPenyesuaian(); };
+  const _smt = switchMemberTab; switchMemberTab = function(t){ _smt(t); try { const a = ANGF(currentUser.anggotaId); if (a && a.id){ if (t === 'tabungan') renderMemberTabungan(a); } } catch(e){ console.warn(e); } };
+  const _rmh = renderMemberHome; renderMemberHome = function(a){ _rmh(a); try { pwRenderMember(a); } catch(e){ console.warn(e); } };
+  const _rms = renderMemberSimpanan; renderMemberSimpanan = function(a){ _rms(a); try { pwRenderMember(a); } catch(e){ console.warn(e); } };
+  const _rt = renderTabungan; renderTabungan = function(){ _rt(); try { const id = +$g('pilihAnggotaTab'), h = document.getElementById('hasilTabungan'); if (id && h) h.insertAdjacentHTML('afterbegin', pwBoxHTML(id, true)); } catch(e){} };
+  const _pk = onPilihKeluarAnggota; onPilihKeluarAnggota = function(){ _pk(); try {
+    const id = +$g('keluarAnggota'), c = pwCfg(), pb = document.querySelector('#infoKeluar .panel-body'); if (!id || !pb || !c.aktif || !c.pakaiPencairan) return;
+    const s = pwSplit(pwWajibAwal(id), c); if (s.hak <= 0) return;
+    pb.insertAdjacentHTML('beforeend', '<div class="alert alert-warning py-2 mt-2" style="font-size:12px">Simpanan wajib awal ' + rupiah(s.hak) + ': yang dapat dicairkan saat ini <b>' + rupiah(s.tersedia) + '</b> (' + pwPr(s.persen) + '%). Sisa ' + rupiah(s.tertahan) + ' masih dalam proses.</div>'); } catch(e){} };
+  try { const u = currentUser; if (u && u.type === 'anggota'){ const a = ANGF(u.anggotaId); if (a && a.id) pwRenderMember(a); } } catch(e){}
+})();
+</script>
+
+<script>
+// ============ v6.45 : KOREKSI MASAL SIMPANAN WAJIB AWAL KE SALDO PENUH ============
+// Menambah transaksi selisih (jenis wajib_awal, sumber 'koreksi_hak', akunLawan 1301). Kas TIDAK diubah.
+var _pwKm = {rows: [], err: []};
+function pwNum(v){
+  if (typeof v === 'number') return v;
+  let t = String(v == null ? '' : v).replace(/rp/i, '').replace(/\s/g, '');
+  if (!t) return NaN;
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); else t = t.replace(/,/g, '');
+  return +t;
+}
+function pwKmUsulan(sekarang){
+  const c = pwCfg(), u = +($g('pwKmUnit') || 1) || 1;
+  if (!(c.persen > 0)) return sekarang;
+  return Math.round(sekarang * 100 / c.persen / u) * u;
+}
+function pwKmTemplate(){
+  const mp = pwMapWA(), rows = [];
+  DB.load('anggota').forEach(a => { const v = mp.get(a.id) || 0; if (v > 0) rows.push([noAng(a), a.nama || '', v, '', pwKmUsulan(v)]); });
+  rows.sort((x, y) => String(x[1]).localeCompare(String(y[1]), 'id', {sensitivity:'base'}));
+  if (!rows.length){ alert('Belum ada simpanan wajib awal anggota.'); return; }
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['NIP', 'Nama', 'Saldo_Wajib_Awal_Sekarang', 'Saldo_Awal_Penuh', 'Usulan_Hitung_Otomatis']].concat(rows)), 'Koreksi');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['PETUNJUK'], ['Isi kolom Saldo_Awal_Penuh dengan nominal simpanan wajib awal SEBELUM dikurangi kerugian (hak anggota).'], ['Kolom Usulan_Hitung_Otomatis hanya perkiraan (saldo sekarang dibagi persentase), periksa sebelum dipakai.'], ['Baris dengan Saldo_Awal_Penuh kosong dilewati. Jangan ubah kolom NIP.']]), 'Petunjuk');
+  XLSX.writeFile(wb, 'template-koreksi-wajib-awal.xlsx');
+}
+function pwKmBuildRows(map, err){
+  const mp = pwMapWA(), rows = [];
+  map.forEach((penuh, aid) => { const a = ANGF(aid), sekarang = mp.get(aid) || 0; rows.push({aid, a, sekarang, penuh, selisih: penuh - sekarang}); });
+  rows.sort((x, y) => String(x.a.nama || '').localeCompare(String(y.a.nama || ''), 'id', {sensitivity:'base'}));
+  _pwKm = {rows, err: err || []}; pwKmRender();
+}
+function pwKmAuto(){
+  const c = pwCfg(); if (!(c.persen > 0)){ alert('Isi dulu persentase dana tersedia (lebih dari 0) di pengaturan.'); return; }
+  const m = new Map(); pwMapWA().forEach((v, aid) => { if (v > 0) m.set(aid, pwKmUsulan(v)); });
+  if (!m.size){ alert('Belum ada simpanan wajib awal anggota.'); return; }
+  pwKmBuildRows(m, ['Nilai dihitung otomatis dari saldo sekarang ÷ ' + pwPr(c.persen) + '% (dibulatkan). Pastikan sesuai data asli.']);
+}
+function pwKmUpload(ev){
+  const f = ev.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = e => {
+    try {
+      const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:''}), ang = DB.load('anggota'), m = new Map(), err = [];
+      rows.forEach((r, i) => {
+        const no = String(r.NIP || r.No_Karyawan || r.No_Anggota || '').trim(); if (!no) return;
+        const a = ang.find(x => noAng(x) === no || String(x.nomor).trim() === no);
+        const raw = r.Saldo_Awal_Penuh !== undefined ? r.Saldo_Awal_Penuh : (r['Saldo Awal Penuh'] !== undefined ? r['Saldo Awal Penuh'] : '');
+        if (String(raw).trim() === '') return;
+        const v = pwNum(raw);
+        if (!a) err.push('Baris ' + (i + 2) + ': NIP "' + no + '" tidak ditemukan');
+        else if (isNaN(v) || v < 0) err.push('Baris ' + (i + 2) + ': nominal tidak valid (' + a.nama + ')');
+        else if (m.has(a.id)) err.push('Baris ' + (i + 2) + ': ' + a.nama + ' ganda (dilewati)');
+        else m.set(a.id, Math.round(v));
+      });
+      if (!m.size){ alert('Tidak ada data valid.\n\n' + err.slice(0, 15).join('\n')); }
+      else pwKmBuildRows(m, err);
+    } catch(x){ alert('File tidak dapat dibaca: ' + x.message); }
+    ev.target.value = '';
+  };
+  rd.readAsArrayBuffer(f);
+}
+function pwKmRender(){
+  const el = document.getElementById('pwKmPreview'), btn = document.getElementById('pwKmApplyBtn'); if (!el) return;
+  const rows = _pwKm.rows, ubah = rows.filter(x => x.selisih !== 0), turun = rows.filter(x => x.selisih < 0);
+  const sum = k => rows.reduce((z, x) => z + x[k], 0), r = v => '<td class="text-end">' + rupiah(v) + '</td>';
+  if (btn) btn.disabled = !ubah.length;
+  if (!rows.length){ el.innerHTML = ''; return; }
+  el.innerHTML = '<div class="alert alert-info py-2 mb-2" style="font-size:12px"><b>' + rows.length + '</b> anggota dibaca, <b>' + ubah.length + '</b> perlu koreksi. Saldo sekarang ' + rupiah(sum('sekarang')) + ' &rarr; saldo penuh ' + rupiah(sum('penuh')) + ' (selisih ' + rupiah(sum('selisih')) + ').'
+    + (turun.length ? '<br><span class="text-danger fw-bold">' + turun.length + ' anggota nilainya LEBIH KECIL dari saldo sekarang (akan dibuat transaksi penarikan koreksi). Periksa kembali.</span>' : '')
+    + (_pwKm.err.length ? '<br>' + _pwKm.err.slice(0, 6).map(esc).join('<br>') + (_pwKm.err.length > 6 ? '<br>... +' + (_pwKm.err.length - 6) + ' lainnya' : '') : '') + '</div>'
+    + '<div class="table-responsive" style="max-height:340px;overflow:auto"><table class="table table-sm"><thead><tr><th>NIP</th><th>Nama</th><th class="text-end">Saldo Sekarang</th><th class="text-end">Saldo Penuh</th><th class="text-end">Selisih</th></tr></thead><tbody>'
+    + rows.slice(0, 500).map(x => '<tr' + (x.selisih < 0 ? ' class="table-danger"' : '') + '><td><code style="font-size:12px">' + esc(noAng(x.a)) + '</code></td><td>' + esc(x.a.nama) + '</td>' + r(x.sekarang) + r(x.penuh) + '<td class="text-end fw-bold' + (x.selisih === 0 ? ' text-muted' : '') + '">' + rupiah(x.selisih) + '</td></tr>').join('') + '</tbody></table></div>';
+}
+function pwKmApply(){
+  if (isReadOnly()){ toast('🔒 Akun Badan Pengawas hanya dapat melihat data.'); return; }
+  const ubah = _pwKm.rows.filter(x => x.selisih !== 0); if (!ubah.length){ alert('Tidak ada selisih yang perlu dikoreksi.'); return; }
+  const alasan = $g('pwKmAlasan').trim(), tgl0 = $g('pwKmTgl') || todayStr();
+  if (!alasan){ alert('Isi alasan / keterangan koreksi.'); return; }
+  const tot = ubah.reduce((z, x) => z + x.selisih, 0);
+  if (!confirm('Terapkan koreksi saldo wajib awal untuk ' + ubah.length + ' anggota?\nTotal selisih: ' + rupiah(tot) + '\nTanggal: ' + tglID(tgl0) + '\n\nKas tidak berubah. Pastikan sudah backup data.')) return;
+  const mut = DB.load('mutasi'), u = (currentUser && currentUser.username) || '-';
+  const baru = ubah.map((x, i) => ({id: uid() + i, no: noTrx('SWA'), anggotaId: x.aid, jenis: 'wajib_awal', trx: x.selisih > 0 ? 'setor' : 'tarik', jumlah: Math.abs(x.selisih), ket: 'Koreksi saldo awal penuh: ' + alasan, tanggal: tgl0, user: u, sumber: 'koreksi_hak', akunLawan: '1301'}));
+  window._auditReason = alasan; DB.save('mutasi', mut.concat(baru)); window._auditReason = '';
+  _pwKm = {rows: [], err: []}; pwKmRender();
+  try { renderPwStat(); renderPwTabel(); } catch(e){} try { renderSimpanan(); loadDashboard(); } catch(e){}
+  toast('✅ ' + baru.length + ' koreksi saldo wajib awal diterapkan.');
+}
+function pwKmBatal(){
+  if (isReadOnly()){ toast('🔒 Akun Badan Pengawas hanya dapat melihat data.'); return; }
+  const mut = DB.load('mutasi'), n = mut.filter(m => m.sumber === 'koreksi_hak').length;
+  if (!n){ alert('Belum ada transaksi koreksi masal.'); return; }
+  const alasan = $g('pwKmAlasan').trim(); if (!alasan){ alert('Isi alasan / keterangan terlebih dahulu.'); return; }
+  if (!confirm('Hapus ' + n + ' transaksi koreksi masal? Saldo wajib awal kembali ke nilai sebelum koreksi.')) return;
+  window._auditReason = 'Batal koreksi masal: ' + alasan; DB.save('mutasi', mut.filter(m => m.sumber !== 'koreksi_hak')); window._auditReason = '';
+  try { renderPwStat(); renderPwTabel(); } catch(e){} try { renderSimpanan(); loadDashboard(); } catch(e){}
+  toast('✅ ' + n + ' transaksi koreksi masal dibatalkan.');
+}
+(function(){ const _gp = goPage; goPage = function(p, n){ _gp(p, n); if (p === 'penyesuaian'){ const t = document.getElementById('pwKmTgl'); if (t && !t.value) t.value = todayStr(); } }; })();
 </script>
 </body>
 </html>
