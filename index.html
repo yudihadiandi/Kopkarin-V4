@@ -16,8 +16,16 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.49', APP_BUILD = '2026-12-04';
+const APP_VERSION = '6.57', APP_BUILD = '2026-12-04';
 const APP_CHANGELOG = [
+  ['6.57', '2026-12-04', 'Beranda anggota menampilkan rincian saldo simpanan serta dua kartu ringkasan TOTAL SIMPANAN WAJIB TERSEDIA dan TOTAL DANA TERSEDIA'],
+  ['6.56', '2026-12-04', 'Dashboard anggota menegaskan nilai Wajib Awal tersedia sesuai persentase historis (misalnya 32,49%), Wajib Berjalan, Total Simpanan Wajib Tersedia, dan Total Dana Tersedia beserta rincian per jenis'],
+  ['6.55', '2026-12-04', 'Profil Simpanan Anggota dipindahkan ke kelompok Keanggotaan tepat setelah menu Anggota; dashboard anggota selalu menampilkan profil simpanan lengkap termasuk Simpanan Wajib Tersedia dan Total Dana Tersedia beserta rincian Pokok, Wajib Awal, Wajib Berjalan, dan Sukarela'],
+  ['6.54', '2026-12-04', 'Menu Profil Simpanan Anggota dipindahkan tepat di bawah menu Anggota dalam kelompok Master Data; dashboard anggota dilengkapi rincian pokok, wajib awal, wajib berjalan, sukarela, Total Simpanan Wajib Tersedia, dan Total Dana Tersedia dengan aturan tanggal 01/06/2024'],
+  ['6.53', '2026-12-04', 'Aturan periode Simpanan Pokok dan Wajib Awal: transaksi sebelum 01/06/2024 dibagi sesuai persentase admin; transaksi mulai 01/06/2024 dicatat 100% sesuai nominal input tanpa pembagian. Profil anggota, ringkasan, PDF, dan Excel mengikuti aturan tanggal transaksi'],
+  ['6.52', '2026-12-04', 'Menu Profil Simpanan Anggota: dashboard saldo pokok, wajib awal, wajib berjalan, sukarela, total; filter nama/NIP, departemen, status, urutan saldo; riwayat transaksi per anggota dengan filter jenis dan periode'],
+  ['6.51', '2026-12-04', 'Simpanan Pokok dan Wajib Awal dibagi dengan persentase tersedia/dalam proses hukum yang sama; input satuan dan import Excel memakai nominal hak 100% lalu membagi otomatis; export Excel memuat ringkasan per anggota dan detail transaksi; dashboard anggota dan PDF menampilkan rincian pokok, wajib awal, dan wajib berjalan'],
+  ['6.50', '2026-12-04', 'Menu Simpanan disusun 3 kelompok: Simpanan Pokok, Simpanan Wajib Awal (dibagi tersedia / tidak tersedia, persentase bisa diubah langsung dari menu ini dengan riwayat), Simpanan Wajib Bulanan; pratinjau pembagian saat input wajib awal; tampilan & PDF anggota mengikuti 3 kelompok tersebut'],
   ['6.49', '2026-12-04', 'Menu Simpanan: filter + pilih banyak transaksi, Hapus Masal & Koreksi Masal (kas ikut disesuaikan, transaksi non-kas tidak mengubah kas, alasan wajib, tercatat di log koreksi); input Simpanan Wajib Awal otomatis dipecah bagian tersedia (kas) dan bagian sengketa (non-kas) bila penyesuaian aktif; dashboard anggota diurutkan: wajib awal, sengketa, tersedia, berjalan, total tersedia'],
   ['6.48', '2026-12-04', 'Portal anggota: kartu Simpanan Wajib & Total Simpanan hanya menampilkan dana tersedia (di luar dana sengketa); rincian dipisah: simpanan wajib awal, yang tersedia, wajib berjalan, TOTAL tersedia; dana sengketa (sisa persentase) ditampilkan di kotak terpisah; PDF buku tabungan disesuaikan'],
   ['6.47', '2026-12-04', 'Dashboard anggota: rincian simpanan wajib menampilkan simpanan wajib awal, dana tersedia, setoran wajib berjalan (sejak Feb 2026), TOTAL dana wajib tersedia, dan sisa dana dalam sengketa; kartu Simpanan Wajib & Total Simpanan menampilkan nilai tersedia; PDF buku tabungan ikut diperbarui'],
@@ -302,9 +310,9 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.49 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.49">
-<!-- KOPKARIN v6.49 build 2026-12-04 -->
+<title>KOPKARIN v6.52 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.56">
+<!-- KOPKARIN v6.52 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -884,6 +892,7 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
       <a class="nav-link-c active" data-page="dashboard"><i class="bi bi-speedometer2"></i> Dashboard</a>
       <div class="nav-sec">Master Data</div>
       <a class="nav-link-c" data-page="anggota"><i class="bi bi-people"></i> Anggota</a>
+      <a class="nav-link-c" data-page="profilsimpanan"><i class="bi bi-person-lines-fill"></i> Profil Simpanan Anggota</a>
       <a class="nav-link-c" data-page="users"><i class="bi bi-person-gear"></i> Pengguna</a>
       <a class="nav-link-c" data-page="bank"><i class="bi bi-bank"></i> Bank &amp; Rekening</a>
       <div class="nav-sec">Kas &amp; Bank</div>
@@ -899,7 +908,7 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
       <a class="nav-link-c" data-page="profilpiutang"><i class="bi bi-person-vcard"></i> Profil Piutang Anggota</a>
       <a class="nav-link-c" data-page="persetujuan"><i class="bi bi-clipboard-check"></i> Persetujuan Pengajuan <span class="nav-badge" id="badgePengajuan" style="display:none">0</span></a>
       <a class="nav-link-c" data-page="batas"><i class="bi bi-speedometer2"></i> Maksimal Pinjaman</a>
-      <a class="nav-link-c" data-page="penyesuaian"><i class="bi bi-shield-exclamation"></i> Penyesuaian Simpanan Wajib</a>
+      <a class="nav-link-c" data-page="penyesuaian"><i class="bi bi-shield-exclamation"></i> Riwayat &amp; Koreksi Simpanan</a>
       <a class="nav-link-c" data-page="pencairan"><i class="bi bi-cash-stack"></i> Pencairan Masal</a>
       <a class="nav-link-c" data-page="angsuran"><i class="bi bi-receipt"></i> Angsuran</a>
       <a class="nav-link-c" data-page="jadwal"><i class="bi bi-calendar-week"></i> Jadwal Angsuran</a>
@@ -1050,7 +1059,30 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
             <i class="bi bi-info-circle me-1"></i>
             Menu ini untuk simpanan <b>Pokok</b> (sekali bayar) &amp; <b>Wajib</b> (bulanan). Untuk simpanan <b>Sukarela</b> gunakan menu <b>Simpanan Sukarela</b>.
           </div>
-          <div class="alert alert-warning py-2 mb-3" style="font-size:12px"><i class="bi bi-lightbulb me-1"></i> <b>Simpanan Wajib Awal</b> diinput dengan nominal <b>PENUH</b> (hak anggota). Jika Penyesuaian Simpanan Wajib aktif, sistem otomatis memecahnya: bagian <b>tersedia</b> (masuk kas) dan bagian <b>sengketa</b> (non-kas). Simpanan wajib bulanan (berjalan) tidak terpengaruh persentase.</div>
+          <div class="row g-3 mb-3" id="simRingkas">
+            <div class="col-12 col-md-3"><div class="p-3 h-100" style="background:#f8fafc;border-radius:12px">
+              <div class="fw-bold" style="font-size:12px">1. Simpanan Pokok</div>
+              <div class="fw-bold mt-1" style="font-size:18px;color:#10264b" id="srPokok">Rp 0</div><div class="emp-meta" id="srPokokN"></div>
+              <div class="d-flex justify-content-between mt-2" style="font-size:11px"><span>Tersedia</span><b class="text-success" id="srPokokTers">Rp 0</b></div>
+              <div class="d-flex justify-content-between" style="font-size:11px"><span>Dalam proses hukum</span><b class="text-warning" id="srPokokTahan">Rp 0</b></div>
+              <a href="javascript:void(0)" style="font-size:12px" onclick="simLihat('pokok')">Lihat transaksi &rsaquo;</a></div></div>
+            <div class="col-12 col-md-6"><div class="p-3 h-100" style="background:#fffbf2;border-radius:12px;border:1px solid #fde7b8">
+              <div class="fw-bold" style="font-size:12px">2. Simpanan Wajib Awal <span class="text-muted fw-normal">(dibagi sesuai persentase)</span></div>
+              <div class="d-flex justify-content-between mt-1" style="font-size:12px"><span>Simpanan wajib awal</span><b id="srAwalHak">Rp 0</b></div>
+              <div class="d-flex justify-content-between" style="font-size:12px"><span>Tersedia (<span id="srAwalP">0</span>%)</span><b style="color:#15803d" id="srAwalTers">Rp 0</b></div>
+              <div class="d-flex justify-content-between" style="font-size:12px"><span>Tidak tersedia / sengketa (<span id="srAwalQ">0</span>%)</span><b style="color:#b45309" id="srAwalTidak">Rp 0</b></div>
+              <div class="row g-2 mt-1 align-items-end">
+                <div class="col-4"><label class="form-label mb-0" style="font-size:11px">Persentase tersedia (%) <span class="text-muted">(Pokok &amp; Wajib Awal)</span></label><input type="number" class="form-control form-control-sm" id="simPersen" step="0.01" min="0" max="100" oninput="this.dataset.dirty=1"></div>
+                <div class="col-5"><label class="form-label mb-0" style="font-size:11px">Alasan perubahan</label><input class="form-control form-control-sm" id="simPersenAlasan" placeholder="mis. pengembalian tahap 1" oninput="this.dataset.dirty=1"></div>
+                <div class="col-3"><button class="btn btn-sm btn-primary-c w-100" onclick="simTerapkanPersen()">Terapkan</button></div>
+              </div>
+              <div class="emp-meta mt-1">Berlaku untuk Simpanan Pokok dan Wajib Awal seluruh anggota; riwayat perubahan tercatat. <a href="javascript:void(0)" onclick="simLihat('wajib_awal')">Lihat transaksi &rsaquo;</a></div></div></div>
+            <div class="col-12 col-md-3"><div class="p-3 h-100" style="background:#f0fdf4;border-radius:12px">
+              <div class="fw-bold" style="font-size:12px">3. Simpanan Wajib Bulanan</div>
+              <div class="fw-bold mt-1" style="font-size:18px;color:#15803d" id="srBulanan">Rp 0</div><div class="emp-meta">Tidak terpengaruh persentase</div>
+              <a href="javascript:void(0)" style="font-size:12px" onclick="simLihat('wajib')">Lihat transaksi &rsaquo;</a></div></div>
+          </div>
+          <div class="alert alert-warning py-2 mb-3" style="font-size:12px"><i class="bi bi-lightbulb me-1"></i> <b>Simpanan Wajib Awal</b> diinput dengan nominal <b>PENUH</b>. Sistem otomatis membaginya: bagian <b>tersedia</b> (masuk kas) dan bagian <b>tidak tersedia / sengketa</b> (non-kas) sesuai persentase di atas.</div>
           <div class="row g-2 mb-2">
             <div class="col-6 col-md-2"><select class="form-select form-select-sm" id="sfJenis" onchange="renderSimpanan()"><option value="">Semua jenis</option><option value="pokok">Pokok</option><option value="wajib_awal">Wajib Awal</option><option value="wajib">Wajib (bulanan)</option></select></div>
             <div class="col-6 col-md-2"><select class="form-select form-select-sm" id="sfSumber" onchange="renderSimpanan()"><option value="">Semua sumber</option><option value="manual">Input / impor manual</option><option value="potong">Potongan gaji</option><option value="nonkas">Non-kas (koreksi / sengketa)</option></select></div>
@@ -1086,6 +1118,28 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
             <div class="col-md-4"><div class="stat-card red"><div class="lbl">Penarikan Bulan Ini</div><div class="val" id="stSukarelaTarik">Rp 0</div><div class="sub">Current month</div></div></div>
           </div>
           <div class="table-responsive"><table class="table"><thead><tr><th>Tanggal</th><th>No. Transaksi</th><th>Anggota</th><th>Transaksi</th><th>Keterangan</th><th class="text-end">Jumlah</th><th class="text-end">Aksi</th></tr></thead><tbody id="tblSukarela"></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROFIL SIMPANAN ANGGOTA -->
+    <div class="section" id="sec-profilsimpanan">
+      <div class="panel mb-3">
+        <div class="panel-head"><h6><i class="bi bi-person-vcard me-1"></i> Profil Simpanan Anggota</h6><span class="badge bg-primary">Dashboard Simpanan</span></div>
+        <div class="panel-body">
+          <div class="row g-2 mb-3">
+            <div class="col-12 col-md-4"><label class="form-label small mb-1">Cari anggota</label><input id="psCari" class="form-control form-control-sm" placeholder="Nama / NIP / nomor anggota" oninput="psRenderList()"></div>
+            <div class="col-6 col-md-3"><label class="form-label small mb-1">Departemen</label><select id="psDept" class="form-select form-select-sm" onchange="psRenderList()"><option value="">Semua departemen</option></select></div>
+            <div class="col-6 col-md-2"><label class="form-label small mb-1">Status anggota</label><select id="psStatus" class="form-select form-select-sm" onchange="psRenderList()"><option value="">Semua status</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></div>
+            <div class="col-12 col-md-3"><label class="form-label small mb-1">Urutkan</label><select id="psUrut" class="form-select form-select-sm" onchange="psRenderList()"><option value="nama">Nama A–Z</option><option value="saldo">Saldo simpanan terbesar</option><option value="nip">NIP</option></select></div>
+          </div>
+          <div class="row g-3">
+            <div class="col-12 col-xl-4">
+              <div class="d-flex justify-content-between align-items-center mb-2"><b style="font-size:13px">Daftar Anggota</b><span class="emp-meta" id="psJumlah">0 anggota</span></div>
+              <div class="table-responsive" style="max-height:620px;overflow:auto"><table class="table table-sm table-hover align-middle"><thead class="table-light" style="position:sticky;top:0"><tr><th>Anggota</th><th class="text-end">Total</th></tr></thead><tbody id="psDaftar"></tbody></table></div>
+            </div>
+            <div class="col-12 col-xl-8"><div id="psProfil"><div class="text-center text-muted py-5">Pilih anggota untuk melihat profil simpanannya.</div></div></div>
+          </div>
         </div>
       </div>
     </div>
@@ -1340,7 +1394,7 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
       <div class="row g-3 mb-3" id="pwStats"></div>
       <div class="row g-3 mb-3">
         <div class="col-lg-7"><div class="panel h-100">
-          <div class="panel-head"><h6><i class="bi bi-shield-exclamation me-1"></i> Pengaturan Penyesuaian Simpanan Wajib Awal</h6></div>
+          <div class="panel-head"><h6><i class="bi bi-shield-exclamation me-1"></i> Riwayat &amp; Koreksi Simpanan</h6></div>
           <div class="panel-body">
             <div class="alert alert-info py-2" style="font-size:12px"><i class="bi bi-info-circle me-1"></i> Saldo simpanan wajib awal anggota <b>tetap tampil penuh</b> sebagai hak anggota. Sistem membaginya menjadi <b>Dana Tersedia</b> (sesuai persentase di bawah) dan <b>Dana Dalam Proses</b> (sisanya). Ubah persentase setiap ada pengembalian; data transaksi anggota tidak diubah.</div>
             <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" id="pwAktif"><label class="form-check-label fw-semibold" for="pwAktif">Aktifkan penyesuaian simpanan wajib awal</label></div>
@@ -1745,6 +1799,8 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
         <div class="col-6"><div class="member-card navy"><div class="ic"><i class="bi bi-wallet2"></i></div><div class="lbl">Simpanan Wajib</div><div class="val" id="mSimpananWajib">Rp 0</div><div class="sub">Wajib + wajib awal</div></div></div>
         <div class="col-6"><div class="member-card violet"><div class="ic"><i class="bi bi-heart-fill"></i></div><div class="lbl">Simpanan Sukarela</div><div class="val" id="mSimpananSukarela">Rp 0</div><div class="sub">Saldo</div></div></div>
         <div class="col-6"><div class="member-card gold"><div class="ic"><i class="bi bi-piggy-bank"></i></div><div class="lbl">Total Simpanan</div><div class="val" id="mTotalSimpanan">Rp 0</div><div class="sub">Pokok + wajib + sukarela</div></div></div>
+        <div class="col-6"><div class="member-card green"><div class="ic"><i class="bi bi-wallet2"></i></div><div class="lbl">TOTAL SIMPANAN WAJIB TERSEDIA</div><div class="val" id="mTotalWajibTersedia">Rp 0</div><div class="sub">Wajib Awal tersedia + Wajib Berjalan</div></div></div>
+        <div class="col-6"><div class="member-card gold"><div class="ic"><i class="bi bi-check2-circle"></i></div><div class="lbl">TOTAL DANA TERSEDIA</div><div class="val" id="mTotalDanaTersedia">Rp 0</div><div class="sub">Pokok + Wajib tersedia + Sukarela</div></div></div>
         <div class="col-12"><div class="member-card green"><div class="ic"><i class="bi bi-check-circle"></i></div><div class="lbl">Cicilan Dibayar</div>
           <div class="tri"><div><div class="k">Cicilan Pokok</div><div class="v" id="mCicPokok">Rp 0</div></div><div><div class="k">Jasa Cicilan</div><div class="v" id="mCicJasa">Rp 0</div></div><div class="t"><div class="k">Total Cicilan</div><div class="v" id="mTotalCicilan">Rp 0</div></div></div></div></div>
         <div class="col-12"><div class="member-card red"><div class="ic"><i class="bi bi-exclamation-triangle"></i></div><div class="lbl">Hutang Pinjaman Aktif</div>
@@ -1971,13 +2027,13 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
       <div class="mb-3"><label class="form-label">Jenis Simpanan *</label>
         <select class="form-select" id="simJenis" onchange="pwSimHint()">
           <option value="pokok">Simpanan Pokok (sekali bayar)</option>
-          <option value="wajib_awal">Simpanan Wajib Awal (nominal PENUH)</option>
-          <option value="wajib">Simpanan Wajib (bulanan / berjalan)</option>
+          <option value="wajib_awal">Simpanan Wajib Awal (nominal penuh, dibagi sesuai persentase)</option>
+          <option value="wajib">Simpanan Wajib Bulanan</option>
         </select>
         <div class="emp-meta mt-1" id="simJenisHint"></div>
       </div>
       <div class="mb-3"><label class="form-label">Jenis Transaksi *</label><select class="form-select" id="simTrx"><option value="setor">Setor</option><option value="tarik">Tarik</option></select></div>
-      <div class="mb-3"><label class="form-label">Jumlah (Rp) *</label><input type="number" class="form-control" id="simJumlah" min="1000"></div>
+      <div class="mb-3"><label class="form-label">Jumlah (Rp) *</label><input type="number" class="form-control" id="simJumlah" min="1000" oninput="pwSimHint()"></div>
       <div class="mb-3"><label class="form-label">Tanggal</label><input type="date" class="form-control" id="simTanggal"></div>
       <div class="mb-3"><label class="form-label">Keterangan</label><input class="form-control" id="simKet"></div>
     </div>
@@ -2863,7 +2919,7 @@ function showApp(){
   if (keluarSel) keluarSel.onchange = onPilihKeluarAnggota;
 }
 
-const pageTitles = {dashboard:'Dashboard',anggota:'Data Anggota & Karyawan',users:'Pengguna',bank:'Bank & Rekening',simpanan:'Simpanan',sukarela:'Simpanan Sukarela',tabungan:'Buku Tabungan',pinjaman:'Pinjaman',histori621:'Histori & Rekonsiliasi Pinjaman',profilpiutang:'Profil Piutang Anggota',pencairan:'Pencairan Masal',angsuran:'Angsuran',jadwal:'Jadwal Angsuran',keluar:'Mutasi Keluar',persetujuan:'Persetujuan Pengajuan Pinjaman',potongwajib:'Potong Simpanan Wajib Bulanan',payroll:'Potongan Angsuran (Payroll)',laporan:'Laporan',pengaturan:'Pengaturan'};
+const pageTitles = {dashboard:'Dashboard',anggota:'Data Anggota & Karyawan',users:'Pengguna',bank:'Bank & Rekening',simpanan:'Simpanan',sukarela:'Simpanan Sukarela',profilsimpanan:'Profil Simpanan Anggota',tabungan:'Buku Tabungan',pinjaman:'Pinjaman',histori621:'Histori & Rekonsiliasi Pinjaman',profilpiutang:'Profil Piutang Anggota',pencairan:'Pencairan Masal',angsuran:'Angsuran',jadwal:'Jadwal Angsuran',keluar:'Mutasi Keluar',persetujuan:'Persetujuan Pengajuan Pinjaman',potongwajib:'Potong Simpanan Wajib Bulanan',payroll:'Potongan Angsuran (Payroll)',laporan:'Laporan',pengaturan:'Pengaturan'};
 
 let navHistory = ['dashboard'];
 let _activeAdminPage = 'dashboard';
@@ -3400,7 +3456,10 @@ body{padding-top:70px!important}.noprint{position:fixed;top:0;left:0;right:0;bac
 <tr><td>Tgl Masuk Kerja</td><td>: ${esc(tglPanjang(tglMasukOf(a)))}</td></tr>
 </table></div></div>
 <div class="ft"><span>Anggota sejak: ${esc(tglPanjang(a.tgl))}</span><span>${esc((a.status || '').toUpperCase())}</span></div></div>
-<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>`;
+<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script>
+
+
+</body></html>`;
   const w = window.open('', '_blank');
   if (!w){ alert('Izinkan pop-up untuk mencetak.'); return; }
   w.document.write(html); w.document.close();
@@ -7226,7 +7285,7 @@ function updateNavSec(){ document.querySelectorAll('.sidebar-nav .nav-sec').forE
   const lr = document.querySelector('#sec-jurnal button[onclick="renderJurnal(\'lr\')"]');
   if (lr){ const b = document.createElement('button'); b.className = 'btn btn-sm btn-outline-primary'; b.textContent = 'Arus Kas (Aktivitas)'; b.setAttribute('onclick', "renderJurnal('aruskas')"); lr.after(b); }
   const nav = document.querySelector('.sidebar-nav'); if (!nav) return;
-  const G = [['Utama',['dashboard']],['Keanggotaan',['anggota','profilpiutang','keluar','chat']],['Simpanan',['simpanan','sukarela','tabungan','penyesuaian']],['Pinjaman',['pinjaman','persetujuan','pencairan','angsuran','jadwal','batas','histori621']],['Payroll',['payroll','potongwajib']],['Keuangan',['kastrx','banktrx','bank','donasi','aruskas']],['Akuntansi',['coa','jurnal','klas','rekon','laporan']],['SHU',['shu']],['Pengawasan',['audit','logs']],['Pengaturan',['users','pengaturan','pengumuman']]];
+  const G = [['Utama',['dashboard']],['Keanggotaan',['anggota','profilsimpanan','profilpiutang','keluar','chat']],['Simpanan',['simpanan','sukarela','tabungan','penyesuaian']],['Pinjaman',['pinjaman','persetujuan','pencairan','angsuran','jadwal','batas','histori621']],['Payroll',['payroll','potongwajib']],['Keuangan',['kastrx','banktrx','bank','donasi','aruskas']],['Akuntansi',['coa','jurnal','klas','rekon','laporan']],['SHU',['shu']],['Pengawasan',['audit','logs']],['Pengaturan',['users','pengaturan','pengumuman']]];
   const links = {}; nav.querySelectorAll('.nav-link-c').forEach(a => links[a.dataset.page] = a); const used = new Set();
   nav.querySelectorAll('.nav-sec').forEach(h => h.remove());
   const add = (t, pages) => { const ls = pages.filter(p => links[p] && !used.has(p)); if (!ls.length) return; const h = document.createElement('div'); h.className = 'nav-sec'; h.textContent = t; nav.appendChild(h); ls.forEach(p => { used.add(p); nav.appendChild(links[p]); }); };
@@ -8254,27 +8313,28 @@ function pwMapWA(){
 }
 function pwWajibAwal(aid){ return pwMapWA().get(aid) || 0; }
 const pwPr = n => (+n).toLocaleString('id-ID', {minimumFractionDigits:0, maximumFractionDigits:2});
-// hitung rincian dana per anggota: wajib awal (hak), tersedia, sengketa, setoran wajib berjalan, total tersedia
+// hitung rincian dana per anggota: pokok, wajib awal (tersedia / tidak tersedia), wajib bulanan, sukarela, total tersedia
 function pwCalc(aid){
-  const c = pwCfg(), net = m => m.trx === 'setor' ? +m.jumlah : -m.jumlah, mut = DB.load('mutasi').filter(m => m.anggotaId === aid);
-  const hak = mut.filter(m => m.jenis === 'wajib_awal').reduce((z, m) => z + net(m), 0);
-  const wj = mut.filter(m => m.jenis === 'wajib'), berjalan = wj.reduce((z, m) => z + net(m), 0);
-  const tg = wj.map(m => String(m.tanggal || '').slice(0, 10)).filter(Boolean).sort();
-  const total = mut.reduce((z, m) => z + net(m), 0), sp = pwSplit(hak, c);
+  const c = pwCfg(), net = m => m.trx === 'setor' ? +m.jumlah : -m.jumlah, mut = DB.load('mutasi').filter(m => m.anggotaId === aid), sum = j => mut.filter(m => m.jenis === j).reduce((z, m) => z + net(m), 0);
+  const hak = sum('wajib_awal'), berjalan = sum('wajib'), pokok = sum('pokok'), sukarela = sum('sukarela');
+  const tg = mut.filter(m => m.jenis === 'wajib').map(m => String(m.tanggal || '').slice(0, 10)).filter(Boolean).sort(), sp = pwSplit(hak, c);
   const bln = d => d ? ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][(+d.slice(5, 7) || 1) - 1] + ' ' + d.slice(0, 4) : '';
-  return {c, s: sp, berjalan, totalWajibTersedia: sp.tersedia + berjalan, totalSemuaTersedia: total - sp.tertahan, periode: tg.length ? bln(tg[0]) + ' - ' + bln(tg[tg.length - 1]) : ''};
+  const totWajib = sp.tersedia + berjalan;
+  return {c, s: sp, pokok, sukarela, berjalan, totalWajibTersedia: totWajib, totalSemuaTersedia: pokok + totWajib + sukarela, periode: tg.length ? bln(tg[0]) + ' - ' + bln(tg[tg.length - 1]) : ''};
 }
-// kotak rincian (portal anggota, buku tabungan): wajib awal, sengketa, tersedia, berjalan, total tersedia
+// kotak rincian (portal anggota, buku tabungan): Simpanan Pokok | Simpanan Wajib Awal (tersedia / tidak tersedia) | Simpanan Wajib Bulanan
 function pwBoxHTML(aid, forAdmin){
   const c = pwCfg(); if (!c.aktif || (!forAdmin && !c.tampilAnggota)) return '';
   const x = pwCalc(aid), s = x.s; if (s.hak <= 0) return '';
+  const lab = t => '<div class="mt-2 mb-1" style="font-size:11px;font-weight:700;letter-spacing:.4px;color:var(--gray);text-transform:uppercase">' + t + '</div>';
   const row = (l, v, col, big, sub, bg) => '<div class="d-flex justify-content-between align-items-start py-1 px-1" style="border-bottom:1px dashed #e2e8f0;' + (bg ? 'background:' + bg + ';border-radius:6px' : '') + '"><div style="font-size:12px;line-height:1.3">' + l + (sub ? '<div class="emp-meta">' + sub + '</div>' : '') + '</div><div class="text-end fw-bold" style="font-size:' + (big ? 17 : 13) + 'px;color:' + col + ';white-space:nowrap;margin-left:10px">' + rupiah(v) + '</div></div>';
-  return '<div class="panel mb-3" style="border-left:4px solid #10264b"><div class="panel-body"><div class="fw-bold mb-1" style="font-size:13px"><i class="bi bi-info-circle me-1"></i> Rincian Simpanan Wajib</div>'
-    + row('Simpanan wajib awal', s.hak, '#10264b', false, 'Total simpanan wajib awal anggota')
-    + row('Simpanan wajib tahap sengketa', s.tertahan, '#b45309', false, pwPr(100 - s.persen) + '% dari simpanan wajib awal &mdash; belum dapat dicairkan', '#fffbf2')
-    + row('Simpanan wajib tersedia', s.tersedia, '#15803d', false, pwPr(s.persen) + '% dari simpanan wajib awal')
-    + row('Simpanan wajib berjalan (ditagihkan)', x.berjalan, '#15803d', false, x.periode ? 'Periode ' + x.periode : 'Belum ada setoran')
-    + row('<b>Total dana simpanan wajib tersedia</b>', x.totalWajibTersedia, '#15803d', true, 'Simpanan wajib tersedia + simpanan wajib berjalan', '#f0fdf4')
+  return '<div class="panel mb-3" style="border-left:4px solid #10264b"><div class="panel-body"><div class="fw-bold" style="font-size:13px"><i class="bi bi-info-circle me-1"></i> Rincian Simpanan</div>'
+    + lab('1. Simpanan Pokok') + row('Simpanan pokok', x.pokok, '#10264b')
+    + lab('2. Simpanan Wajib Awal') + row('Simpanan wajib awal', s.hak, '#10264b')
+    + row('Tersedia', s.tersedia, '#15803d', false, pwPr(s.persen) + '% dari simpanan wajib awal')
+    + row('Tidak tersedia / dalam sengketa', s.tertahan, '#b45309', false, pwPr(100 - s.persen) + '% dari simpanan wajib awal &mdash; belum dapat dicairkan', '#fffbf2')
+    + lab('3. Simpanan Wajib Bulanan') + row('Simpanan wajib bulanan (berjalan)', x.berjalan, '#15803d', false, x.periode ? 'Periode ' + x.periode : 'Belum ada setoran')
+    + '<div class="mt-2"></div>' + row('<b>Total dana simpanan wajib tersedia</b>', x.totalWajibTersedia, '#15803d', true, 'Wajib awal tersedia + wajib bulanan', '#f0fdf4')
     + '<div class="emp-meta mt-2">' + esc(c.pesan || PW_PESAN) + (c.tglBerlaku ? ' Persentase berlaku sejak ' + esc(tglID(c.tglBerlaku)) + '.' : '') + '</div>'
     + '<div class="emp-meta">Total seluruh simpanan tersedia (pokok + wajib + sukarela): <b>' + rupiah(x.totalSemuaTersedia) + '</b></div></div></div>';
 }
@@ -8282,23 +8342,23 @@ function pwBoxHTML(aid, forAdmin){
 function pwPdfNote(d, aid, y, L, R){
   const c = pwCfg(); if (!c.aktif || !c.tampilAnggota) return y;
   const x = pwCalc(aid), s = x.s; if (s.hak <= 0) return y;
-  if (y > 250){ d.addPage(); y = 16; }
-  d.setFillColor(255,247,230); d.roundedRect(L, y, R - L, 32, 1.5, 1.5, 'F');
-  d.setTextColor(120,70,0); d.setFont('helvetica','bold'); d.setFontSize(8); d.text('RINCIAN SIMPANAN WAJIB', L + 3, y + 5);
+  if (y > 246){ d.addPage(); y = 16; }
+  d.setFillColor(255,247,230); d.roundedRect(L, y, R - L, 36, 1.5, 1.5, 'F');
+  d.setTextColor(120,70,0); d.setFont('helvetica','bold'); d.setFontSize(8); d.text('RINCIAN SIMPANAN', L + 3, y + 5);
   d.setFont('helvetica','normal'); d.setFontSize(7.5);
-  d.text(pdfTxt('Simpanan wajib awal: ' + rupiah(s.hak)), L + 3, y + 10);
-  d.text(pdfTxt('Tahap sengketa (' + pwPr(100 - s.persen) + '%): ' + rupiah(s.tertahan) + '   |   Tersedia (' + pwPr(s.persen) + '%): ' + rupiah(s.tersedia)), L + 3, y + 14.5);
-  d.text(pdfTxt('Simpanan wajib berjalan' + (x.periode ? ' (' + x.periode + ')' : '') + ': ' + rupiah(x.berjalan)), L + 3, y + 19);
+  d.text(pdfTxt('1. Simpanan pokok: ' + rupiah(x.pokok)), L + 3, y + 10);
+  d.text(pdfTxt('2. Simpanan wajib awal: ' + rupiah(s.hak) + '   |   Tersedia (' + pwPr(s.persen) + '%): ' + rupiah(s.tersedia) + '   |   Tidak tersedia (' + pwPr(100 - s.persen) + '%): ' + rupiah(s.tertahan)), L + 3, y + 14.5);
+  d.text(pdfTxt('3. Simpanan wajib bulanan' + (x.periode ? ' (' + x.periode + ')' : '') + ': ' + rupiah(x.berjalan)), L + 3, y + 19);
   d.setFont('helvetica','bold'); d.text(pdfTxt('TOTAL DANA SIMPANAN WAJIB TERSEDIA: ' + rupiah(x.totalWajibTersedia)), L + 3, y + 24);
-  d.setFont('helvetica','normal'); const t = d.splitTextToSize(pdfTxt(c.pesan || PW_PESAN), R - L - 6); d.setFontSize(6.8); d.text(t.slice(0, 1), L + 3, y + 28.5);
-  return y + 36;
+  d.setFont('helvetica','normal'); const t = d.splitTextToSize(pdfTxt(c.pesan || PW_PESAN), R - L - 6); d.setFontSize(6.8); d.text(t.slice(0, 2), L + 3, y + 29);
+  return y + 40;
 }
 // ---- portal anggota ----
 function pwRenderMember(a){
   const html = pwBoxHTML(a.id);
   ['mPwBoxHome','mPwBoxSim','mPwBoxTab'].forEach(id => { const e = document.getElementById(id); if (e) e.innerHTML = html; });
   try { const c = pwCfg(), x = pwCalc(a.id);
-    if (c.aktif && c.tampilAnggota && x.s.hak > 0){ const sub = (id, v, t) => { const e = document.getElementById(id); if (!e) return; e.textContent = rupiah(v); const card = e.closest('.member-card'), sb = card && card.querySelector('.sub'); if (sb) sb.textContent = t; };
+    if (c.aktif && c.tampilAnggota && (x.s.hak > 0 || x.pokok > 0)){ const sub = (id, v, t) => { const e = document.getElementById(id); if (!e) return; e.textContent = rupiah(v); const card = e.closest('.member-card'), sb = card && card.querySelector('.sub'); if (sb) sb.textContent = t; };
       sub('mSimpananWajib', x.totalWajibTersedia, 'Tersedia (di luar dana sengketa)'); sub('mTotalSimpanan', x.totalSemuaTersedia, 'Tersedia (di luar dana sengketa)'); } } catch(e){}
 }
 function renderMemberTabungan(a){
@@ -8628,6 +8688,483 @@ function pwSimHint(){
     alert('✅ Simpanan wajib awal tersimpan (dipecah tersedia & sengketa).');
   };
   const _osm = openSimpananModal; openSimpananModal = function(){ _osm(); pwSimHint(); };
+})();
+</script>
+
+<script>
+// ============ v6.50 : MENU SIMPANAN 3 KELOMPOK + PERSENTASE WAJIB AWAL DARI MENU SIMPANAN ============
+function simRenderRingkas(){
+  if (!document.getElementById('srPokok')) return;
+  const net = m => m.trx === 'setor' ? +m.jumlah : -m.jumlah, mut = DB.load('mutasi'), c = pwCfg(), sum = j => mut.filter(m => m.jenis === j).reduce((z, m) => z + net(m), 0);
+  const hak = pwTotals(c.aktif ? c.persen : 100), p = c.aktif ? c.persen : 100, set = (i, t) => { document.getElementById(i).textContent = t; };
+  set('srPokok', rupiah(sum('pokok'))); set('srPokokN', new Set(mut.filter(m => m.jenis === 'pokok').map(m => m.anggotaId)).size + ' anggota');
+  set('srAwalHak', rupiah(hak.hak)); set('srAwalTers', rupiah(hak.tersedia)); set('srAwalTidak', rupiah(hak.tertahan)); set('srAwalP', pwPr(p)); set('srAwalQ', pwPr(100 - p));
+  set('srBulanan', rupiah(sum('wajib')));
+  const inp = document.getElementById('simPersen'); if (inp && inp !== document.activeElement && !inp.dataset.dirty) inp.value = c.persen;
+}
+function simLihat(j){ const e = document.getElementById('sfJenis'); if (e){ e.value = j; renderSimpanan(); } }
+function simTerapkanPersen(){
+  if (isReadOnly()){ toast('🔒 Akun Badan Pengawas hanya dapat melihat data.'); return; }
+  const old = pwCfg(), persen = Math.round((+$g('simPersen')) * 100) / 100, alasan = $g('simPersenAlasan').trim();
+  if (isNaN(persen) || persen < 0 || persen > 100){ alert('Persentase harus antara 0 dan 100.'); return; }
+  const efLama = old.aktif ? old.persen : 100;
+  if (Math.abs(efLama - persen) < 0.0001 && old.aktif){ toast('Persentase tidak berubah.'); return; }
+  if (alasan.length < 3){ alert('Isi alasan perubahan (mis. penerimaan pengembalian tahap 1).'); return; }
+  if (!confirm('Ubah persentase simpanan wajib awal yang tersedia dari ' + pwPr(efLama) + '% menjadi ' + pwPr(persen) + '% untuk SEMUA anggota?\n\nCatatan: penerimaan dana pengembalian tetap dicatat terpisah di menu kas.')) return;
+  const u = (currentUser && currentUser.username) || '-', n = Object.assign({}, old, {aktif: true, persen});
+  n.riwayat = old.riwayat.concat([{id: uid(), tgl: new Date().toISOString(), lama: efLama, baru: persen, oleh: u, ket: alasan}]);
+  try { const lg = DB.load('audit_log'); lg.push({id: uid(), waktu: new Date().toISOString(), user: u, aksi: 'UBAH', tabel: 'penyesuaian_wajib', ref: 'Dana tersedia ' + pwPr(persen) + '%', sebelum: JSON.stringify({aktif: old.aktif, persen: old.persen}), sesudah: JSON.stringify({aktif: true, persen}), alasan, perangkat: (navigator.userAgent || '').slice(0, 90)}); DB.save('audit_log', lg); } catch(e){}
+  DB.save('penyesuaianWajib', n);
+  ['simPersen', 'simPersenAlasan'].forEach(i => { const e = document.getElementById(i); if (e) delete e.dataset.dirty; }); document.getElementById('simPersenAlasan').value = '';
+  renderSimpanan(); try { renderPenyesuaian(); } catch(e){} try { renderBatasTabel(); } catch(e){} toast('✅ Persentase simpanan wajib awal tersedia: ' + pwPr(persen) + '%.');
+}
+pwSimHint = function(){
+  const e = document.getElementById('simJenisHint'); if (!e) return; const c = pwCfg(), j = +$g('simJumlah');
+  if ($g('simJenis') !== 'wajib_awal'){ e.textContent = ''; return; }
+  if (!c.aktif){ e.textContent = 'Input nominal penuh (hak anggota).'; return; }
+  const sp = pwSplit(j > 0 ? j : 0, c);
+  e.textContent = j > 0 ? 'Dibagi otomatis: tersedia ' + pwPr(c.persen) + '% = ' + rupiah(sp.tersedia) + ' (masuk kas); tidak tersedia ' + pwPr(100 - c.persen) + '% = ' + rupiah(sp.tertahan) + ' (non-kas).' : 'Input nominal penuh. Dibagi otomatis: ' + pwPr(c.persen) + '% tersedia, ' + pwPr(100 - c.persen) + '% tidak tersedia.';
+};
+(function(){ const _rs = renderSimpanan; renderSimpanan = function(){ _rs(); try { simRenderRingkas(); } catch(e){ console.warn(e); } }; })();
+</script>
+
+<script>
+// ============ v6.51 : PEMBAGIAN POKOK + WAJIB AWAL, IMPORT/EXPORT TERPADU ============
+// Persentase yang sama berlaku untuk saldo Simpanan Pokok dan Simpanan Wajib Awal.
+// Nilai nominal yang dimasukkan tetap 100% hak anggota; bagian tersedia masuk kas,
+// bagian dalam proses hukum dicatat non-kas (akun lawan 1301).
+function pwSplitJenis(jenis, nilai, cfg){
+  const c = cfg || pwCfg();
+  if (jenis !== 'pokok' && jenis !== 'wajib_awal') return {hak:Math.max(0,+nilai||0),tersedia:Math.max(0,+nilai||0),tertahan:0,persen:100};
+  return pwSplit(nilai, c);
+}
+// Perhitungan anggota diperluas: pokok juga dipisah tersedia/dalam proses.
+pwCalc = function(aid){
+  const c=pwCfg(), net=m=>m.trx==='setor'?+m.jumlah:-(+m.jumlah), mut=DB.load('mutasi').filter(m=>m.anggotaId===aid);
+  const sum=j=>mut.filter(m=>m.jenis===j).reduce((z,m)=>z+net(m),0);
+  const hak=sum('wajib_awal'), pokok=sum('pokok'), berjalan=sum('wajib'), sukarela=sum('sukarela');
+  const s=pwSplit(hak,c), sp=pwSplit(pokok,c);
+  const tg=mut.filter(m=>m.jenis==='wajib').map(m=>String(m.tanggal||'').slice(0,10)).filter(Boolean).sort();
+  const bln=d=>d?['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][(+d.slice(5,7)||1)-1]+' '+d.slice(0,4):'';
+  const totalWajibTersedia=s.tersedia+berjalan;
+  const totalSemuaTersedia=sp.tersedia+totalWajibTersedia+sukarela;
+  return {c,s,sp,pokok,sukarela,berjalan,totalWajibTersedia,totalSemuaTersedia,periode:tg.length?bln(tg[0])+' - '+bln(tg[tg.length-1]):''};
+};
+// Rincian anggota: nilai hak tetap 100%, pemisahan dana dijelaskan secara transparan.
+pwBoxHTML = function(aid, forAdmin){
+  const c=pwCfg(); if(!c.aktif||(!forAdmin&&!c.tampilAnggota)) return '';
+  const x=pwCalc(aid), s=x.s, sp=x.sp;
+  if(s.hak<=0&&x.pokok<=0&&x.berjalan<=0) return '';
+  const lab=t=>'<div class="mt-2 mb-1" style="font-size:11px;font-weight:700;letter-spacing:.4px;color:var(--gray);text-transform:uppercase">'+t+'</div>';
+  const row=(l,v,col,big,sub,bg)=>'<div class="d-flex justify-content-between align-items-start py-1 px-1" style="border-bottom:1px dashed #e2e8f0;'+(bg?'background:'+bg+';border-radius:6px':'')+'"><div style="font-size:12px;line-height:1.3">'+l+(sub?'<div class="emp-meta">'+sub+'</div>':'')+'</div><div class="text-end fw-bold" style="font-size:'+(big?17:13)+'px;color:'+col+';white-space:nowrap;margin-left:10px">'+rupiah(v)+'</div></div>';
+  return '<div class="panel mb-3" style="border-left:4px solid #10264b"><div class="panel-body"><div class="fw-bold" style="font-size:13px"><i class="bi bi-info-circle me-1"></i> Rincian Simpanan Anggota</div>'
+   +lab('1. Simpanan Pokok')+row('Simpanan pokok (hak 100%)',x.pokok,'#10264b')
+   +row('Dana tersedia ('+pwPr(sp.persen)+'%)',sp.tersedia,'#15803d',false,'Dapat diperhitungkan sebagai dana tersedia')
+   +row('Dalam proses hukum ('+pwPr(100-sp.persen)+'%)',sp.tertahan,'#b45309',false,'Belum tersedia untuk pencairan','#fffbf2')
+   +lab('2. Simpanan Wajib Awal')+row('Simpanan wajib awal (hak 100%)',s.hak,'#10264b')
+   +row('Simpanan wajib yang tersedia',s.tersedia,'#15803d',false,pwPr(s.persen)+'% dari simpanan wajib awal')
+   +row('Simpanan wajib dalam proses hukum',s.tertahan,'#b45309',false,pwPr(100-s.persen)+'% dari simpanan wajib awal — belum dapat dicairkan','#fffbf2')
+   +lab('3. Simpanan Wajib Berjalan')+row('Setoran wajib bulanan berjalan',x.berjalan,'#15803d',false,x.periode?'Periode '+x.periode:'Belum ada setoran')
+   +'<div class="mt-2"></div>'+row('<b>Total Simpanan Wajib Tersedia</b>',x.totalWajibTersedia,'#15803d',true,'Wajib awal tersedia + wajib berjalan','#f0fdf4')
+   +row('<b>Total Dana Simpanan Tersedia</b>',x.totalSemuaTersedia,'#10264b',true,'Pokok tersedia + wajib tersedia + sukarela','#eff6ff')
+   +'<div class="emp-meta mt-2">'+esc(c.pesan||PW_PESAN)+(c.tglBerlaku?' Persentase berlaku sejak '+esc(tglID(c.tglBerlaku))+'.':'')+'</div></div></div>';
+};
+// PDF buku tabungan anggota/admin mengikuti rincian terbaru (termasuk simpanan pokok).
+pwPdfNote = function(d,aid,y,L,R){
+  const c=pwCfg(); if(!c.aktif||!c.tampilAnggota) return y;
+  const x=pwCalc(aid),s=x.s,sp=x.sp; if(s.hak<=0&&x.pokok<=0) return y;
+  if(y>242){d.addPage();y=16;}
+  d.setFillColor(255,247,230);d.roundedRect(L,y,R-L,43,1.5,1.5,'F');
+  d.setTextColor(120,70,0);d.setFont('helvetica','bold');d.setFontSize(8);d.text('RINCIAN SIMPANAN',L+3,y+5);
+  d.setFont('helvetica','normal');d.setFontSize(7.2);
+  d.text(pdfTxt('Simpanan Pokok: hak '+rupiah(x.pokok)+' | tersedia '+rupiah(sp.tersedia)+' | dalam proses hukum '+rupiah(sp.tertahan)),L+3,y+10);
+  d.text(pdfTxt('Wajib Awal: hak '+rupiah(s.hak)+' | tersedia '+rupiah(s.tersedia)+' | dalam proses hukum '+rupiah(s.tertahan)),L+3,y+15);
+  d.text(pdfTxt('Wajib Berjalan: '+rupiah(x.berjalan)+' | Total Wajib Tersedia: '+rupiah(x.totalWajibTersedia)),L+3,y+20);
+  d.setFont('helvetica','bold');d.text(pdfTxt('TOTAL DANA SIMPANAN TERSEDIA: '+rupiah(x.totalSemuaTersedia)),L+3,y+25);
+  d.setFont('helvetica','normal');d.setFontSize(6.7);const t=d.splitTextToSize(pdfTxt(c.pesan||PW_PESAN),R-L-6);d.text(t.slice(0,2),L+3,y+30);
+  return y+47;
+};
+// Perbarui kartu dashboard anggota tanpa mengubah transaksi historis.
+(function(){
+ const oldHome=renderMemberHome; renderMemberHome=function(a){oldHome(a);try{pwRenderMember(a);}catch(e){console.warn(e);}};
+ const oldSim=renderMemberSimpanan; renderMemberSimpanan=function(a){oldSim(a);try{pwRenderMember(a);}catch(e){console.warn(e);}};
+})();
+// Ringkasan admin: tampilkan total hak, dana tersedia, dan bagian dalam proses untuk pokok + wajib awal.
+simRenderRingkas = function(){
+ const mut=DB.load('mutasi'),c=pwCfg(),sum=j=>mut.filter(m=>m.jenis===j).reduce((z,m)=>z+(m.trx==='setor'?+m.jumlah:-(+m.jumlah)),0),p=pwSplit(sum('pokok'),c),w=pwSplit(sum('wajib_awal'),c);
+ const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+ set('srPokok',rupiah(p.hak));set('srPokokN',new Set(mut.filter(m=>m.jenis==='pokok').map(m=>m.anggotaId)).size+' anggota');
+ set('srPokokTers',rupiah(p.tersedia));set('srPokokTahan',rupiah(p.tertahan));
+ set('srAwalHak',rupiah(w.hak));set('srAwalTers',rupiah(w.tersedia));set('srAwalTidak',rupiah(w.tertahan));set('srAwalP',pwPr(w.persen));set('srAwalQ',pwPr(100-w.persen));
+ set('srBulanan',rupiah(sum('wajib')));
+ const inp=document.getElementById('simPersen');if(inp&&inp!==document.activeElement&&!inp.dataset.dirty)inp.value=c.persen;
+};
+// Terapkan persentase global yang sama untuk Pokok dan Wajib Awal, catat perubahan dan audit.
+simTerapkanPersen = function(){
+ if(isReadOnly()){toast('Akun Badan Pengawas hanya dapat melihat data.');return;}
+ const old=pwCfg(),persen=Math.round((+$g('simPersen'))*100)/100,alasan=($g('simPersenAlasan')||'').trim();
+ if(!Number.isFinite(persen)||persen<0||persen>100){alert('Persentase harus antara 0 sampai 100.');return;}
+ const lama=old.aktif?old.persen:100;if(Math.abs(lama-persen)<0.0001&&old.aktif){toast('Persentase tidak berubah.');return;}
+ if(alasan.length<3){alert('Isi alasan perubahan minimal 3 karakter.');return;}
+ if(!confirm('Persentase tersedia untuk transaksi Simpanan Pokok dan Wajib Awal sebelum 01/06/2024 diubah dari '+pwPr(lama)+'% menjadi '+pwPr(persen)+'% untuk seluruh anggota?'))return;
+ const u=(currentUser&&currentUser.username)||'-',n=Object.assign({},old,{aktif:true,persen});
+ n.riwayat=(old.riwayat||[]).concat([{id:uid(),tgl:new Date().toISOString(),lama,baru:persen,oleh:u,ket:alasan,kelompok:['pokok','wajib_awal']}]);
+ try{const lg=DB.load('audit_log');lg.push({id:uid(),waktu:new Date().toISOString(),user:u,aksi:'UBAH',tabel:'penyesuaian_simpanan',ref:'Pokok & Wajib Awal '+pwPr(persen)+'%',sebelum:JSON.stringify({aktif:old.aktif,persen:old.persen}),sesudah:JSON.stringify({aktif:true,persen}),alasan,perangkat:(navigator.userAgent||'').slice(0,90)});DB.save('audit_log',lg);}catch(e){}
+ DB.save('penyesuaianWajib',n);
+ ['simPersen','simPersenAlasan'].forEach(id=>{const e=document.getElementById(id);if(e)delete e.dataset.dirty;});
+ const a=document.getElementById('simPersenAlasan');if(a)a.value='';
+ renderSimpanan();try{renderPenyesuaian();renderBatasTabel();}catch(e){}loadDashboard();toast('Persentase historis Simpanan Pokok & Wajib Awal (sebelum 01/06/2024) berhasil diperbarui.');
+};
+// Input satuan: nominal 100% otomatis dibagi dua transaksi dengan ID unik.
+(function(){
+ const original=openSimpananModal;
+ openSimpananModal=function(){original();try{pwSimHint();const j=document.getElementById('simJenis');if(j)j.dispatchEvent(new Event('change'));}catch(e){}};
+ const oldSave=simpanSimpanan;
+ simpanSimpanan=function(){
+  const jenis=$g('simJenis'),trx=$g('simTrx'),c=pwCfg();
+  if(c.aktif&&trx==='tarik'&&(jenis==='pokok'||jenis==='wajib_awal')){
+   const aid=+$g('simAnggota'),jumlah=+$g('simJumlah'),x=pwCalc(aid),tersedia=jenis==='pokok'?x.sp.tersedia:x.s.tersedia;
+   if(jumlah>tersedia){alert('Penarikan dibatalkan. Saldo yang dapat ditarik hanya dana tersedia '+rupiah(tersedia)+'. Bagian dalam proses hukum tidak dapat ditarik.');return;}
+  }
+  if(!(c.aktif&&trx==='setor'&&(jenis==='pokok'||jenis==='wajib_awal')&&pwPerluBagi($g('simTanggal'))))return oldSave();
+  if(isReadOnly()){toast('Akun ini hanya dapat melihat data.');return;}
+  const anggotaId=+$g('simAnggota'),jumlah=Math.round(+$g('simJumlah')),tanggal=$g('simTanggal'),ket=($g('simKet')||'').trim();
+  if(!anggotaId||!Number.isFinite(jumlah)||jumlah<1000||!tanggal){alert('Lengkapi anggota, tanggal, dan jumlah minimal Rp1.000.');return;}
+  const sp=pwSplitJenis(jenis,jumlah,c),prefix=jenis==='pokok'?'SMP':'SWA',no=noTrx(prefix),group=uid(),base={anggotaId,jenis,trx:'setor',tanggal,user:(currentUser&&currentUser.username)||'-',splitGroup:group,sumber:'split_persentase'};
+  if(!confirm(jenisLabel(jenis)+' '+rupiah(jumlah)+' akan dicatat sebagai hak 100% anggota:\n• Tersedia '+pwPr(sp.persen)+'%: '+rupiah(sp.tersedia)+' (masuk kas)\n• Dalam proses hukum '+pwPr(100-sp.persen)+'%: '+rupiah(sp.tertahan)+' (non-kas).\n\nLanjutkan?'))return;
+  const mut=DB.load('mutasi');
+  if(sp.tersedia>0)mut.push(Object.assign({id:uid(),no,jumlah:sp.tersedia,ket:(ket?ket+' - ':'')+'bagian tersedia'},base));
+  if(sp.tertahan>0)mut.push(Object.assign({id:uid(),no,jumlah:sp.tertahan,ket:(ket?ket+' - ':'')+'bagian dalam proses hukum',sumber:'split_persentase_nonkas',akunLawan:'1301'},base));
+  DB.save('mutasi',mut);
+  if(sp.tersedia>0){const kas=DB.get('kas',{saldo:0});kas.saldo+=sp.tersedia;DB.set('kas',kas);}
+  const modal=document.getElementById('modalSimpanan');if(modal)bootstrap.Modal.getOrCreateInstance(modal).hide();
+  renderSimpanan();try{renderSukarela();renderPwStat();renderPwTabel();}catch(e){}loadDashboard();
+  toast('Simpanan '+(jenis==='pokok'?'Pokok':'Wajib Awal')+' tersimpan dan terbagi sesuai persentase.');
+ };
+})();
+// Import Excel/CSV: menerima nominal penuh, membaginya dengan persentase yang sama dan menjaga saldo kas.
+importSimpanan = function(ev){
+ const f=ev&&ev.target&&ev.target.files&&ev.target.files[0];if(!f)return;
+ const rd=new FileReader();rd.onload=e=>{try{
+  const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});
+  const sh=wb.Sheets[wb.SheetNames[0]],rows=XLSX.utils.sheet_to_json(sh,{defval:''}),anggota=DB.load('anggota'),mut=DB.load('mutasi'),baru=[],err=[],seen=new Set(),c=pwCfg();let cash=0;
+  rows.forEach((r,i)=>{
+   const no=String(r.NIP||r.No_Anggota||r['No Anggota']||r.No_Karyawan||'').trim(),a=anggota.find(x=>noAng(x)===no||String(x.nomor||'').trim()===no);
+   let j=String(r.Jenis||'').toLowerCase().trim().replace(/[\s-]+/g,'_');if(j==='simpanan_pokok')j='pokok';if(j==='simpanan_wajib_awal')j='wajib_awal';
+   let raw=r.Jumlah;if(typeof raw==='string')raw=raw.replace(/rp/ig,'').replace(/\s/g,'').replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.');const jumlah=Math.round(+raw);
+   const key=(a?a.id:no)+'|'+j;
+   if(!a)err.push('Baris '+(i+2)+': anggota '+no+' tidak ditemukan');
+   else if(!['pokok','wajib_awal'].includes(j))err.push('Baris '+(i+2)+': Jenis harus pokok atau wajib_awal');
+   else if(!Number.isFinite(jumlah)||jumlah<1000)err.push('Baris '+(i+2)+': Jumlah tidak valid');
+   else if(seen.has(key)||mut.some(m=>m.anggotaId===a.id&&m.jenis===j))err.push('Baris '+(i+2)+': '+a.nama+' sudah memiliki transaksi '+jenisLabel(j)+' (dilewati)');
+   else{
+    seen.add(key);const sp=pwSplitJenis(j,jumlah,c),noTr=noTrx(j==='pokok'?'SMP':'SWA'),group=uid(),base={anggotaId:a.id,jenis:j,trx:'setor',tanggal:toISO(r.Tanggal)||todayStr(),user:(currentUser&&currentUser.username)||'-',splitGroup:group,sumber:'import_split'};
+    if(sp.tersedia>0){baru.push(Object.assign({id:uid(),no:noTr,jumlah:sp.tersedia,ket:String(r.Keterangan||'Import Excel')+' - bagian tersedia'},base));cash+=sp.tersedia;}
+    if(sp.tertahan>0)baru.push(Object.assign({id:uid(),no:noTr,jumlah:sp.tertahan,ket:String(r.Keterangan||'Import Excel')+' - bagian dalam proses hukum',sumber:'import_split_nonkas',akunLawan:'1301'},base));
+   }
+  });
+  if(!baru.length){alert('Tidak ada data valid untuk diimpor.\\n'+err.slice(0,20).join('\\n'));return;}
+  if(!confirm('Import '+seen.size+' anggota / '+baru.length+' transaksi hasil pembagian.\\nTotal hak penuh: '+rupiah(rows.reduce((z,r)=>z+(Number(String(r.Jumlah||0).replace(/[^0-9]/g,''))||0),0))+'\\nBagian yang menambah kas: '+rupiah(cash)+'\\n'+(err.length?err.length+' baris dilewati.':'')+'\\nLanjutkan?'))return;
+  DB.save('mutasi',mut.concat(baru));if(cash){const k=DB.get('kas',{saldo:0});k.saldo+=cash;DB.set('kas',k);}
+  renderSimpanan();loadDashboard();try{renderPwStat();renderPwTabel();}catch(e){}toast('Import simpanan selesai: '+baru.length+' baris transaksi dibuat.');
+ }catch(x){alert('File tidak dapat dibaca: '+x.message);}finally{if(ev.target)ev.target.value='';}};rd.readAsArrayBuffer(f);
+};
+// Template contoh dengan instruksi nominal penuh.
+templateSimpanan = function(){
+ const ang=DB.load('anggota').filter(a=>a.status==='aktif').slice(0,3),rows=(ang.length?ang:[{nomor:'A-0001'},{nomor:'A-0002'}]).map((a,i)=>({NIP:noAng(a),Jenis:i%2?'wajib_awal':'pokok',Jumlah:i%2?100000:50000,Tanggal:todayStr(),Keterangan:'Saldo awal — nominal hak penuh 100%'}));
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Import Simpanan');
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['PETUNJUK IMPORT'],['NIP','Harus sama dengan NIP anggota di aplikasi'],['Jenis','pokok atau wajib_awal'],['Jumlah','Masukkan nominal hak penuh 100%, bukan nilai 32,49%'],['Tanggal','YYYY-MM-DD'],['Pembagian','Aplikasi otomatis membagi nominal sesuai persentase tersedia yang berlaku'],['Duplikasi','Anggota yang sudah memiliki transaksi untuk jenis tersebut akan dilewati']]),'Petunjuk');
+ writeXLS(wb,'template-simpanan-pokok-wajib-awal.xlsx');
+};
+// Export Excel berisi ringkasan per anggota dan detail transaksi; tidak mengubah data.
+exportSimpananXLS = function(){
+ const anggota=DB.load('anggota'),mut=DB.load('mutasi'),c=pwCfg();
+ const ring=anggota.map(a=>{const x=pwCalc(a.id);return {NIP:noAng(a),Nama:a.nama,Departemen:a.dept||'',Simpanan_Pokok_Hak_100:x.pokok,Pokok_Tersedia:x.sp.tersedia,Pokok_Dalam_Proses_Hukum:x.sp.tertahan,Simpanan_Wajib_Awal_100:x.s.hak,Wajib_Awal_Tersedia:x.s.tersedia,Wajib_Awal_Dalam_Proses_Hukum:x.s.tertahan,Simpanan_Wajib_Berjalan:x.berjalan,Total_Wajib_Tersedia:x.totalWajibTersedia,Total_Simpanan_Tersedia:x.totalSemuaTersedia};}).filter(x=>x.Simpanan_Pokok_Hak_100||x.Simpanan_Wajib_Awal_100||x.Simpanan_Wajib_Berjalan);
+ const det=mut.filter(m=>['pokok','wajib_awal','wajib'].includes(m.jenis)).map(m=>{const a=ANGF(m.anggotaId)||{},j=m.jenis,already=!!m.splitGroup||/^((import_)?split_persentase)/.test(m.sumber||''),sp=(j==='pokok'||j==='wajib_awal')?pwSplitJenis(j,m.jumlah,c):{tersedia:m.jumlah,tertahan:0};const ters=already?(m.akunLawan?0:m.jumlah):sp.tersedia,hold=already?(m.akunLawan?m.jumlah:0):sp.tertahan;return {Tanggal:m.tanggal,No_Transaksi:m.no,NIP:noAng(a),Nama:a.nama||'',Jenis:j,Transaksi:m.trx,Jumlah:m.jumlah,Dana_Tersedia:ters,Dalam_Proses_Hukum:hold,Sumber:m.sumber||'',Keterangan:m.ket||''};});
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(ring),'Ringkasan Anggota');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(det),'Detail Transaksi');
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['PERSENTASE BERLAKU',c.aktif?c.persen:100],['KETERANGAN','Nilai hak anggota ditampilkan 100%. Dana tersedia dan dana dalam proses hukum dipisahkan untuk transparansi.'],['CATATAN','Ekspor ini hanya salinan laporan; tidak mengubah saldo atau transaksi.']]),'Keterangan');
+ writeXLS(wb,'laporan-simpanan-kopkarin.xlsx');
+};
+// Perbarui kartu ringkasan ketika menu simpanan dibuka.
+(function(){const g=goPage;goPage=function(p,n){g(p,n);if(p==='simpanan')try{simRenderRingkas();}catch(e){}};})();
+</script>
+
+
+<script>
+// v6.52 — Profil Simpanan Anggota: ringkasan per anggota dan riwayat transaksi terfilter.
+function psNet(rows){return rows.reduce((n,m)=>n+(m.trx==='setor'?+m.jumlah:-(+m.jumlah||0)),0);}
+function psData(a){
+ const all=DB.load('mutasi').filter(m=>m.anggotaId===a.id), x=pwCalc(a.id);
+ const pokok=psNet(all.filter(m=>m.jenis==='pokok'));
+ const wajibAwal=psNet(all.filter(m=>m.jenis==='wajib_awal'));
+ const wajibJalan=psNet(all.filter(m=>m.jenis==='wajib'));
+ const sukarela=psNet(all.filter(m=>m.jenis==='sukarela'));
+ return {all,x,pokok,wajibAwal,wajibJalan,sukarela,total:pokok+wajibAwal+wajibJalan+sukarela};
+}
+function psRp(v){return rupiah(Number.isFinite(+v)?+v:0);}
+function psRenderList(){
+ const box=document.getElementById('psDaftar');if(!box)return;
+ const q=($g('psCari')||'').toLowerCase().trim(),d=$g('psDept'),st=$g('psStatus'),ord=$g('psUrut')||'nama';
+ const all=DB.load('anggota'),depts=[...new Set(all.map(a=>a.dept||a.departemen||a.department||'').filter(Boolean))].sort();
+ const sel=document.getElementById('psDept');if(sel){const cur=sel.value;if(sel.options.length!==depts.length+1){sel.innerHTML='<option value="">Semua departemen</option>'+depts.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');sel.value=cur;}}
+ let rows=all.filter(a=>{const dep=a.dept||a.departemen||a.department||'',status=(a.status||'').toLowerCase();return (!q||[a.nama,noAng(a),a.nip,a.nomor].join(' ').toLowerCase().includes(q))&&(!d||dep===d)&&(!st||(st==='aktif'?status==='aktif':status!=='aktif'));}).map(a=>({a,v:psData(a)}));
+ rows.sort((a,b)=>ord==='saldo'?b.v.total-a.v.total:ord==='nip'?String(noAng(a.a)).localeCompare(String(noAng(b.a))):String(a.a.nama||'').localeCompare(String(b.a.nama||''),'id'));
+ document.getElementById('psJumlah').textContent=rows.length+' anggota';
+ box.innerHTML=rows.length?rows.map(({a,v})=>'<tr onclick="psPilih('+Number(a.id)+')" style="cursor:pointer"><td><div class="fw-semibold" style="font-size:12px">'+esc(a.nama||'-')+'</div><div class="emp-meta">'+esc(noAng(a))+' · '+esc(a.dept||a.departemen||'-')+'</div></td><td class="text-end fw-bold" style="font-size:11px">'+psRp(v.total)+'</td></tr>').join(''):'<tr><td colspan="2" class="text-center text-muted py-4">Anggota tidak ditemukan.</td></tr>';
+ if(!window._psSelected || !rows.some(r=>String(r.a.id)===String(window._psSelected))) { if(rows.length) psPilih(rows[0].a.id); else document.getElementById('psProfil').innerHTML='<div class="text-center text-muted py-5">Tidak ada anggota sesuai filter.</div>'; }
+}
+function psPilih(id){
+ window._psSelected=Number(id);const a=DB.load('anggota').find(z=>Number(z.id)===Number(id));if(!a)return;
+ const v=psData(a),c=pwCfg(),sp=v.x.sp,sw=v.x.s;
+ const card=(title,val,sub,icon,color)=>'<div class="col-6 col-md-3"><div class="stat-card '+color+' h-100"><div class="lbl">'+title+'</div><div class="val" style="font-size:17px">'+psRp(val)+'</div><div class="sub">'+sub+'</div></div></div>';
+ const row=(title,val,sub)=>'<div class="d-flex justify-content-between gap-2 py-2" style="border-bottom:1px solid #edf0f4"><div><div class="fw-semibold" style="font-size:12px">'+title+'</div><div class="emp-meta">'+sub+'</div></div><div class="fw-bold text-end" style="font-size:13px;white-space:nowrap">'+psRp(val)+'</div></div>';
+ const trs=v.all.filter(m=>['pokok','wajib_awal','wajib','sukarela'].includes(m.jenis)).slice().sort((a,b)=>String(b.tanggal).localeCompare(String(a.tanggal)));
+ document.getElementById('psProfil').innerHTML='<div class="panel mb-3" style="border:1px solid #e5eaf1"><div class="panel-body"><div class="d-flex justify-content-between flex-wrap gap-2"><div><div class="emp-meta">PROFIL ANGGOTA</div><h5 class="mb-1">'+esc(a.nama||'-')+'</h5><div class="emp-meta">NIP: '+esc(noAng(a))+' · Departemen: '+esc(a.dept||a.departemen||'-')+' · Status: '+esc(a.status||'-')+'</div></div><span class="badge bg-primary align-self-start">'+esc(a.nomor||noAng(a))+'</span></div><div class="row g-2 mt-2">'+card('Simpanan Pokok',v.pokok,'Hak pokok 100%','','gold')+card('Simpanan Wajib',v.wajibAwal+v.wajibJalan,'Wajib awal + berjalan','','green')+card('Simpanan Sukarela',v.sukarela,'Saldo sukarela','','blue')+card('Total Simpanan',v.total,'Seluruh jenis simpanan','','')+'</div></div></div>'+
+ '<div class="panel mb-3"><div class="panel-head"><h6 class="mb-0">Rincian Saldo Simpanan</h6><span class="emp-meta">Persentase tersedia '+pwPr(c.aktif?c.persen:100)+'%</span></div><div class="panel-body">'+
+ row('Simpanan Pokok — hak 100%',v.pokok,'Akumulasi setoran dikurangi penarikan')+row('Pokok tersedia',sp.tersedia,'Bagian yang dapat diperhitungkan sebagai dana tersedia')+row('Pokok dalam proses hukum',sp.tertahan,'Bagian yang belum tersedia')+
+ row('Simpanan Wajib Awal — hak 100%',v.wajibAwal,'Saldo wajib awal anggota')+row('Wajib awal tersedia',sw.tersedia,'Bagian tersedia sesuai persentase berjalan')+row('Wajib awal dalam proses hukum',sw.tertahan,'Bagian yang belum tersedia')+
+ row('Simpanan Wajib Berjalan',v.wajibJalan,'Akumulasi setoran wajib bulanan')+row('Simpanan Sukarela',v.sukarela,'Saldo setoran sukarela dikurangi penarikan')+
+ row('TOTAL SIMPANAN WAJIB TERSEDIA',v.x.totalWajibTersedia,'Wajib awal tersedia + wajib berjalan')+row('TOTAL DANA TERSEDIA',sp.tersedia+sw.tersedia+v.wajibJalan+v.sukarela,'Pokok tersedia + wajib tersedia + wajib berjalan + sukarela')+'</div></div>'+
+ '<div class="panel"><div class="panel-head"><h6 class="mb-0">Riwayat Transaksi Simpanan</h6><div class="d-flex gap-2"><select id="psRiwayatJenis" class="form-select form-select-sm" style="width:auto" onchange="psRenderRiwayat()"><option value="">Semua jenis</option><option value="pokok">Pokok</option><option value="wajib_awal">Wajib Awal</option><option value="wajib">Wajib Berjalan</option><option value="sukarela">Sukarela</option></select><input id="psRiwayatDari" type="date" class="form-control form-control-sm" onchange="psRenderRiwayat()" title="Dari tanggal"><input id="psRiwayatSampai" type="date" class="form-control form-control-sm" onchange="psRenderRiwayat()" title="Sampai tanggal"></div></div><div class="panel-body"><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Tanggal</th><th>No. Transaksi</th><th>Jenis</th><th>Transaksi</th><th class="text-end">Nominal</th><th>Keterangan</th></tr></thead><tbody id="psRiwayat"></tbody></table></div></div></div>';
+ psRenderRiwayat();
+}
+function psRenderRiwayat(){
+ const id=window._psSelected;if(!id)return;const a=DB.load('anggota').find(z=>Number(z.id)===Number(id));if(!a)return;
+ const j=$g('psRiwayatJenis'),d=$g('psRiwayatDari'),s=$g('psRiwayatSampai');
+ const rows=DB.load('mutasi').filter(m=>Number(m.anggotaId)===Number(id)&&['pokok','wajib_awal','wajib','sukarela'].includes(m.jenis)&&(!j||m.jenis===j)&&(!d||String(m.tanggal)>=d)&&(!s||String(m.tanggal)<=s)).sort((x,y)=>String(y.tanggal).localeCompare(String(x.tanggal)));
+ const el=document.getElementById('psRiwayat');if(!el)return;
+ el.innerHTML=rows.length?rows.map(m=>'<tr><td>'+tgl(m.tanggal)+'</td><td><code>'+esc(m.no||'-')+'</code></td><td>'+esc(jenisLabel(m.jenis))+'</td><td><span class="badge '+(m.trx==='setor'?'bg-success':'bg-danger')+'">'+esc(m.trx)+'</span></td><td class="text-end fw-bold '+(m.trx==='setor'?'text-success':'text-danger')+'">'+(m.trx==='setor'?'+ ':'− ')+psRp(m.jumlah)+'</td><td>'+esc(m.ket||'-')+'</td></tr>').join(''):'<tr><td colspan="6" class="text-center text-muted py-4">Tidak ada transaksi pada filter ini.</td></tr>';
+}
+(function(){const oldGo=goPage;goPage=function(page,noPush){oldGo(page,noPush);if(page==='profilsimpanan')psRenderList();};})();
+</script>
+
+<script>
+// ============ v6.53 : PERSENTASE BERDASARKAN TANGGAL TRANSAKSI ============
+// Sebelum 01-06-2024: pembagian sesuai persentase admin.
+// Mulai 01-06-2024: nominal input 100% menjadi dana tersedia, tanpa pembagian.
+const PW_TGL_BATAS = '2024-06-01';
+function pwISODate(v){
+ if(v instanceof Date && !isNaN(v)) return v.toISOString().slice(0,10);
+ let z=String(v||'').trim(); if(!z)return '';
+ if(/^\d{4}-\d{2}-\d{2}/.test(z))return z.slice(0,10);
+ let m=z.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+ if(m)return m[3]+'-'+String(m[2]).padStart(2,'0')+'-'+String(m[1]).padStart(2,'0');
+ const d=new Date(z);return isNaN(d)?'':d.toISOString().slice(0,10);
+}
+function pwPerluBagi(tanggal){const d=pwISODate(tanggal);return !!d && d<PW_TGL_BATAS;}
+function pwRinciRiwayat(rows,jenis,cfg){
+ const c=cfg||pwCfg(), net=m=>(m.trx==='setor'?1:-1)*(+m.jumlah||0);
+ let lama=0,baru=0,tersedia=0,tertahan=0;
+ rows.filter(m=>m.jenis===jenis).forEach(m=>{
+  const d=pwISODate(m.tanggal),n=net(m),marked=!!m.splitGroup||/split_persentase|import_split/.test(m.sumber||'');
+  if(marked){
+   if(pwPerluBagi(d)){ if(m.akunLawan)tertahan+=n;else tersedia+=n; }
+   else { // catatan pecah yang pernah dibuat versi lama setelah tanggal batas: seluruhnya hak tersedia
+    tersedia+=n;
+   }
+  }else if(pwPerluBagi(d)) lama+=n;
+  else baru+=n;
+ });
+ const split=pwSplit(lama,c), hak=lama+baru+tersedia+tertahan;
+ return {hak,tersedia:split.tersedia+baru+tersedia,tertahan:split.tertahan+tertahan,persen:hak?((split.tersedia+baru+tersedia)/hak*100):100,lama,baru};
+}
+pwSplitJenis=function(jenis,nilai,cfg,tanggal){
+ const n=Math.max(0,+nilai||0);if(!['pokok','wajib_awal'].includes(jenis)||!pwPerluBagi(tanggal))return {hak:n,tersedia:n,tertahan:0,persen:100};
+ return pwSplit(n,cfg||pwCfg());
+};
+pwCalc=function(aid){
+ const c=pwCfg(),mut=DB.load('mutasi').filter(m=>String(m.anggotaId)===String(aid));
+ const sum=j=>mut.filter(m=>m.jenis===j).reduce((z,m)=>z+(m.trx==='setor'?1:-1)*(+m.jumlah||0),0);
+ const s=pwRinciRiwayat(mut,'wajib_awal',c),sp=pwRinciRiwayat(mut,'pokok',c),berjalan=sum('wajib'),sukarela=sum('sukarela');
+ const tg=mut.filter(m=>m.jenis==='wajib').map(m=>pwISODate(m.tanggal)).filter(Boolean).sort();
+ const bln=d=>d?['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][(+d.slice(5,7)||1)-1]+' '+d.slice(0,4):'';
+ const totalWajibTersedia=s.tersedia+berjalan,totalSemuaTersedia=sp.tersedia+totalWajibTersedia+sukarela;
+ return {c,s,sp,pokok:sp.hak,sukarela,berjalan,totalWajibTersedia,totalSemuaTersedia,periode:tg.length?bln(tg[0])+' - '+bln(tg[tg.length-1]):''};
+};
+// Ringkasan seluruh anggota menghitung saldo berdasarkan tanggal masing-masing transaksi.
+simRenderRingkas=function(){
+ const mut=DB.load('mutasi'),c=pwCfg(),p=pwRinciRiwayat(mut,'pokok',c),w=pwRinciRiwayat(mut,'wajib_awal',c);
+ const sum=j=>mut.filter(m=>m.jenis===j).reduce((z,m)=>z+(m.trx==='setor'?1:-1)*(+m.jumlah||0),0),set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+ set('srPokok',rupiah(p.hak));set('srPokokN',new Set(mut.filter(m=>m.jenis==='pokok').map(m=>m.anggotaId)).size+' anggota');set('srPokokTers',rupiah(p.tersedia));set('srPokokTahan',rupiah(p.tertahan));
+ set('srAwalHak',rupiah(w.hak));set('srAwalTers',rupiah(w.tersedia));set('srAwalTidak',rupiah(w.tertahan));set('srAwalP',pwPr(w.persen));set('srAwalQ',pwPr(100-w.persen));set('srBulanan',rupiah(sum('wajib')));
+ const inp=document.getElementById('simPersen');if(inp&&inp!==document.activeElement&&!inp.dataset.dirty)inp.value=c.persen;
+};
+// Transaksi baru: hanya tanggal sebelum 1 Juni 2024 yang dikenai split persentase.
+(function(){
+ const oldSave=simpanSimpanan;
+ simpanSimpanan=function(){
+  const j=$g('simJenis'),trx=$g('simTrx'),tanggal=$g('simTanggal'),c=pwCfg();
+  if(trx==='setor'&&['pokok','wajib_awal'].includes(j)&&!pwPerluBagi(tanggal))return oldSave();
+  if(trx==='tarik'&&['pokok','wajib_awal'].includes(j)){
+   const aid=+$g('simAnggota'),jumlah=+$g('simJumlah'),x=pwCalc(aid),avail=j==='pokok'?x.sp.tersedia:x.s.tersedia;
+   if(jumlah>avail){alert('Penarikan dibatalkan. Saldo tersedia hanya '+rupiah(avail)+'.');return;}
+  }
+  if(!(trx==='setor'&&['pokok','wajib_awal'].includes(j)&&pwPerluBagi(tanggal)))return oldSave();
+  if(isReadOnly()){toast('Akun ini hanya dapat melihat data.');return;}
+  const aid=+$g('simAnggota'),jumlah=Math.round(+$g('simJumlah')),ket=($g('simKet')||'').trim();
+  if(!aid||!Number.isFinite(jumlah)||jumlah<1000||!tanggal){alert('Lengkapi anggota, tanggal, dan jumlah minimal Rp1.000.');return;}
+  const split=pwSplitJenis(j,jumlah,c,tanggal),no=noTrx(j==='pokok'?'SMP':'SWA'),group=uid(),base={anggotaId:aid,jenis:j,trx:'setor',tanggal,user:(currentUser&&currentUser.username)||'-',splitGroup:group,sumber:'split_persentase'};
+  if(!confirm(jenisLabel(j)+' tanggal '+tglID(tanggal)+' termasuk periode sebelum 01/06/2024. Nominal '+rupiah(jumlah)+' dibagi '+pwPr(split.persen)+'% tersedia ('+rupiah(split.tersedia)+') dan '+pwPr(100-split.persen)+'% dalam proses hukum ('+rupiah(split.tertahan)+'). Lanjutkan?'))return;
+  const ms=DB.load('mutasi');if(split.tersedia>0)ms.push(Object.assign({id:uid(),no,jumlah:split.tersedia,ket:(ket?ket+' - ':'')+'bagian tersedia'},base));
+  if(split.tertahan>0)ms.push(Object.assign({id:uid(),no,jumlah:split.tertahan,ket:(ket?ket+' - ':'')+'bagian dalam proses hukum',sumber:'split_persentase_nonkas',akunLawan:'1301'},base));
+  DB.save('mutasi',ms);if(split.tersedia>0){const k=DB.get('kas',{saldo:0});k.saldo+=split.tersedia;DB.set('kas',k);}
+  const modal=document.getElementById('modalSimpanan');if(modal)bootstrap.Modal.getOrCreateInstance(modal).hide();renderSimpanan();try{simRenderRingkas();renderSukarela();}catch(e){}loadDashboard();toast('Simpanan periode sebelum 01/06/2024 berhasil dibagi sesuai persentase.');
+ };
+})();
+// Import: tanggal >= 01/06/2024 masuk 100% tersedia; tanggal sebelumnya dibagi persentase.
+importSimpanan=function(ev){
+ const f=ev&&ev.target&&ev.target.files&&ev.target.files[0];if(!f)return;
+ const rd=new FileReader();rd.onload=e=>{try{
+  const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true}),sh=wb.Sheets[wb.SheetNames[0]],rows=XLSX.utils.sheet_to_json(sh,{defval:''}),anggota=DB.load('anggota'),mut=DB.load('mutasi'),baru=[],err=[],seen=new Set(),c=pwCfg();let cash=0,total=0,oldCount=0,newCount=0;
+  rows.forEach((r,i)=>{
+   const no=String(r.NIP||r.No_Anggota||r['No Anggota']||r.No_Karyawan||'').trim(),a=anggota.find(x=>noAng(x)===no||String(x.nomor||'').trim()===no);
+   let j=String(r.Jenis||'').toLowerCase().trim().replace(/[\s-]+/g,'_');if(j==='simpanan_pokok')j='pokok';if(j==='simpanan_wajib_awal')j='wajib_awal';
+   let raw=r.Jumlah;if(typeof raw==='string')raw=raw.replace(/rp/ig,'').replace(/\s/g,'').replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.');const jumlah=Math.round(+raw),tanggal=pwISODate(r.Tanggal)||todayStr(),key=(a?a.id:no)+'|'+j;
+   if(!a)err.push('Baris '+(i+2)+': anggota '+no+' tidak ditemukan');else if(!['pokok','wajib_awal'].includes(j))err.push('Baris '+(i+2)+': Jenis harus pokok atau wajib_awal');else if(!Number.isFinite(jumlah)||jumlah<1000)err.push('Baris '+(i+2)+': Jumlah tidak valid');else if(seen.has(key)||mut.some(m=>m.anggotaId===a.id&&m.jenis===j))err.push('Baris '+(i+2)+': '+a.nama+' sudah memiliki transaksi '+jenisLabel(j)+' (dilewati)');else{
+    seen.add(key);total+=jumlah;const split=pwSplitJenis(j,jumlah,c,tanggal),noTr=noTrx(j==='pokok'?'SMP':'SWA'),base={anggotaId:a.id,jenis:j,trx:'setor',tanggal,user:(currentUser&&currentUser.username)||'-'};
+    if(pwPerluBagi(tanggal)){oldCount++;const group=uid(),b=Object.assign({},base,{splitGroup:group,sumber:'import_split'});if(split.tersedia>0){baru.push(Object.assign({id:uid(),no:noTr,jumlah:split.tersedia,ket:String(r.Keterangan||'Import Excel')+' - bagian tersedia'},b));cash+=split.tersedia;}if(split.tertahan>0)baru.push(Object.assign({id:uid(),no:noTr,jumlah:split.tertahan,ket:String(r.Keterangan||'Import Excel')+' - bagian dalam proses hukum',sumber:'import_split_nonkas',akunLawan:'1301'},b));}
+    else{newCount++;baru.push(Object.assign({id:uid(),no:noTr,jumlah,ket:String(r.Keterangan||'Import Excel')+' - 100% tersedia'},base));cash+=jumlah;}
+   }
+  });
+  if(!baru.length){alert('Tidak ada data valid untuk diimpor.\\n'+err.slice(0,20).join('\\n'));return;}
+  if(!confirm('Import '+seen.size+' anggota. Total nominal: '+rupiah(total)+'\\nSebelum 01/06/2024 (dibagi persentase): '+oldCount+' transaksi\\nMulai 01/06/2024 (100% tersedia): '+newCount+' transaksi\\nDana masuk kas: '+rupiah(cash)+'\\n'+(err.length?err.length+' baris dilewati.':'')+'\\nLanjutkan?'))return;
+  DB.save('mutasi',mut.concat(baru));if(cash){const k=DB.get('kas',{saldo:0});k.saldo+=cash;DB.set('kas',k);}renderSimpanan();loadDashboard();try{simRenderRingkas();renderPwStat();renderPwTabel();}catch(e){}toast('Import selesai. Aturan tanggal 01/06/2024 diterapkan.');
+ }catch(x){alert('File tidak dapat dibaca: '+x.message);}finally{if(ev.target)ev.target.value='';}};rd.readAsArrayBuffer(f);
+};
+// Export detail transaksi memakai tanggal transaksi sebagai dasar pembagian.
+const _exportSimpananV653=exportSimpananXLS;
+exportSimpananXLS=function(){
+ const anggota=DB.load('anggota'),mut=DB.load('mutasi'),c=pwCfg();
+ const ring=anggota.map(a=>{const x=pwCalc(a.id);return {NIP:noAng(a),Nama:a.nama,Departemen:a.dept||'',Simpanan_Pokok_Hak_100:x.pokok,Pokok_Tersedia:x.sp.tersedia,Pokok_Dalam_Proses_Hukum:x.sp.tertahan,Simpanan_Wajib_Awal_100:x.s.hak,Wajib_Awal_Tersedia:x.s.tersedia,Wajib_Awal_Dalam_Proses_Hukum:x.s.tertahan,Simpanan_Wajib_Berjalan:x.berjalan,Total_Wajib_Tersedia:x.totalWajibTersedia,Total_Simpanan_Tersedia:x.totalSemuaTersedia};}).filter(x=>x.Simpanan_Pokok_Hak_100||x.Simpanan_Wajib_Awal_100||x.Simpanan_Wajib_Berjalan);
+ const det=mut.filter(m=>['pokok','wajib_awal','wajib'].includes(m.jenis)).map(m=>{const a=ANGF(m.anggotaId)||{},j=m.jenis,d=pwISODate(m.tanggal),split=(j==='pokok'||j==='wajib_awal')?pwSplitJenis(j,m.jumlah,c,d):{tersedia:m.jumlah,tertahan:0},marked=!!m.splitGroup||/split_persentase|import_split/.test(m.sumber||''),ters=marked?(pwPerluBagi(d)?(m.akunLawan?0:m.jumlah):m.jumlah):split.tersedia,hold=marked?(pwPerluBagi(d)&&m.akunLawan?m.jumlah:0):split.tertahan;return {Tanggal:m.tanggal,No_Transaksi:m.no,NIP:noAng(a),Nama:a.nama||'',Jenis:j,Transaksi:m.trx,Jumlah:m.jumlah,Dana_Tersedia:ters,Dalam_Proses_Hukum:hold,Aturan:pwPerluBagi(d)?'Sebelum 01/06/2024 - dibagi persentase':'Mulai 01/06/2024 - 100% tersedia',Sumber:m.sumber||'',Keterangan:m.ket||''};});
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(ring),'Ringkasan Anggota');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(det),'Detail Transaksi');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['TANGGAL BATAS','01/06/2024'],['ATURAN','Transaksi sebelum 01/06/2024 dikenai persentase admin. Transaksi mulai 01/06/2024 dicatat 100% sesuai nominal input.'],['PERSENTASE LAMA',c.aktif?c.persen:100],['CATATAN','Laporan dihitung per tanggal transaksi; data historis tidak dihapus.']]),'Keterangan');writeXLS(wb,'laporan-simpanan-kopkarin.xlsx');
+};
+// Label bantuan di form agar aturan tanggal dipahami operator.
+try{const lab=[...document.querySelectorAll('label')].find(e=>/Persentase tersedia/.test(e.textContent||''));if(lab)lab.title='Persentase hanya diterapkan pada transaksi sebelum 01/06/2024.';}catch(e){}
+</script>
+
+<script>
+// v6.54 — Penempatan Profil Simpanan di kelompok Anggota + dashboard anggota lengkap.
+// Menggunakan pwCalc v6.53 agar pembagian Pokok/Wajib Awal tetap mengikuti tanggal transaksi.
+pwBoxHTML = function(aid, forAdmin){
+  const c=pwCfg();
+  // Profil simpanan lengkap wajib tampil pada portal anggota sesuai permintaan;
+  // pengaturan visibilitas lama tidak lagi menyembunyikan ringkasan ini.
+  const x=pwCalc(aid), sp=x.sp||{hak:x.pokok||0,tersedia:x.pokok||0,tertahan:0,persen:100}, sw=x.s||{hak:0,tersedia:0,tertahan:0,persen:100};
+  const fmt=v=>rupiah(Number.isFinite(+v)?+v:0);
+  const lab=t=>'<div class="mt-3 mb-1" style="font-size:11px;font-weight:800;letter-spacing:.45px;color:#64748b;text-transform:uppercase">'+t+'</div>';
+  const row=(l,v,col,big,sub,bg)=>'<div class="d-flex justify-content-between align-items-start gap-2 py-2 px-2" style="border-bottom:1px solid #edf1f6;'+(bg?'background:'+bg+';border-radius:8px;':'')+'"><div style="font-size:12px;line-height:1.35;min-width:0">'+l+(sub?'<div class="emp-meta">'+sub+'</div>':'')+'</div><div class="text-end fw-bold" style="font-size:'+(big?17:13)+'px;color:'+col+';white-space:nowrap">'+fmt(v)+'</div></div>';
+  const stat=(label,value,sub,color)=>'<div class="col-6 col-lg-3"><div class="stat-card '+color+' h-100"><div class="lbl">'+label+'</div><div class="val" style="font-size:16px">'+fmt(value)+'</div><div class="sub">'+sub+'</div></div></div>';
+  return '<div class="panel mb-3" style="border:1px solid #dfe7f1;border-left:4px solid #10264b;box-shadow:0 5px 18px rgba(15,23,42,.05)"><div class="panel-head"><h6 class="mb-0"><i class="bi bi-wallet2 me-1"></i> Profil Simpanan Anggota</h6><span class="badge bg-primary">Ringkasan Dana</span></div><div class="panel-body">'+
+    '<div class="row g-2 mb-3">'+
+      stat('Pokok Tersedia',sp.tersedia,'Hak: '+fmt(sp.hak),'gold')+
+      stat('Wajib Tersedia',x.totalWajibTersedia,'Wajib awal + berjalan','green')+
+      stat('Simpanan Sukarela',x.sukarela,'Saldo sukarela','blue')+
+      stat('Total Dana Tersedia',x.totalSemuaTersedia,'Seluruh simpanan yang tersedia','')+
+    '</div>'+lab('1. Simpanan Pokok')+
+      row('Simpanan Pokok — hak 100%',sp.hak,'#10264b',false,'Akumulasi setoran dikurangi penarikan')+
+      row('Pokok tersedia',sp.tersedia,'#15803d',false,'Bagian yang dapat diperhitungkan sebagai dana tersedia')+
+      row('Pokok dalam proses hukum',sp.tertahan,'#b45309',false,'Bagian yang belum tersedia','#fffbf2')+
+    lab('2. Simpanan Wajib Awal')+
+      row('Simpanan Wajib Awal — hak 100%',sw.hak,'#10264b',false,'Akumulasi setoran dikurangi penarikan')+
+      row('Wajib awal tersedia',sw.tersedia,'#15803d',false,'Dihitung menurut tanggal transaksi dan persentase historis')+
+      row('Wajib awal dalam proses hukum',sw.tertahan,'#b45309',false,'Bagian yang belum tersedia','#fffbf2')+
+    lab('3. Simpanan Wajib Berjalan')+
+      row('Simpanan Wajib Berjalan / Bulanan',x.berjalan,'#15803d',false,x.periode?'Periode '+x.periode:'Belum ada setoran')+
+    lab('4. Simpanan Sukarela')+
+      row('Simpanan Sukarela',x.sukarela,'#2563eb',false,'Saldo setoran sukarela dikurangi penarikan')+
+      '<div class="mt-3">'+row('<b>TOTAL SIMPANAN WAJIB TERSEDIA</b>',x.totalWajibTersedia,'#15803d',true,'Wajib awal tersedia + wajib berjalan','#f0fdf4')+
+      row('<b>TOTAL DANA TERSEDIA</b>',x.totalSemuaTersedia,'#10264b',true,'Pokok tersedia + wajib tersedia + sukarela','#eff6ff')+'</div>'+
+      '<div class="emp-meta mt-2">Aturan historis: transaksi Simpanan Pokok dan Wajib Awal sebelum 01/06/2024 mengikuti persentase Admin. Mulai 01/06/2024, nominal transaksi dihitung 100% tersedia.</div>'+
+      (c.pesan?'<div class="emp-meta mt-1">'+esc(c.pesan)+'</div>':'')+
+    '</div></div>';
+};
+
+pwRenderMember = function(a){
+  if(!a||!a.id)return;
+  const x=pwCalc(a.id), html=pwBoxHTML(a.id,false);
+  ['mPwBoxHome','mPwBoxSim','mPwBoxTab'].forEach(id=>{const e=document.getElementById(id);if(e)e.innerHTML=html;});
+  const set=(id,val,sub)=>{const e=document.getElementById(id);if(!e)return;e.textContent=rupiah(val);const card=e.closest('.member-card'),s=card&&card.querySelector('.sub');if(s&&sub)s.textContent=sub;};
+  // Kartu utama menampilkan nilai yang benar-benar tersedia, bukan nilai yang masih dalam proses hukum.
+  set('mSimpananPokok',x.sp.tersedia,'Dana pokok tersedia');
+  set('mSimpananWajib',x.totalWajibTersedia,'Wajib awal tersedia + wajib berjalan');
+  set('mTotalSimpanan',x.totalSemuaTersedia,'Total seluruh dana tersedia');
+  set('mSimpananSukarela',x.sukarela,'Saldo simpanan sukarela');
+};
+</script>
+
+<script>
+// v6.56 — Perjelas ketersediaan 32,49% dan total setelah ditambah Wajib Berjalan pada dashboard anggota.
+// Perhitungan tetap menggunakan pwCalc berbasis tanggal transaksi; data dan ledger tidak diubah.
+pwBoxHTML = function(aid, forAdmin){
+  const c=pwCfg(), x=pwCalc(aid);
+  const sp=x.sp||{hak:x.pokok||0,tersedia:x.pokok||0,tertahan:0,persen:100};
+  const sw=x.s||{hak:0,tersedia:0,tertahan:0,persen:100};
+  const fmt=v=>rupiah(Number.isFinite(+v)?+v:0);
+  const lab=t=>'<div class="mt-3 mb-1" style="font-size:11px;font-weight:800;letter-spacing:.45px;color:#64748b;text-transform:uppercase">'+t+'</div>';
+  const row=(l,v,col,big,sub,bg)=>'<div class="d-flex justify-content-between align-items-start gap-2 py-2 px-2" style="border-bottom:1px solid #edf1f6;'+(bg?'background:'+bg+';border-radius:8px;':'')+'"><div style="font-size:12px;line-height:1.35;min-width:0">'+l+(sub?'<div class="emp-meta">'+sub+'</div>':'')+'</div><div class="text-end fw-bold" style="font-size:'+(big?17:13)+'px;color:'+col+';white-space:nowrap">'+fmt(v)+'</div></div>';
+  const stat=(label,value,sub,color)=>'<div class="col-6 col-lg-4"><div class="stat-card '+color+' h-100"><div class="lbl">'+label+'</div><div class="val" style="font-size:16px">'+fmt(value)+'</div><div class="sub">'+sub+'</div></div></div>';
+  return '<div class="panel mb-3" style="border:1px solid #dfe7f1;border-left:4px solid #10264b;box-shadow:0 5px 18px rgba(15,23,42,.05)"><div class="panel-head"><h6 class="mb-0"><i class="bi bi-wallet2 me-1"></i> Profil Simpanan Anggota</h6><span class="badge bg-primary">Ringkasan Dana</span></div><div class="panel-body">'+
+    '<div class="row g-2 mb-3">'+
+      stat('Pokok Tersedia',sp.tersedia,'Dari hak Simpanan Pokok 100%','gold')+
+      stat('Wajib Awal Tersedia',sw.tersedia,'Ketersediaan efektif '+pwPr(sw.persen),'green')+
+      stat('Wajib Berjalan',x.berjalan,'Setoran wajib bulanan','blue')+
+      stat('TOTAL SIMPANAN WAJIB TERSEDIA',x.totalWajibTersedia,'Wajib Awal tersedia + Wajib Berjalan','green')+
+      stat('Simpanan Sukarela',x.sukarela,'Saldo sukarela','blue')+
+      stat('TOTAL DANA TERSEDIA',x.totalSemuaTersedia,'Pokok tersedia + total wajib tersedia + sukarela','')+
+    '</div>'+lab('1. Simpanan Pokok')+
+      row('Simpanan Pokok — hak 100%',sp.hak,'#10264b',false,'Akumulasi setoran dikurangi penarikan')+
+      row('Pokok tersedia',sp.tersedia,'#15803d',false,'Bagian yang dapat diperhitungkan sebagai dana tersedia')+
+      row('Pokok dalam proses hukum',sp.tertahan,'#b45309',false,'Bagian yang belum tersedia','#fffbf2')+
+    lab('2. Simpanan Wajib Awal')+
+      row('Simpanan Wajib Awal — hak 100%',sw.hak,'#10264b',false,'Akumulasi setoran dikurangi penarikan')+
+      row('Wajib Awal tersedia ('+pwPr(sw.persen)+')',sw.tersedia,'#15803d',false,'Bagian tersedia berdasarkan persentase historis. Transaksi sebelum 01/06/2024 mengikuti persentase Admin; mulai 01/06/2024 dihitung 100%.')+
+      row('Wajib Awal dalam proses hukum',sw.tertahan,'#b45309',false,'Bagian yang belum tersedia','#fffbf2')+
+    lab('3. Simpanan Wajib Berjalan')+
+      row('Simpanan Wajib Berjalan / Bulanan',x.berjalan,'#15803d',false,x.periode?'Periode '+x.periode:'Belum ada setoran')+
+      row('<b>TOTAL SIMPANAN WAJIB TERSEDIA</b>',x.totalWajibTersedia,'#15803d',true,'Wajib Awal tersedia ('+pwPr(sw.persen)+') + Simpanan Wajib Berjalan','#f0fdf4')+
+    lab('4. Simpanan Sukarela')+
+      row('Simpanan Sukarela',x.sukarela,'#2563eb',false,'Saldo setoran sukarela dikurangi penarikan')+
+      row('<b>TOTAL DANA TERSEDIA</b>',x.totalSemuaTersedia,'#10264b',true,'Pokok tersedia + Total Simpanan Wajib Tersedia + Sukarela','#eff6ff')+
+      '<div class="emp-meta mt-2">Persentase ketersediaan Wajib Awal ditampilkan berdasarkan hasil perhitungan transaksi anggota. Contoh: jika transaksi lama seluruhnya dikenai 32,49%, maka nominal tersedia adalah 32,49% dari hak Wajib Awal. Total Simpanan Wajib Tersedia sudah menambahkan Simpanan Wajib Berjalan.</div>'+
+      (c.pesan?'<div class="emp-meta mt-1">'+esc(c.pesan)+'</div>':'')+
+    '</div></div>';
+};
+
+pwRenderMember = function(a){
+  if(!a||!a.id)return;
+  const x=pwCalc(a.id), html=pwBoxHTML(a.id,false);
+  ['mPwBoxHome','mPwBoxSim','mPwBoxTab'].forEach(id=>{const e=document.getElementById(id);if(e)e.innerHTML=html;});
+  const set=(id,val,sub)=>{const e=document.getElementById(id);if(!e)return;e.textContent=rupiah(val);const card=e.closest('.member-card'),s=card&&card.querySelector('.sub');if(s&&sub)s.textContent=sub;};
+  set('mSimpananPokok',x.sp.tersedia,'Dana Pokok tersedia');
+  set('mSimpananWajib',x.totalWajibTersedia,'Wajib Awal tersedia ('+pwPr(x.s.persen)+') + Wajib Berjalan');
+  set('mTotalSimpanan',x.totalSemuaTersedia,'Total seluruh dana tersedia');
+  set('mSimpananSukarela',x.sukarela,'Saldo Simpanan Sukarela');
+};
+</script>
+<script>
+// v6.57 — Kartu ringkasan dana tersedia pada Beranda Anggota + rincian saldo tetap tampil.
+(function(){
+  const prior = pwRenderMember;
+  pwRenderMember = function(a){
+    if (typeof prior === 'function') prior(a);
+    if (!a || !a.id) return;
+    const x = pwCalc(a.id);
+    const set = (id, value) => { const el=document.getElementById(id); if(el) el.textContent=rupiah(value||0); };
+    set('mTotalWajibTersedia', x.totalWajibTersedia);
+    set('mTotalDanaTersedia', x.totalSemuaTersedia);
+    // Sinkronkan nilai kartu utama dengan nilai yang benar-benar tersedia.
+    set('mSimpananPokok', x.sp.tersedia);
+    set('mSimpananWajib', x.totalWajibTersedia);
+    set('mSimpananSukarela', x.sukarela);
+    set('mTotalSimpanan', x.totalSemuaTersedia);
+    // Rincian saldo simpanan tampil pada Beranda, terlepas dari pengaturan visibilitas lama.
+    const detail=document.getElementById('mPwBoxHome');
+    if(detail) detail.innerHTML=pwBoxHTML(a.id,false);
+  };
+  // Jalankan ulang setelah Beranda selesai dirender agar kartu dan rincian selalu sinkron.
+  const oldHome=renderMemberHome;
+  renderMemberHome=function(a){ oldHome(a); try{pwRenderMember(a);}catch(e){console.warn('Profil simpanan anggota:',e);} };
 })();
 </script>
 </body>
