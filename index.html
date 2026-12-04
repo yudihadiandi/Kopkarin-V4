@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.48', APP_BUILD = '2026-12-04';
+const APP_VERSION = '6.49', APP_BUILD = '2026-12-04';
 const APP_CHANGELOG = [
+  ['6.49', '2026-12-04', 'Menu Simpanan: filter + pilih banyak transaksi, Hapus Masal & Koreksi Masal (kas ikut disesuaikan, transaksi non-kas tidak mengubah kas, alasan wajib, tercatat di log koreksi); input Simpanan Wajib Awal otomatis dipecah bagian tersedia (kas) dan bagian sengketa (non-kas) bila penyesuaian aktif; dashboard anggota diurutkan: wajib awal, sengketa, tersedia, berjalan, total tersedia'],
   ['6.48', '2026-12-04', 'Portal anggota: kartu Simpanan Wajib & Total Simpanan hanya menampilkan dana tersedia (di luar dana sengketa); rincian dipisah: simpanan wajib awal, yang tersedia, wajib berjalan, TOTAL tersedia; dana sengketa (sisa persentase) ditampilkan di kotak terpisah; PDF buku tabungan disesuaikan'],
   ['6.47', '2026-12-04', 'Dashboard anggota: rincian simpanan wajib menampilkan simpanan wajib awal, dana tersedia, setoran wajib berjalan (sejak Feb 2026), TOTAL dana wajib tersedia, dan sisa dana dalam sengketa; kartu Simpanan Wajib & Total Simpanan menampilkan nilai tersedia; PDF buku tabungan ikut diperbarui'],
   ['6.46', '2026-12-04', 'Perbaikan upload template koreksi wajib awal: pembacaan nama kolom lebih fleksibel, memilih sheet yang benar, dan pesan kesalahan menjelaskan penyebab (kolom terbaca, jumlah baris kosong)'],
@@ -301,9 +302,9 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.48 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.48">
-<!-- KOPKARIN v6.48 build 2026-12-04 -->
+<title>KOPKARIN v6.49 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.49">
+<!-- KOPKARIN v6.49 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -1049,7 +1050,24 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
             <i class="bi bi-info-circle me-1"></i>
             Menu ini untuk simpanan <b>Pokok</b> (sekali bayar) &amp; <b>Wajib</b> (bulanan). Untuk simpanan <b>Sukarela</b> gunakan menu <b>Simpanan Sukarela</b>.
           </div>
-          <div class="table-responsive"><table class="table"><thead><tr><th>Tanggal</th><th>No. Transaksi</th><th>Anggota</th><th>Jenis</th><th>Transaksi</th><th class="text-end">Jumlah</th><th class="text-end">Aksi</th></tr></thead><tbody id="tblSimpanan"></tbody></table></div>
+          <div class="alert alert-warning py-2 mb-3" style="font-size:12px"><i class="bi bi-lightbulb me-1"></i> <b>Simpanan Wajib Awal</b> diinput dengan nominal <b>PENUH</b> (hak anggota). Jika Penyesuaian Simpanan Wajib aktif, sistem otomatis memecahnya: bagian <b>tersedia</b> (masuk kas) dan bagian <b>sengketa</b> (non-kas). Simpanan wajib bulanan (berjalan) tidak terpengaruh persentase.</div>
+          <div class="row g-2 mb-2">
+            <div class="col-6 col-md-2"><select class="form-select form-select-sm" id="sfJenis" onchange="renderSimpanan()"><option value="">Semua jenis</option><option value="pokok">Pokok</option><option value="wajib_awal">Wajib Awal</option><option value="wajib">Wajib (bulanan)</option></select></div>
+            <div class="col-6 col-md-2"><select class="form-select form-select-sm" id="sfSumber" onchange="renderSimpanan()"><option value="">Semua sumber</option><option value="manual">Input / impor manual</option><option value="potong">Potongan gaji</option><option value="nonkas">Non-kas (koreksi / sengketa)</option></select></div>
+            <div class="col-6 col-md-2"><input type="date" class="form-control form-control-sm" id="sfDari" onchange="renderSimpanan()" title="Dari tanggal"></div>
+            <div class="col-6 col-md-2"><input type="date" class="form-control form-control-sm" id="sfSampai" onchange="renderSimpanan()" title="Sampai tanggal"></div>
+            <div class="col-12 col-md-4"><input class="form-control form-control-sm" id="sfCari" oninput="renderSimpanan()" placeholder="&#128269; Cari nama / NIP / no. transaksi / keterangan"></div>
+          </div>
+          <div class="d-flex flex-wrap gap-2 align-items-center mb-2 p-2" style="background:#f8fafc;border-radius:10px">
+            <span class="fw-semibold" style="font-size:12px" id="sfInfo">0 dipilih</span>
+            <input class="form-control form-control-sm" id="sfAlasan" style="max-width:260px" placeholder="Alasan (wajib untuk hapus / koreksi masal)">
+            <button class="btn btn-sm btn-outline-secondary" onclick="simPilihSemua(true, true)" style="font-size:12px">Pilih semua hasil filter</button>
+            <button class="btn btn-sm btn-outline-secondary" onclick="simPilihSemua(false, true)" style="font-size:12px">Kosongkan</button>
+            <button class="btn btn-sm btn-outline-primary" onclick="simKoreksiMasalOpen()" style="font-size:12px"><i class="bi bi-pencil-square me-1"></i>Koreksi Masal</button>
+            <button class="btn btn-sm btn-outline-danger" onclick="simHapusMasal()" style="font-size:12px"><i class="bi bi-trash me-1"></i>Hapus Masal</button>
+          </div>
+          <div class="table-responsive"><table class="table"><thead><tr><th style="width:32px"><input type="checkbox" onchange="simPilihTampil(this.checked)" title="Pilih yang tampil"></th><th>Tanggal</th><th>No. Transaksi</th><th>Anggota</th><th>Jenis</th><th>Transaksi</th><th class="text-end">Jumlah</th><th class="text-end">Aksi</th></tr></thead><tbody id="tblSimpanan"></tbody></table></div>
+          <div class="emp-meta" id="sfNote"></div>
         </div>
       </div>
     </div>
@@ -1926,6 +1944,24 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
   </div></div>
 </div>
 
+<!-- MODAL KOREKSI MASAL SIMPANAN -->
+<div class="modal fade" id="modalKoreksiMasal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Koreksi Masal Simpanan</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <div class="alert alert-info py-2" style="font-size:12px" id="kmInfo"></div>
+      <div class="emp-meta mb-2">Kosongkan kolom yang tidak ingin diubah. Perubahan berlaku sama untuk semua transaksi terpilih. Transaksi potongan gaji dilewati.</div>
+      <div class="row g-2">
+        <div class="col-6"><label class="form-label">Jenis baru</label><select class="form-select" id="kmJenis"><option value="">(tidak diubah)</option><option value="pokok">Simpanan Pokok</option><option value="wajib_awal">Simpanan Wajib Awal</option><option value="wajib">Simpanan Wajib (bulanan)</option></select></div>
+        <div class="col-6"><label class="form-label">Tanggal baru</label><input type="date" class="form-control" id="kmTgl"></div>
+        <div class="col-6"><label class="form-label">Jumlah baru (Rp)</label><input type="number" class="form-control" id="kmJumlah" min="1" placeholder="(tidak diubah)"></div>
+        <div class="col-6"><label class="form-label">Keterangan baru</label><input class="form-control" id="kmKet" placeholder="(tidak diubah)"></div>
+      </div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary-c" onclick="simKoreksiMasalApply()">Terapkan</button></div>
+  </div></div>
+</div>
+
 <!-- MODAL SIMPANAN -->
 <div class="modal fade" id="modalSimpanan" tabindex="-1">
   <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
@@ -1933,11 +1969,12 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
     <div class="modal-body">
       <div class="mb-3"><label class="form-label">Anggota *</label><select class="form-select" id="simAnggota"></select></div>
       <div class="mb-3"><label class="form-label">Jenis Simpanan *</label>
-        <select class="form-select" id="simJenis">
+        <select class="form-select" id="simJenis" onchange="pwSimHint()">
           <option value="pokok">Simpanan Pokok (sekali bayar)</option>
-          <option value="wajib_awal">Simpanan Wajib Awal (sekali bayar)</option>
-          <option value="wajib">Simpanan Wajib (bulanan)</option>
+          <option value="wajib_awal">Simpanan Wajib Awal (nominal PENUH)</option>
+          <option value="wajib">Simpanan Wajib (bulanan / berjalan)</option>
         </select>
+        <div class="emp-meta mt-1" id="simJenisHint"></div>
       </div>
       <div class="mb-3"><label class="form-label">Jenis Transaksi *</label><select class="form-select" id="simTrx"><option value="setor">Setor</option><option value="tarik">Tarik</option></select></div>
       <div class="mb-3"><label class="form-label">Jumlah (Rp) *</label><input type="number" class="form-control" id="simJumlah" min="1000"></div>
@@ -5843,7 +5880,7 @@ function simpanKoreksiSimpanan(){
   const test = mutasi.map(x => x.id === id ? Object.assign({}, x, {jenis, trx, jumlah}) : x);
   const bad = [old.jenis, jenis].filter((j,i,ar) => ar.indexOf(j) === i).find(j => _saldoSimp(test, m.anggotaId, j) < 0);
   if (bad){ alert('Koreksi ditolak: saldo ' + jenisLabel(bad) + ' anggota akan menjadi negatif.'); return; }
-  const delta = _effKas(trx, jumlah) - _effKas(old.trx, old.jumlah);
+  const delta = m.akunLawan ? 0 : (_effKas(trx, jumlah) - _effKas(old.trx, old.jumlah));
   Object.assign(m, {jenis, trx, jumlah, tanggal, ket, dikoreksi: true});
   DB.save('mutasi', mutasi);
   const kas = DB.get('kas', {saldo:0}); kas.saldo += delta; DB.set('kas', kas);
@@ -5858,7 +5895,7 @@ function hapusKoreksiSimpanan(){
   if (_saldoSimp(mutasi.filter(x => x.id !== id), m.anggotaId, m.jenis) < 0){ alert('Transaksi tidak dapat dihapus: saldo ' + jenisLabel(m.jenis) + ' anggota akan menjadi negatif.'); return; }
   if (!confirm('Hapus transaksi ' + m.no + ' (' + rupiah(m.jumlah) + ')? Saldo kas akan disesuaikan.')) return;
   DB.save('mutasi', mutasi.filter(x => x.id !== id));
-  const kas = DB.get('kas', {saldo:0}); kas.saldo -= _effKas(m.trx, m.jumlah); DB.set('kas', kas);
+  const kas = DB.get('kas', {saldo:0}); kas.saldo -= m.akunLawan ? 0 : _effKas(m.trx, m.jumlah); DB.set('kas', kas);
   _logKoreksi({aksi:'hapus', no: m.no, anggotaId: m.anggotaId, sebelum: {jenis: m.jenis, trx: m.trx, jumlah: m.jumlah, tanggal: m.tanggal, ket: m.ket || ''}, alasan});
   bootstrap.Modal.getOrCreateInstance(document.getElementById('modalKoreksiSimpanan')).hide();
   _refreshSimpanan(); toast('Transaksi ' + esc(m.no) + ' dihapus.');
@@ -8227,20 +8264,19 @@ function pwCalc(aid){
   const bln = d => d ? ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][(+d.slice(5, 7) || 1) - 1] + ' ' + d.slice(0, 4) : '';
   return {c, s: sp, berjalan, totalWajibTersedia: sp.tersedia + berjalan, totalSemuaTersedia: total - sp.tertahan, periode: tg.length ? bln(tg[0]) + ' - ' + bln(tg[tg.length - 1]) : ''};
 }
-// kotak rincian (portal anggota, buku tabungan): dana tersedia dan dana sengketa ditampilkan TERPISAH
+// kotak rincian (portal anggota, buku tabungan): wajib awal, sengketa, tersedia, berjalan, total tersedia
 function pwBoxHTML(aid, forAdmin){
   const c = pwCfg(); if (!c.aktif || (!forAdmin && !c.tampilAnggota)) return '';
   const x = pwCalc(aid), s = x.s; if (s.hak <= 0) return '';
-  const row = (l, v, col, big, sub) => '<div class="d-flex justify-content-between align-items-start py-1" style="border-bottom:1px dashed #e2e8f0"><div style="font-size:12px;line-height:1.3">' + l + (sub ? '<div class="emp-meta">' + sub + '</div>' : '') + '</div><div class="text-end fw-bold" style="font-size:' + (big ? 17 : 13) + 'px;color:' + col + ';white-space:nowrap;margin-left:10px">' + rupiah(v) + '</div></div>';
-  return '<div class="panel mb-2" style="border-left:4px solid #15803d"><div class="panel-body"><div class="fw-bold mb-1" style="font-size:13px"><i class="bi bi-check-circle me-1"></i> Simpanan Wajib Tersedia</div>'
+  const row = (l, v, col, big, sub, bg) => '<div class="d-flex justify-content-between align-items-start py-1 px-1" style="border-bottom:1px dashed #e2e8f0;' + (bg ? 'background:' + bg + ';border-radius:6px' : '') + '"><div style="font-size:12px;line-height:1.3">' + l + (sub ? '<div class="emp-meta">' + sub + '</div>' : '') + '</div><div class="text-end fw-bold" style="font-size:' + (big ? 17 : 13) + 'px;color:' + col + ';white-space:nowrap;margin-left:10px">' + rupiah(v) + '</div></div>';
+  return '<div class="panel mb-3" style="border-left:4px solid #10264b"><div class="panel-body"><div class="fw-bold mb-1" style="font-size:13px"><i class="bi bi-info-circle me-1"></i> Rincian Simpanan Wajib</div>'
     + row('Simpanan wajib awal', s.hak, '#10264b', false, 'Total simpanan wajib awal anggota')
-    + row('Simpanan wajib awal yang tersedia', s.tersedia, '#15803d', false, pwPr(s.persen) + '% dari simpanan wajib awal')
+    + row('Simpanan wajib tahap sengketa', s.tertahan, '#b45309', false, pwPr(100 - s.persen) + '% dari simpanan wajib awal &mdash; belum dapat dicairkan', '#fffbf2')
+    + row('Simpanan wajib tersedia', s.tersedia, '#15803d', false, pwPr(s.persen) + '% dari simpanan wajib awal')
     + row('Simpanan wajib berjalan (ditagihkan)', x.berjalan, '#15803d', false, x.periode ? 'Periode ' + x.periode : 'Belum ada setoran')
-    + row('<b>Total dana simpanan wajib tersedia</b>', x.totalWajibTersedia, '#15803d', true)
-    + '<div class="emp-meta mt-2">Total seluruh simpanan tersedia (pokok + wajib + sukarela): <b>' + rupiah(x.totalSemuaTersedia) + '</b></div></div></div>'
-    + '<div class="panel mb-3" style="border-left:4px solid #d97706;background:#fffbf2"><div class="panel-body"><div class="fw-bold mb-1" style="font-size:13px;color:#b45309"><i class="bi bi-hourglass-split me-1"></i> Dana Simpanan Wajib Awal Dalam Sengketa</div>'
-    + row('Sisa dana dalam tahap sengketa', s.tertahan, '#b45309', true, pwPr(100 - s.persen) + '% dari simpanan wajib awal &mdash; tidak termasuk dalam saldo tersedia di atas')
-    + '<div class="emp-meta mt-2">' + esc(c.pesan || PW_PESAN) + (c.tglBerlaku ? ' Persentase berlaku sejak ' + esc(tglID(c.tglBerlaku)) + '.' : '') + '</div></div></div>';
+    + row('<b>Total dana simpanan wajib tersedia</b>', x.totalWajibTersedia, '#15803d', true, 'Simpanan wajib tersedia + simpanan wajib berjalan', '#f0fdf4')
+    + '<div class="emp-meta mt-2">' + esc(c.pesan || PW_PESAN) + (c.tglBerlaku ? ' Persentase berlaku sejak ' + esc(tglID(c.tglBerlaku)) + '.' : '') + '</div>'
+    + '<div class="emp-meta">Total seluruh simpanan tersedia (pokok + wajib + sukarela): <b>' + rupiah(x.totalSemuaTersedia) + '</b></div></div></div>';
 }
 // catatan di PDF buku tabungan (admin, anggota, e-mail)
 function pwPdfNote(d, aid, y, L, R){
@@ -8250,11 +8286,11 @@ function pwPdfNote(d, aid, y, L, R){
   d.setFillColor(255,247,230); d.roundedRect(L, y, R - L, 32, 1.5, 1.5, 'F');
   d.setTextColor(120,70,0); d.setFont('helvetica','bold'); d.setFontSize(8); d.text('RINCIAN SIMPANAN WAJIB', L + 3, y + 5);
   d.setFont('helvetica','normal'); d.setFontSize(7.5);
-  d.text(pdfTxt('Simpanan wajib awal: ' + rupiah(s.hak) + '   |   Yang tersedia (' + pwPr(s.persen) + '%): ' + rupiah(s.tersedia)), L + 3, y + 10);
-  d.text(pdfTxt('Simpanan wajib berjalan' + (x.periode ? ' (' + x.periode + ')' : '') + ': ' + rupiah(x.berjalan)), L + 3, y + 14.5);
-  d.setFont('helvetica','bold'); d.text(pdfTxt('TOTAL DANA SIMPANAN WAJIB TERSEDIA: ' + rupiah(x.totalWajibTersedia)), L + 3, y + 19.5);
-  d.setFont('helvetica','normal'); d.text(pdfTxt('Dana simpanan wajib awal dalam sengketa (terpisah, tidak termasuk saldo tersedia): ' + rupiah(s.tertahan)), L + 3, y + 24);
-  const t = d.splitTextToSize(pdfTxt(c.pesan || PW_PESAN), R - L - 6); d.setFontSize(6.8); d.text(t.slice(0, 1), L + 3, y + 28.5);
+  d.text(pdfTxt('Simpanan wajib awal: ' + rupiah(s.hak)), L + 3, y + 10);
+  d.text(pdfTxt('Tahap sengketa (' + pwPr(100 - s.persen) + '%): ' + rupiah(s.tertahan) + '   |   Tersedia (' + pwPr(s.persen) + '%): ' + rupiah(s.tersedia)), L + 3, y + 14.5);
+  d.text(pdfTxt('Simpanan wajib berjalan' + (x.periode ? ' (' + x.periode + ')' : '') + ': ' + rupiah(x.berjalan)), L + 3, y + 19);
+  d.setFont('helvetica','bold'); d.text(pdfTxt('TOTAL DANA SIMPANAN WAJIB TERSEDIA: ' + rupiah(x.totalWajibTersedia)), L + 3, y + 24);
+  d.setFont('helvetica','normal'); const t = d.splitTextToSize(pdfTxt(c.pesan || PW_PESAN), R - L - 6); d.setFontSize(6.8); d.text(t.slice(0, 1), L + 3, y + 28.5);
   return y + 36;
 }
 // ---- portal anggota ----
@@ -8482,6 +8518,117 @@ function pwKmBatal(){
   toast('✅ ' + n + ' transaksi koreksi masal dibatalkan.');
 }
 (function(){ const _gp = goPage; goPage = function(p, n){ _gp(p, n); if (p === 'penyesuaian'){ const t = document.getElementById('pwKmTgl'); if (t && !t.value) t.value = todayStr(); } }; })();
+</script>
+
+<script>
+// ============ v6.49 : MENU SIMPANAN - FILTER, HAPUS MASAL, KOREKSI MASAL, INPUT WAJIB AWAL TERPECAH ============
+var _simSel = new Set(), _simShown = [], _simFiltered = [];
+function simFilterRows(){
+  const j = $g('sfJenis'), sm = $g('sfSumber'), d1 = $g('sfDari'), d2 = $g('sfSampai'), q = ($g('sfCari') || '').toLowerCase().trim();
+  const ang = new Map(DB.load('anggota').map(a => [a.id, a]));
+  return DB.load('mutasi').filter(m => {
+    if (m.jenis === 'sukarela') return false;
+    if (j && m.jenis !== j) return false;
+    if (sm === 'potong' && m.sumber !== 'potong') return false;
+    if (sm === 'nonkas' && !m.akunLawan) return false;
+    if (sm === 'manual' && (m.sumber === 'potong' || m.akunLawan)) return false;
+    const t = String(m.tanggal || '').slice(0, 10); if (d1 && t < d1) return false; if (d2 && t > d2) return false;
+    if (q){ const a = ang.get(m.anggotaId) || {}; if (![a.nama, noAng(a), m.no, m.ket].join(' ').toLowerCase().includes(q)) return false; }
+    return true;
+  }).reverse();
+}
+renderSimpanan = function(){
+  const tb = document.getElementById('tblSimpanan'); if (!tb) return;
+  const ang = new Map(DB.load('anggota').map(a => [a.id, a])), all = simFilterRows(); _simFiltered = all;
+  const live = new Set(DB.load('mutasi').map(m => m.id)); _simSel.forEach(id => { if (!live.has(id)) _simSel.delete(id); });
+  const rows = all.slice(0, 500); _simShown = rows;
+  tb.innerHTML = rows.length ? rows.map(m => { const a = ang.get(m.anggotaId);
+    return '<tr><td><input type="checkbox" ' + (_simSel.has(m.id) ? 'checked ' : '') + 'onchange="simPilih(' + m.id + ', this.checked)"></td><td>' + tgl(m.tanggal) + '</td><td><code style="font-size:11px">' + esc(m.no) + '</code>' + (m.dikoreksi ? '<div class="emp-meta">✎ dikoreksi</div>' : '') + (m.akunLawan ? '<div class="emp-meta">non-kas</div>' : '') + (m.ket ? '<div class="emp-meta">' + esc(m.ket) + '</div>' : '') + '</td><td>' + (a ? esc(a.nama) : '-') + '</td><td><span class="badge bg-secondary">' + jenisLabel(m.jenis) + '</span></td><td>' + m.trx + '</td><td class="text-end fw-bold ' + (m.trx === 'setor' ? 'text-success' : 'text-danger') + '">' + (m.trx === 'setor' ? '+' : '-') + ' ' + rupiah(m.jumlah) + '</td><td class="text-end text-nowrap"><button class="btn btn-sm btn-outline-primary btn-sm-c" onclick="koreksiSimpanan(' + m.id + ')"><i class="bi bi-pencil-square me-1"></i>Koreksi</button></td></tr>'; }).join('')
+    : '<tr><td colspan="8" class="text-center text-muted py-4">Tidak ada transaksi</td></tr>';
+  const n = document.getElementById('sfNote'); if (n) n.textContent = all.length + ' transaksi sesuai filter' + (all.length > rows.length ? ' (ditampilkan ' + rows.length + ' terbaru; "Pilih semua hasil filter" tetap memilih seluruh ' + all.length + ')' : '') + '.';
+  simUpdateBar();
+};
+function simUpdateBar(){ const e = document.getElementById('sfInfo'); if (e) e.textContent = _simSel.size + ' dipilih'; }
+function simPilih(id, on){ if (on) _simSel.add(id); else _simSel.delete(id); simUpdateBar(); }
+function simPilihTampil(on){ _simShown.forEach(m => { if (on) _simSel.add(m.id); else _simSel.delete(m.id); }); renderSimpanan(); }
+function simPilihSemua(on){ _simFiltered.forEach(m => { if (on) _simSel.add(m.id); else _simSel.delete(m.id); }); if (!on) _simSel.clear(); renderSimpanan(); }
+function simAlasan(){ const a = ($g('sfAlasan') || '').trim(); if (a.length < 3){ alert('Isi kolom Alasan terlebih dahulu (min. 3 huruf).'); return ''; } return a; }
+function simBadSaldo(list, pairs){
+  const bad = []; pairs.forEach(k => { const i = k.indexOf('|'), aid = +k.slice(0, i), j = k.slice(i + 1); if (_saldoSimp(list, aid, j) < 0){ const a = ANGF(aid); bad.push((a && a.nama || aid) + ' (' + jenisLabel(j) + ')'); } }); return bad;
+}
+function simHapusMasal(){
+  if (isReadOnly()){ toast('🔒 Akun Badan Pengawas hanya dapat melihat data.'); return; }
+  if (!_simSel.size){ alert('Pilih transaksi terlebih dahulu.'); return; }
+  const alasan = simAlasan(); if (!alasan) return;
+  const mutasi = DB.load('mutasi'), sel = mutasi.filter(m => _simSel.has(m.id)), skip = sel.filter(m => m.sumber === 'potong'), del = sel.filter(m => m.sumber !== 'potong');
+  if (!del.length){ alert('Transaksi potongan gaji tidak dapat dihapus masal.'); return; }
+  const ids = new Set(del.map(m => m.id)), sisa = mutasi.filter(m => !ids.has(m.id));
+  const bad = simBadSaldo(sisa, Array.from(new Set(del.map(m => m.anggotaId + '|' + m.jenis))));
+  if (bad.length){ alert('Dibatalkan: saldo akan negatif untuk ' + bad.length + ' anggota/jenis, mis.:\n' + bad.slice(0, 6).join('\n') + '\n\nHapus juga transaksi lain yang terkait atau gunakan Koreksi.'); return; }
+  const kasDelta = del.filter(m => !m.akunLawan).reduce((z, m) => z + _effKas(m.trx, m.jumlah), 0), nonKas = del.filter(m => m.akunLawan).length;
+  if (!confirm('Hapus ' + del.length + ' transaksi simpanan?\nPerubahan kas: ' + rupiah(-kasDelta) + (nonKas ? '\n(' + nonKas + ' transaksi non-kas tidak mengubah kas)' : '') + (skip.length ? '\n' + skip.length + ' potongan gaji dilewati' : '') + '\n\nPastikan sudah backup. Tindakan ini dicatat di log koreksi.')) return;
+  window._auditReason = alasan; DB.save('mutasi', sisa); window._auditReason = '';
+  const kas = DB.get('kas', {saldo: 0}); kas.saldo -= kasDelta; DB.set('kas', kas);
+  const lg = DB.load('koreksi_log'), now = new Date().toISOString(), u = (currentUser && currentUser.username) || '-';
+  del.forEach(m => lg.push({tgl: now, user: u, aksi: 'hapus-masal', no: m.no, anggotaId: m.anggotaId, sebelum: {jenis: m.jenis, trx: m.trx, jumlah: m.jumlah, tanggal: m.tanggal, ket: m.ket || ''}, alasan})); DB.save('koreksi_log', lg);
+  _simSel.clear(); _refreshSimpanan(); try { renderPwStat(); renderPwTabel(); } catch(e){} toast('✅ ' + del.length + ' transaksi dihapus.');
+}
+function simKoreksiMasalOpen(){
+  if (isReadOnly()){ toast('🔒 Akun Badan Pengawas hanya dapat melihat data.'); return; }
+  if (!_simSel.size){ alert('Pilih transaksi terlebih dahulu.'); return; }
+  if (!simAlasan()) return;
+  const sel = DB.load('mutasi').filter(m => _simSel.has(m.id)), skip = sel.filter(m => m.sumber === 'potong').length;
+  document.getElementById('kmInfo').innerHTML = '<b>' + (sel.length - skip) + '</b> transaksi akan dikoreksi' + (skip ? ' (' + skip + ' potongan gaji dilewati)' : '') + '. Alasan: ' + esc($g('sfAlasan'));
+  ['kmJenis', 'kmTgl', 'kmJumlah', 'kmKet'].forEach(i => { document.getElementById(i).value = ''; });
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalKoreksiMasal')).show();
+}
+function simKoreksiMasalApply(){
+  if (isReadOnly()){ toast('🔒 Akun Badan Pengawas hanya dapat melihat data.'); return; }
+  const alasan = simAlasan(); if (!alasan) return;
+  const nj = $g('kmJenis'), nt = $g('kmTgl'), nm = $g('kmJumlah') === '' ? null : +$g('kmJumlah'), nk = $g('kmKet').trim();
+  if (!nj && !nt && nm === null && !nk){ alert('Isi minimal satu perubahan.'); return; }
+  if (nm !== null && !(nm > 0)){ alert('Jumlah baru harus lebih dari 0.'); return; }
+  const mutasi = DB.load('mutasi'), target = mutasi.filter(m => _simSel.has(m.id) && m.sumber !== 'potong'); if (!target.length){ alert('Tidak ada transaksi yang bisa dikoreksi.'); return; }
+  const ids = new Set(target.map(m => m.id)), before = new Map(target.map(m => [m.id, {jenis: m.jenis, trx: m.trx, jumlah: m.jumlah, tanggal: m.tanggal, ket: m.ket || ''}]));
+  const test = mutasi.map(m => ids.has(m.id) ? Object.assign({}, m, {jenis: nj || m.jenis, jumlah: nm !== null ? nm : m.jumlah}) : m);
+  const pairs = new Set(); target.forEach(m => { pairs.add(m.anggotaId + '|' + m.jenis); pairs.add(m.anggotaId + '|' + (nj || m.jenis)); });
+  const bad = simBadSaldo(test, Array.from(pairs));
+  if (bad.length){ alert('Dibatalkan: saldo akan negatif untuk ' + bad.length + ' anggota/jenis, mis.:\n' + bad.slice(0, 6).join('\n')); return; }
+  const kasDelta = target.filter(m => !m.akunLawan).reduce((z, m) => z + (nm !== null ? _effKas(m.trx, nm) - _effKas(m.trx, m.jumlah) : 0), 0);
+  if (!confirm('Terapkan koreksi ke ' + target.length + ' transaksi?' + (kasDelta ? '\nPerubahan kas: ' + rupiah(kasDelta) : '') + '\n\nPastikan sudah backup.')) return;
+  target.forEach(m => { if (nj) m.jenis = nj; if (nt) m.tanggal = nt; if (nm !== null) m.jumlah = nm; if (nk) m.ket = nk; m.dikoreksi = true; });
+  window._auditReason = alasan; DB.save('mutasi', mutasi); window._auditReason = '';
+  if (kasDelta){ const kas = DB.get('kas', {saldo: 0}); kas.saldo += kasDelta; DB.set('kas', kas); }
+  const lg = DB.load('koreksi_log'), now = new Date().toISOString(), u = (currentUser && currentUser.username) || '-';
+  target.forEach(m => lg.push({tgl: now, user: u, aksi: 'koreksi-masal', no: m.no, anggotaId: m.anggotaId, sebelum: before.get(m.id), sesudah: {jenis: m.jenis, trx: m.trx, jumlah: m.jumlah, tanggal: m.tanggal, ket: m.ket || ''}, alasan})); DB.save('koreksi_log', lg);
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalKoreksiMasal')).hide();
+  _simSel.clear(); _refreshSimpanan(); try { renderPwStat(); renderPwTabel(); } catch(e){} toast('✅ ' + target.length + ' transaksi dikoreksi.');
+}
+// ---- input Simpanan Wajib Awal: dipecah otomatis bila penyesuaian aktif ----
+function pwSimHint(){
+  const e = document.getElementById('simJenisHint'); if (!e) return; const c = pwCfg();
+  e.textContent = ($g('simJenis') === 'wajib_awal') ? (c.aktif ? 'Input nominal PENUH. Otomatis dipecah: ' + pwPr(c.persen) + '% tersedia (masuk kas) dan ' + pwPr(100 - c.persen) + '% sengketa (non-kas).' : 'Input nominal PENUH (hak anggota).') : '';
+}
+(function(){
+  const _ss = simpanSimpanan;
+  simpanSimpanan = function(){
+    const c = pwCfg();
+    if (!(c.aktif && $g('simJenis') === 'wajib_awal' && $g('simTrx') === 'setor')) return _ss();
+    const anggotaId = +$g('simAnggota'), jumlah = +$g('simJumlah'), tanggal = $g('simTanggal'), ket = $g('simKet').trim();
+    if (!anggotaId || !jumlah || jumlah < 1000){ alert('Data tidak lengkap!'); return; }
+    const sp = pwSplit(jumlah, c);
+    if (!confirm('Simpanan wajib awal ' + rupiah(jumlah) + ' akan dipecah otomatis:\n• Tersedia (' + pwPr(c.persen) + '%): ' + rupiah(sp.tersedia) + ' (masuk kas)\n• Sengketa (' + pwPr(100 - c.persen) + '%): ' + rupiah(sp.tertahan) + ' (non-kas)\n\nLanjutkan?')) return;
+    const mutasi = DB.load('mutasi'), base = {anggotaId, jenis: 'wajib_awal', trx: 'setor', tanggal, user: currentUser.username}, pre = ket ? ket + ' - ' : '';
+    if (sp.tersedia > 0) mutasi.push(Object.assign({id: uid(), no: noTrx('SWA'), jumlah: sp.tersedia, ket: pre + 'bagian tersedia'}, base));
+    if (sp.tertahan > 0) mutasi.push(Object.assign({id: uid() + 1, no: noTrx('SWA'), jumlah: sp.tertahan, ket: pre + 'bagian sengketa (non-kas)', sumber: 'wajib_awal_sengketa', akunLawan: '1301'}, base));
+    DB.save('mutasi', mutasi);
+    if (sp.tersedia > 0){ const kas = DB.get('kas', {saldo: 0}); kas.saldo += sp.tersedia; DB.set('kas', kas); }
+    bootstrap.Modal.getInstance(document.getElementById('modalSimpanan')).hide();
+    renderSimpanan(); try { renderSukarela(); } catch(e){} loadDashboard(); try { renderPwStat(); renderPwTabel(); } catch(e){}
+    alert('✅ Simpanan wajib awal tersimpan (dipecah tersedia & sengketa).');
+  };
+  const _osm = openSimpananModal; openSimpananModal = function(){ _osm(); pwSimHint(); };
+})();
 </script>
 </body>
 </html>
