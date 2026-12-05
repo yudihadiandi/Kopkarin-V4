@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.71', APP_BUILD = '2026-12-05';
+const APP_VERSION = '6.72', APP_BUILD = '2026-12-05';
 const APP_CHANGELOG = [
+  ['6.72', '2026-12-05', 'Perbaikan rumus sisa (bulan berjalan masih dihitung tagihan, tidak kurang 1); tombol Koreksi kurang 1 potongan khusus pinjaman lama (cair sebelum bulan ini); pinjaman rehab/cair bulan ini tidak diubah'],
   ['6.71', '2026-12-05', 'Koreksi massal sisa pinjaman: hitung otomatis dari tanggal cair/pengajuan sampai bulan berjalan (sisa = tenor awal − bulan lewat), bangun ulang jadwal INDEX, yang sisa 0 jadi lunas; tetap bisa koreksi via template Excel'],
   ['6.70', '2026-12-05', 'Menu Pinjaman: kolom cari nama/NIP/no (filter sebelum batas 300 baris agar pinjaman tidak hilang); panel Koreksi Massal Sisa INDEX/Histori — unduh template, isi Sisa_Tenor & Cicilan, unggah untuk perbaiki banyak pinjaman sekaligus; rebuild jadwal dari field legacy'],
   ['6.69', '2026-12-05', 'Menu Pinjaman: panel Koreksi Pinjaman Ganda / Rehab Otomatis dibuat permanen di HTML (langsung terlihat di HP), tombol Periksa & Terapkan Rehab tidak bergantung patch dinamis'],
@@ -1203,11 +1204,12 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
         <div class="panel-body">
           <b style="font-size:15px;color:#075985"><i class="bi bi-sliders me-1"></i> Koreksi Massal Sisa Pinjaman (INDEX / Histori)</b>
           <div class="small text-muted mt-1 mb-2">
-            Sisa dihitung dari <b>tanggal cair/pengajuan</b> sampai <b>bulan berjalan</b>:
-            sisa tenor = tenor awal − jumlah bulan yang sudah lewat. Cocok untuk data histori/import yang masih menampilkan tenor penuh.
+            Sisa = tenor awal − bulan dari tanggal cair sampai bulan berjalan (bulan ini masih dihitung sebagai sisa/tagihan).
+            Pinjaman <b>rehab/cair bulan ini</b> tidak diubah oleh koreksi “kurang 1 potongan”.
           </div>
           <div class="d-flex flex-wrap gap-2">
             <button type="button" class="btn btn-success btn-sm fw-bold" onclick="pinSisaHitungDariTanggal()"><i class="bi bi-calendar-check"></i> Hitung sisa dari tanggal cair → bulan ini</button>
+            <button type="button" class="btn btn-warning btn-sm fw-bold" onclick="pinSisaTambahSatuLama()"><i class="bi bi-plus-circle"></i> Koreksi kurang 1 potongan (pinjaman lama)</button>
             <button type="button" class="btn btn-outline-primary btn-sm fw-bold" onclick="pinSisaTemplate()"><i class="bi bi-download"></i> Unduh Template</button>
             <label class="btn btn-primary btn-sm fw-bold mb-0"><i class="bi bi-upload"></i> Unggah Koreksi<input type="file" accept=".xlsx,.xls,.csv" hidden onchange="pinSisaImport(this)"></label>
             <button type="button" class="btn btn-outline-secondary btn-sm" onclick="pinSisaRebuildFromLegacy()"><i class="bi bi-arrow-repeat"></i> Bangun ulang dari field sisa tersimpan</button>
@@ -10270,13 +10272,16 @@ pwRenderMember = function(a){
       if (!tgl0 || tgl0.length < 7) return;
       const tenor = Math.max(1, num(p.tenor));
       const lewat = monthDiffYM(tgl0, nowYM);
-      // Angsuran ke-1 biasanya bulan cair atau bulan berikutnya (mulaiOffset).
+      // Angsuran ke-1: bulan cair (offset 0) atau bulan berikutnya (offset 1).
       const offset = typeof mulaiOffset === 'function' ? mulaiOffset() : 0;
-      // Bulan angsuran yang sudah jatuh tempo sampai bulan ini (inklusif jika offset=0).
-      const sudah = Math.max(0, lewat - offset + 1);
+      // Bulan yang SUDAH lewat penuh (tidak termasuk bulan berjalan → bulan ini masih ditagih / dihitung sisa).
+      // Contoh: cair Mar, sekarang Des → lewat=9 → sudah=9-offset → sisa=tenor-sudah (USP 18→sisa 9 bila offset 0).
+      const sudah = Math.max(0, lewat - offset);
       let sisaN = Math.max(0, tenor - sudah);
       // Jika tanggal cair di masa depan, anggap belum mulai → sisa = tenor penuh.
       if (lewat < 0) sisaN = tenor;
+      // Pinjaman cair/rehab di bulan berjalan: sisa mengikuti tenor (atau legacy), tidak dipotong seolah sudah lewat.
+      if (String(tgl0).slice(0, 7) === nowYM) sisaN = Math.max(sisaN, num(p.legacySisaTenor) || tenor);
 
       let cic = num(p.legacyCicilan || p.indexCicilan);
       if (!cic && (p.metodeBunga === 'index' || typeof hitungCicilanIndex === 'function')) {
@@ -10377,6 +10382,112 @@ pwRenderMember = function(a){
     logSisa('<span class="text-success"><b>Selesai:</b> ' + n + ' pinjaman dihitung ulang sisa sampai ' + nowYM +
       (nLunas ? '; ' + nLunas + ' jadi lunas' : '') + '.</span>');
     alert('Selesai.\n' + n + ' pinjaman dihitung ulang.\n' + nLunas + ' menjadi lunas (sisa 0).\nPeriode acuan: ' + nowYM);
+  };
+
+  /**
+   * Koreksi massal: pinjaman LAMA (cair sebelum bulan ini) yang kekurangan 1× potongan.
+   * Menambah 1 bulan pada sisa tenor dan membangun ulang jadwal.
+   * Pinjaman cair/rehab di bulan berjalan tidak diubah.
+   */
+  window.pinSisaTambahSatuLama = function(){
+    if (!canWrite()) { alert('Hanya admin.'); return; }
+    const pins = DB.load('pinjaman') || [];
+    const now = typeof todayStr === 'function' ? todayStr() : new Date().toISOString().slice(0, 10);
+    const nowYM = now.slice(0, 7);
+    const targets = [];
+
+    pins.forEach(p => {
+      if (p.status !== 'cair') return;
+      const tgl0 = String(p.tanggalCair || p.tanggal || '').slice(0, 10);
+      const ym0 = tgl0.slice(0, 7);
+      // Hanya pinjaman lama: cair sebelum bulan berjalan
+      if (!ym0 || ym0 >= nowYM) return;
+
+      const j = (p.jadwal || []).filter(x => x.status === 'belum');
+      let sisaN = j.length || num(p.legacySisaTenor) || 0;
+      if (sisaN <= 0) return;
+
+      let cic = num(p.legacyCicilan || p.indexCicilan);
+      if (!cic && j[0]) cic = num(j[0].total);
+      if (!cic && typeof hitungCicilanIndex === 'function') {
+        const ix = hitungCicilanIndex(p.jumlah, p.tenor);
+        if (ix) cic = num(ix.total);
+      }
+      if (!cic) return;
+
+      const sisaPok = num(p.sisaPokok);
+      const sisaJasa = j.reduce((z, x) => z + num(x.jasa), 0) || num(p.legacySisaJasa);
+      targets.push({ p, sisaN: sisaN + 1, cic, sisaPok, sisaJasa, no: p.no, lama: sisaN, tgl0 });
+    });
+
+    if (!targets.length) {
+      alert('Tidak ada pinjaman lama (cair sebelum ' + nowYM + ') yang bisa ditambah 1 sisa.');
+      return;
+    }
+
+    const contoh = targets.slice(0, 10).map(x =>
+      (x.no || '-') + ' (cair ' + x.tgl0 + '): sisa ' + x.lama + ' → ' + x.sisaN +
+      ' × ' + (typeof rupiah === 'function' ? rupiah(x.cic) : x.cic)
+    ).join('\n');
+
+    if (!confirm(
+      'Koreksi kurang 1 potongan untuk ' + targets.length + ' pinjaman LAMA?\n\n' +
+      'Hanya yang tanggal cair sebelum ' + nowYM + '.\n' +
+      'Pinjaman cair/rehab bulan ini TIDAK diubah.\n\n' +
+      'Contoh:\n' + contoh + '\n\n' +
+      'Sisa tenor +1, jadwal dibangun ulang. Tidak ada mutasi kas/bank.'
+    )) return;
+
+    try { localStorage.setItem('kop_backup_pinjaman_plus1_' + Date.now(), JSON.stringify(pins)); } catch(e){}
+
+    let n = 0;
+    targets.forEach(x => {
+      // Sisa pokok: proporsional naik sedikit agar selaras +1 bulan (atau tetap, cicilan yang menentukan tagihan)
+      const totalBaru = x.cic * x.sisaN;
+      let sp = x.sisaPok;
+      let sj = x.sisaJasa;
+      if (sp + sj > 0 && sp + sj < totalBaru) {
+        // Tambah porsi 1 cicilan ke sisa (utama ke pokok bila tidak ada jasa tersisa)
+        const add = x.cic;
+        if (sj > 0) {
+          const addJ = Math.min(sj > 0 ? Math.round(add * (sj / (sp + sj))) : 0, add);
+          sj += addJ;
+          sp += (add - addJ);
+        } else {
+          sp += add;
+        }
+      } else if (sp + sj <= 0) {
+        sp = Math.round(totalBaru * 0.82);
+        sj = Math.max(0, totalBaru - sp);
+      }
+      if (rebuildIndexJadwal(x.p, x.sisaN, x.cic, sp, sj)) {
+        x.p._koreksiPlus1 = { dari: x.lama, ke: x.sisaN, bulan: nowYM };
+        n++;
+      }
+    });
+
+    window._auditReason = 'Koreksi kurang 1 potongan pinjaman lama (v6.72)';
+    try {
+      DB.save('pinjaman', pins);
+      const logs = DB.load('logs') || [];
+      logs.push({
+        id: typeof uid === 'function' ? uid() : 'LOG-' + Date.now(),
+        tanggal: now,
+        user: (currentUser && currentUser.username) || 'admin',
+        aksi: 'KOREKSI KURANG 1 POTONGAN PINJAMAN LAMA V6.72',
+        detail: n + ' pinjaman lama sisa tenor +1 (cair sebelum ' + nowYM + '); rehab/cair bulan ini tidak diubah'
+      });
+      DB.save('logs', logs);
+    } finally { window._auditReason = ''; }
+
+    try { if (window.rhbSuperReset) window.rhbSuperReset(); } catch(e){}
+    try { renderPinjaman(); } catch(e){}
+    try { if (typeof profilPiutangRender === 'function') profilPiutangRender(); } catch(e){}
+    try { loadDashboard(); } catch(e){}
+    try { if (typeof renderPayroll === 'function') renderPayroll(); } catch(e){}
+
+    logSisa('<span class="text-success"><b>Selesai:</b> ' + n + ' pinjaman lama ditambah 1 sisa potongan (sebelum ' + nowYM + ').</span>');
+    alert('Selesai: ' + n + ' pinjaman lama dikoreksi (+1 sisa).\nPinjaman cair/rehab bulan ' + nowYM + ' tidak diubah.');
   };
 })();
 </script>
