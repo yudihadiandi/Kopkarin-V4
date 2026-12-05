@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.68', APP_BUILD = '2026-12-05';
+const APP_VERSION = '6.69', APP_BUILD = '2026-12-05';
 const APP_CHANGELOG = [
+  ['6.69', '2026-12-05', 'Menu Pinjaman: panel Koreksi Pinjaman Ganda / Rehab Otomatis dibuat permanen di HTML (langsung terlihat di HP), tombol Periksa & Terapkan Rehab tidak bergantung patch dinamis'],
   ['6.68', '2026-12-05', 'Piutang aktif konsisten antara admin dan portal anggota: pinjaman berstatus cair tidak lagi tersembunyi oleh flag historiOnly, pinjaman ganda sejenis dihitung satu (yang terbaru), Profil Piutang menampilkan pinjaman yang masih punya jadwal belum lunas; ditambah panel Periksa Piutang Satu Anggota di menu Profil Piutang'],
   ['6.67', '2026-12-05', 'Menu Pinjaman: panel Bersihkan Riwayat Pinjaman (khusus Super Admin) - pinjaman lunas/direhab/ditolak sebelum 1 Januari tahun berjalan dapat dihapus setelah cadangan JSON + Excel diunduh, dengan konfirmasi ganda, log audit, dan fitur pulihkan dari cadangan'],
   ['6.66', '2026-12-05', 'Portal anggota: menu Pinjaman hanya menampilkan pinjaman berjalan dan pengajuan; pinjaman lunas/direhab masuk Data Pelunasan hanya untuk tahun berjalan (Januari-Desember); pinjaman ditolak, histori, dan yang sudah digantikan rehab tidak ditampilkan'],
@@ -1179,6 +1180,22 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
 
     <!-- PINJAMAN -->
     <div class="section" id="sec-pinjaman">
+      <!-- ===== PANEL KOREKSI PINJAMAN GANDA (HTML tetap, langsung terlihat di HP) ===== -->
+      <div class="panel mb-3" id="rhbPanelFixed" style="border-left:5px solid #f59e0b;background:linear-gradient(135deg,#fffbeb,#ffffff)">
+        <div class="panel-body">
+          <div class="d-flex flex-wrap gap-2 justify-content-between align-items-start">
+            <div style="flex:1;min-width:200px">
+              <b style="font-size:15px;color:#92400e"><i class="bi bi-arrow-repeat me-1"></i> Koreksi Pinjaman Ganda / Rehab Otomatis</b>
+              <div class="small text-muted mt-1" id="rhbSummaryFixed">Tekan <b>Periksa</b> untuk memindai pinjaman ganda sejenis (USP / EMG / Lain2 / Kasbon / Barang). Hanya 1 pinjaman aktif per jenis per anggota.</div>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+              <button type="button" class="btn btn-warning btn-sm fw-bold" onclick="rhbDoScan()"><i class="bi bi-search"></i> Periksa</button>
+              <button type="button" class="btn btn-danger btn-sm fw-bold" id="rhbBtnApply" onclick="rhbDoApply()" disabled><i class="bi bi-check2-circle"></i> Terapkan Rehab</button>
+            </div>
+          </div>
+          <div id="rhbDetailFixed" class="mt-3" style="display:none"></div>
+        </div>
+      </div>
       <div class="panel">
         <div class="panel-head">
           <h6><i class="bi bi-cash-coin me-1"></i> Daftar Pinjaman</h6>
@@ -9745,6 +9762,259 @@ pwRenderMember = function(a){
   if(typeof goPage==='function'){ const og=goPage; goPage=function(p){ const r=og.apply(this,arguments); if(p==='pinjaman'){ try{ refreshPanel(); }catch(e){} } return r; }; }
   // v6.62: render pertama terjadi sebelum patch termuat -> render ulang agar sisa hutang berjalan langsung memakai pinjaman terakhir per jenis.
   setTimeout(()=>{ try{ if(typeof currentUser!=='undefined'&&currentUser){ if(currentUser.type==='anggota'){ const a=ANGF(currentUser.anggotaId); if(a&&a.id) renderMemberHome(a); } else { loadDashboard(); } } }catch(e){} },0);
+})();
+</script>
+<script>
+// ===== v6.69 — Panel Koreksi Pinjaman Ganda (HTML tetap + fungsi global) =====
+// Tombol Periksa / Terapkan di menu Pinjaman selalu tersedia, tidak bergantung patch dinamis.
+(function(){
+  const REHAB_JENIS = ['Pinjaman USP','Pinjaman EMG','Pinjaman Lain2','Pinjaman Kasbon','Pinjaman Barang'];
+  const num = v => Math.round(+v || 0);
+  const per = s => String(s || '').slice(0, 7);
+  const jnorm = j => {
+    const t = String(j || '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/^pinjaman\s+/, '');
+    if (t === 'usp') return 'Pinjaman USP';
+    if (t === 'emg') return 'Pinjaman EMG';
+    if (t === 'lain2' || t === 'lain-lain' || t === 'lain 2' || t === 'lainlain') return 'Pinjaman Lain2';
+    if (t === 'kasbon') return 'Pinjaman Kasbon';
+    if (t === 'barang') return 'Pinjaman Barang';
+    return String(j || '');
+  };
+  const covered = j => REHAB_JENIS.includes(jnorm(j));
+  const dateOf = p => String(p.tanggalCair || p.tanggal || '').slice(0, 10);
+  const rank = (a, b) => {
+    const da = dateOf(a), db = dateOf(b);
+    if (da !== db) return da < db ? -1 : 1;
+    const ia = +a.id || 0, ib = +b.id || 0;
+    if (ia !== ib) return ia < ib ? -1 : 1;
+    return String(a.no || '').localeCompare(String(b.no || ''));
+  };
+  const jo = p => (typeof jenisOf === 'function' ? jenisOf(p) : (p.jenis || 'Pinjaman USP'));
+  const canWrite = () => {
+    try { return !!currentUser && currentUser.type === 'admin' && !(typeof isReadOnly === 'function' && isReadOnly()); }
+    catch (e) { return false; }
+  };
+
+  let lastItems = [];
+
+  function scan() {
+    const pins = DB.load('pinjaman') || [];
+    const ang = new Map((DB.load('anggota') || []).map(a => [String(a.id), a]));
+    const g = new Map();
+    pins.forEach(p => {
+      if (p.status !== 'cair' || !covered(jo(p))) return;
+      const k = String(p.anggotaId) + '|' + jnorm(jo(p));
+      if (!g.has(k)) g.set(k, []);
+      g.get(k).push(p);
+    });
+    const items = [];
+    g.forEach(list => {
+      if (list.length < 2) return;
+      list.sort(rank);
+      const baru = list[list.length - 1];
+      list.slice(0, -1).forEach(lama => {
+        let jadwal = Array.isArray(lama.jadwal) ? lama.jadwal : [];
+        if (!jadwal.length && typeof generateJadwalFromPinjaman === 'function') {
+          try { jadwal = generateJadwalFromPinjaman(lama) || []; } catch (e) {}
+        }
+        const belum = jadwal.filter(j => j.status === 'belum');
+        items.push({
+          lama, baru,
+          a: ang.get(String(lama.anggotaId)) || {},
+          pokok: num(lama.sisaPokok),
+          jasa: belum.reduce((z, j) => z + num(j.jasa), 0),
+          bulan: belum.length
+        });
+      });
+    });
+    return items;
+  }
+
+  function esc(s) {
+    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  window.rhbDoScan = function () {
+    const items = scan();
+    lastItems = items;
+    const sum = document.getElementById('rhbSummaryFixed');
+    const det = document.getElementById('rhbDetailFixed');
+    const btn = document.getElementById('rhbBtnApply');
+    if (!sum || !det) { alert('Panel koreksi tidak ditemukan.'); return; }
+
+    if (!items.length) {
+      sum.innerHTML = '<span class="text-success"><b>Tidak ada pinjaman ganda.</b></span> Setiap anggota hanya punya 1 pinjaman aktif per jenis.';
+      det.style.display = 'none';
+      det.innerHTML = '';
+      if (btn) btn.disabled = true;
+      if (typeof toast === 'function') toast('Tidak ada pinjaman ganda');
+      return;
+    }
+
+    const tp = items.reduce((z, x) => z + x.pokok, 0);
+    const tj = items.reduce((z, x) => z + x.jasa, 0);
+    sum.innerHTML = '<span class="text-danger"><b>' + items.length + ' pinjaman lama masih aktif</b></span> padahal sudah ada yang lebih baru sejenis. Total sisa pokok ' +
+      (typeof rupiah === 'function' ? rupiah(tp) : tp) + ', jasa ' + (typeof rupiah === 'function' ? rupiah(tj) : tj) + '.';
+
+    det.style.display = 'block';
+    det.innerHTML =
+      '<div class="alert alert-warning small mb-2">Pinjaman <b>lama</b> akan berstatus <b>direhab</b>: sisa pokok &amp; jasa dianggap sudah masuk lewat pinjaman baru, jadwal ditutup, <b>tidak ditagih lagi</b>. Tidak ada mutasi kas/bank.</div>' +
+      '<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr>' +
+      '<th>Anggota</th><th>Jenis</th><th>Pinjaman lama</th><th>Pinjaman baru</th>' +
+      '<th class="text-end">Sisa pokok</th><th class="text-end">Sisa jasa</th><th class="text-center">Bln</th></tr></thead><tbody>' +
+      items.map(x =>
+        '<tr><td><b>' + esc(x.a.nama || '-') + '</b></td><td>' + esc(jnorm(jo(x.lama))) +
+        '</td><td><code>' + esc(x.lama.no || '-') + '</code><div class="emp-meta">' + esc(dateOf(x.lama)) + ' · ' +
+        (typeof rupiah === 'function' ? rupiah(x.lama.jumlah) : x.lama.jumlah) + '</div></td>' +
+        '<td><code>' + esc(x.baru.no || '-') + '</code><div class="emp-meta">' + esc(dateOf(x.baru)) + ' · ' +
+        (typeof rupiah === 'function' ? rupiah(x.baru.jumlah) : x.baru.jumlah) + '</div></td>' +
+        '<td class="text-end">' + (typeof rupiah === 'function' ? rupiah(x.pokok) : x.pokok) +
+        '</td><td class="text-end">' + (typeof rupiah === 'function' ? rupiah(x.jasa) : x.jasa) +
+        '</td><td class="text-center">' + x.bulan + '</td></tr>'
+      ).join('') +
+      '</tbody><tfoot><tr class="fw-bold"><td colspan="4">Total dianggap lunas via rehab</td>' +
+      '<td class="text-end">' + (typeof rupiah === 'function' ? rupiah(tp) : tp) +
+      '</td><td class="text-end">' + (typeof rupiah === 'function' ? rupiah(tj) : tj) +
+      '</td><td></td></tr></tfoot></table></div>';
+
+    if (btn) btn.disabled = !canWrite();
+    if (!canWrite() && typeof toast === 'function') toast('Hanya admin yang dapat menerapkan');
+  };
+
+  window.rhbDoApply = function () {
+    if (!canWrite()) { alert('Hanya admin yang dapat menerapkan koreksi.'); return; }
+    const items = lastItems.length ? lastItems : scan();
+    if (!items.length) { alert('Tidak ada pinjaman ganda.'); return; }
+
+    const tp = items.reduce((z, x) => z + x.pokok, 0);
+    const tj = items.reduce((z, x) => z + x.jasa, 0);
+    if (!confirm(
+      'Terapkan rehab otomatis untuk ' + items.length + ' pinjaman lama?\n\n' +
+      'Sisa pokok: ' + (typeof rupiah === 'function' ? rupiah(tp) : tp) + '\n' +
+      'Sisa jasa: ' + (typeof rupiah === 'function' ? rupiah(tj) : tj) + '\n\n' +
+      'Pinjaman lama → DIREHAB, jadwal ditutup, tidak ditagih lagi.\n' +
+      'Tidak ada mutasi kas/bank.'
+    )) return;
+
+    // Backup
+    try {
+      const pins0 = DB.load('pinjaman') || [];
+      localStorage.setItem('kop_backup_pinjaman_' + Date.now(), JSON.stringify(pins0));
+    } catch (e) {}
+
+    const pins = DB.load('pinjaman') || [];
+    const byId = new Map(pins.map(p => [String(p.id), p]));
+    let n = 0, totalPokok = 0, totalJasa = 0;
+
+    items.forEach(it => {
+      const old = byId.get(String(it.lama.id));
+      const nw = byId.get(String(it.baru.id));
+      if (!old || !nw || old.status !== 'cair') return;
+
+      if (!Array.isArray(old.jadwal) || !old.jadwal.length) {
+        try {
+          old.jadwal = typeof generateJadwalFromPinjaman === 'function'
+            ? generateJadwalFromPinjaman(old) : [];
+        } catch (e) { old.jadwal = []; }
+      }
+      const belum = old.jadwal.filter(j => j.status === 'belum');
+      const pokok = num(old.sisaPokok);
+      const jasa = belum.reduce((z, j) => z + num(j.jasa), 0);
+
+      belum.forEach(j => {
+        j.status = 'lunas';
+        j.via = 'rehab_otomatis';
+        j.pelunasanRehabId = nw.id;
+      });
+
+      Object.assign(old, {
+        status: 'direhab',
+        historiOnly: true,
+        sisaPokok: 0,
+        legacySisaTenor: 0,
+        rehabToId: nw.id,
+        rehabAtPeriod: per(dateOf(nw)),
+        rehabPokokLunas: pokok,
+        rehabJasaLunas: jasa,
+        rehabPelunasan: pokok + jasa,
+        rehabOtomatis: true,
+        rehabTanggalProses: typeof todayStr === 'function' ? todayStr() : new Date().toISOString().slice(0, 10)
+      });
+
+      nw.rehab = true;
+      nw.rehabUnlinked = false;
+      nw.rehabFromId = nw.rehabFromId || old.id;
+      nw.rehabDariPinjamanId = nw.rehabDariPinjamanId || old.id;
+      nw.rehabDariNo = nw.rehabDariNo || old.no;
+      if (!(+nw.rehabPelunasan > 0)) nw.rehabPelunasan = pokok + jasa;
+
+      n++;
+      totalPokok += pokok;
+      totalJasa += jasa;
+    });
+
+    if (!n) { alert('Tidak ada perubahan yang diterapkan.'); return; }
+
+    try { if (window.rhbSuperReset) window.rhbSuperReset(); } catch (e) {}
+
+    window._auditReason = 'Koreksi massal rehab pinjaman ganda (panel tetap v6.69)';
+    try {
+      DB.save('pinjaman', pins);
+      const logs = DB.load('logs') || [];
+      logs.push({
+        id: typeof uid === 'function' ? uid() : 'LOG-' + Date.now(),
+        tanggal: typeof todayStr === 'function' ? todayStr() : new Date().toISOString().slice(0, 10),
+        user: (currentUser && currentUser.username) || 'admin',
+        aksi: 'REHAB MASSAL PINJAMAN V6.69',
+        detail: n + ' pinjaman lama → direhab; pokok ' +
+          (typeof rupiah === 'function' ? rupiah(totalPokok) : totalPokok) +
+          ' + jasa ' +
+          (typeof rupiah === 'function' ? rupiah(totalJasa) : totalJasa) +
+          '; tanpa mutasi kas/bank'
+      });
+      DB.save('logs', logs);
+    } finally {
+      window._auditReason = '';
+    }
+
+    try { renderPinjaman(); } catch (e) {}
+    try { if (typeof profilPiutangRender === 'function') profilPiutangRender(); } catch (e) {}
+    try { loadDashboard(); } catch (e) {}
+    try { if (typeof renderPayroll === 'function') renderPayroll(); } catch (e) {}
+
+    lastItems = [];
+    const btn = document.getElementById('rhbBtnApply');
+    if (btn) btn.disabled = true;
+    const sum = document.getElementById('rhbSummaryFixed');
+    if (sum) sum.innerHTML = '<span class="text-success"><b>Selesai:</b> ' + n + ' pinjaman lama diubah menjadi DIREHAB.</span> Tekan Periksa lagi untuk memastikan.';
+    const det = document.getElementById('rhbDetailFixed');
+    if (det) { det.style.display = 'none'; det.innerHTML = ''; }
+
+    alert('Selesai: ' + n + ' pinjaman lama diubah menjadi DIREHAB.\nPokok: ' +
+      (typeof rupiah === 'function' ? rupiah(totalPokok) : totalPokok) +
+      '\nJasa: ' + (typeof rupiah === 'function' ? rupiah(totalJasa) : totalJasa));
+    if (typeof toast === 'function') toast('Rehab massal selesai: ' + n + ' pinjaman');
+  };
+
+  // Auto-scan ringan saat buka menu Pinjaman
+  if (typeof goPage === 'function') {
+    const og = goPage;
+    goPage = function (p) {
+      const r = og.apply(this, arguments);
+      if (p === 'pinjaman') {
+        setTimeout(function () {
+          try {
+            const items = scan();
+            const sum = document.getElementById('rhbSummaryFixed');
+            if (sum && items.length) {
+              sum.innerHTML = '<span class="text-danger"><b>' + items.length + ' pinjaman ganda terdeteksi.</b></span> Tekan <b>Periksa</b> untuk melihat detail.';
+            }
+          } catch (e) {}
+        }, 200);
+      }
+      return r;
+    };
+  }
 })();
 </script>
 </body>
