@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.62', APP_BUILD = '2026-12-05';
+const APP_VERSION = '6.63', APP_BUILD = '2026-12-05';
 const APP_CHANGELOG = [
+  ['6.63', '2026-12-05', 'Login: kotak Demo Petugas diganti MOTO Koperasi, teks Login Anggota diperbarui; Buku Tabungan anggota tidak lagi menampilkan Profil Simpanan; Cetak Kartu Anggota kini tampil langsung di halaman (pratinjau HTML) dengan tombol Cetak dan Unduh PDF; deteksi pinjaman ganda sejenis (USP/EMG/Lain2/Kasbon/Barang) kini mengabaikan perbedaan penulisan jenis sehingga sisa piutang tidak terhitung dua kali'],
   ['6.62', '2026-12-05', 'Beranda anggota kembali ke tampilan v6.60 (Simpanan Wajib 32,49% tersedia); kotak Profil Simpanan dihapus dari Beranda (sudah ada di Simpanan dan Buku Tabungan); ditambah kartu Simpanan Pokok 100% dan Simpanan Wajib Awal di bawah Pengumuman; aturan satu pinjaman aktif per jenis berlaku juga untuk Kasbon dan Barang; sisa hutang berjalan (dashboard, Profil Piutang, portal anggota, neraca, batas pinjaman, anggota keluar) hanya menghitung pinjaman terakhir per jenis; total pelunasan rehab masuk Cicilan Dibayar anggota; penjaga double tagih payroll tetap dipakai'],
   ['6.61', '2026-12-05', 'Anti double tagih: satu pinjaman aktif per jenis (USP, EMG, Lain2) - pinjaman lebih baru dianggap rehab pinjaman lama (pokok dan jasa lama sudah tercatat, tidak ditagih lagi); penjaga payroll hanya menagih pinjaman terbaru per jenis; menu Pinjaman: Cek Pinjaman Ganda / Rehab Otomatis dengan pratinjau dan konfirmasi; sinkron histori tidak lagi membuat pinjaman lama aktif; tagihan histori sesudah rehab ditutup; kartu Simpanan Wajib dan Total Simpanan di beranda anggota kembali menampilkan saldo penuh'],
   ['6.60', '2026-12-05', 'Beranda anggota: kartu Total Simpanan Wajib Tersedia dan Total Dana Tersedia dihapus (terwakili rincian Profil Simpanan, yang tetap tampil sesuai saldo); Histori tagihan otomatis tersambung ke menu Pinjaman (cocokkan pinjaman yang ada atau buat otomatis), rekonsiliasi pembayaran memperbarui sisa pokok piutang dan jadwal, Profil Piutang Anggota menampilkan sisa piutang terbaru beserta ringkasan histori'],
@@ -872,12 +873,12 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
         </button>
       </form>
       <div class="demo-box mt-3" id="demoBoxAdmin">
-        <b>Demo Petugas:</b><br>
-        superadmin / password123<br>admin / password123
+        <b>MOTO KOPERASI</b><br>
+        &ldquo;Menjadi koperasi modern yang profesional, transparan, dan berdaya saing untuk memajukan ekonomi anggota&rdquo;
       </div>
       <div class="demo-box mt-3 d-none" id="demoBoxMember" style="background:#e0f2fe;border-color:#7dd3fc;color:#075985">
         <b>Login Anggota:</b><br>
-        Gunakan <b>NIP (No. Karyawan)</b> sebagai username.<br>Password awal: password123. Koreksi password hanya dapat dilakukan oleh Super Admin.
+        Gunakan <b>NIP Karyawan</b> Cth:(8888-8888) sebagai username.<br>Password awal: password123. Password diganti sendiri, Lupa password hanya dapat dilakukan oleh Admin.
       </div>
       <div class="text-center mt-3" style="font-size:12px;color:#6b7280">KOPKARIN <b>v<span class="app-ver"></span></b> • build <span class="app-build"></span></div>
     </div>
@@ -1836,7 +1837,6 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
       <div class="panel"><div class="panel-head"><h6><i class="bi bi-journal-bookmark me-1"></i> Buku Tabungan</h6>
         <button class="btn btn-sm btn-outline-danger" onclick="memberTabunganPDF()" style="font-size:12px"><i class="bi bi-file-pdf"></i> PDF</button></div>
         <div class="panel-body">
-          <div id="mPwBoxTab"></div>
           <div class="row g-2 mb-3">
             <div class="col-6"><label class="form-label" style="font-size:11px">Dari tanggal</label><input type="date" class="form-control form-control-sm" id="mTabDari" onchange="renderMemberTabungan(ANGF(currentUser.anggotaId))"></div>
             <div class="col-6"><label class="form-label" style="font-size:11px">Sampai tanggal</label><input type="date" class="form-control form-control-sm" id="mTabSampai" onchange="renderMemberTabungan(ANGF(currentUser.anggotaId))"></div>
@@ -2084,6 +2084,18 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
       <button class="btn btn-outline-secondary" onclick="pdfPrevOpen()"><i class="bi bi-box-arrow-up-right me-1"></i> Buka</button>
       <button class="btn btn-outline-primary" onclick="pdfPrevDownload()"><i class="bi bi-download me-1"></i> Unduh PDF</button>
       <button class="btn btn-primary-c" onclick="pdfPrevPrint()"><i class="bi bi-printer me-1"></i> Cetak</button>
+    </div>
+  </div></div>
+</div>
+
+<!-- MODAL TAMPIL KARTU ANGGOTA -->
+<div class="modal fade" id="modalKartuPrev" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-fullscreen-sm-down"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title"><i class="bi bi-person-vcard me-1"></i> <span id="kartuPrevTitle">Kartu Anggota</span></h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body p-0" style="background:#e9edf3"><iframe id="kartuPrevFrame" style="width:100%;height:340px;border:0" title="Kartu Anggota"></iframe></div>
+    <div class="modal-footer flex-wrap gap-2">
+      <button class="btn btn-outline-primary" onclick="kartuPrevPdf()"><i class="bi bi-download me-1"></i> Unduh PDF</button>
+      <button class="btn btn-primary-c" onclick="kartuPrevPrint()"><i class="bi bi-printer me-1"></i> Cetak</button>
     </div>
   </div></div>
 </div>
@@ -3432,6 +3444,59 @@ function editDariDetail(){
   setTimeout(() => openAnggotaModal(detailId), 350);
 }
 
+function kartuDocHTML(a){
+  const p = DB.get('pengaturan', {});
+  const foto = a.foto ? '<img src="'+a.foto+'">' : esc(a.nama.charAt(0).toUpperCase());
+  let html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kartu Anggota - ${esc(a.nama)}</title>
+<style>
+@page{size:auto;margin:12mm}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#f4f6fb;display:flex;justify-content:center;padding:30px;margin:0}
+.card{width:350px;height:220px;border-radius:14px;overflow:hidden;position:relative;background:linear-gradient(135deg,#0a1e3f,#123163 65%,#1a3d7a);color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.25);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.card:after{content:'';position:absolute;right:-50px;top:-50px;width:170px;height:170px;border-radius:50%;background:rgba(201,162,39,.22)}
+.hd{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:2px solid #c9a227}
+.lg{overflow:hidden;width:28px;height:28px;border-radius:7px;background:#c9a227;color:#0a1e3f;font-weight:800;display:flex;align-items:center;justify-content:center}
+.hd b{font-size:12px;display:block;letter-spacing:.5px}.hd small{font-size:7.5px;opacity:.85;display:block}
+.bd{display:flex;gap:12px;padding:11px 14px;position:relative;z-index:1}
+.ph{width:70px;height:88px;border-radius:8px;background:#c9a227;color:#0a1e3f;font-size:34px;font-weight:800;display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px solid rgba(255,255,255,.4);flex-shrink:0}
+.ph img{width:100%;height:100%;object-fit:cover}
+.nm{font-size:13px;font-weight:800;margin-bottom:4px}
+table{font-size:8.5px;border-collapse:collapse}td{padding:1.5px 0;vertical-align:top}td:first-child{opacity:.75;padding-right:6px;white-space:nowrap}
+.ft{position:absolute;bottom:0;left:0;right:0;background:#c9a227;color:#0a1e3f;font-size:8px;font-weight:700;padding:4px 14px;display:flex;justify-content:space-between}
+body{padding-top:20px!important}.noprint{position:fixed;top:0;left:0;right:0;background:#0a1e3f;padding:8px 14px;display:flex;gap:8px;justify-content:center;z-index:9}.noprint button{border:0;border-radius:8px;padding:6px 16px;font-weight:700;cursor:pointer;background:#c9a227;color:#0a1e3f}@media print{.noprint{display:none!important}body{padding-top:0!important}}
+</style></head><body>
+<div class="card"><div class="hd"><div class="lg">${p.logo ? '<img src="'+p.logo+'" style="width:100%;height:100%;object-fit:contain">' : 'K'}</div><div><b>KARTU ANGGOTA ${esc(p.nama || 'KOPKARIN')}</b><small>KOPERASI KARYAWAN ${esc(p.pt || 'PT. INSANSANDANG INTERNUSA')}</small></div></div>
+<div class="bd"><div class="ph">${foto}</div><div><div class="nm">${esc(a.nama)}</div><table>
+<tr><td>NIP</td><td>: ${esc(noAng(a))}</td></tr>
+<tr><td>Dept / Jabatan</td><td>: ${esc(val(a.dept))}${a.jabatan ? ' / ' + esc(a.jabatan) : ''}</td></tr>
+<tr><td>Tempat, Tgl Lahir</td><td>: ${esc(ttl(a))}</td></tr>
+<tr><td>Tgl Masuk Kerja</td><td>: ${esc(tglPanjang(tglMasukOf(a)))}</td></tr>
+</table></div></div>
+<div class="ft"><span>Anggota sejak: ${esc(tglPanjang(a.tgl))}</span><span>${esc((a.status || '').toUpperCase())}</span></div></div>
+
+
+
+</body></html>`;
+  return html;
+}
+let _kartuId = null;
+function cetakKartuTampil(id){
+  const a = DB.load('anggota').find(x => x.id === id); if (!a) return;
+  _kartuId = id;
+  document.getElementById('kartuPrevTitle').textContent = 'Kartu Anggota - ' + a.nama;
+  document.getElementById('kartuPrevFrame').srcdoc = kartuDocHTML(a);
+  const el = document.getElementById('modalKartuPrev');
+  bootstrap.Modal.getOrCreateInstance(el).show();
+  setTimeout(() => { const bd = document.querySelectorAll('.modal-backdrop'); if (bd.length) bd[bd.length - 1].style.zIndex = 1060; el.style.zIndex = 1065; }, 50);
+}
+function kartuPrevPrint(){
+  const fr = document.getElementById('kartuPrevFrame');
+  try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch(e){ alert('Browser menolak cetak langsung. Gunakan tombol Unduh PDF.'); }
+}
+async function kartuPrevPdf(){
+  if (!pdfReady()){ alert('Library PDF belum termuat (perlu internet). Gunakan tombol Cetak.'); return; }
+  const a = DB.load('anggota').find(x => x.id === _kartuId); if (!a) return;
+  try { await cetakKartuPDF(_kartuId, true); } catch(e){ console.error(e); alert('Gagal membuat PDF kartu: ' + (e && e.message || e)); }
+}
 function cetakKartuHTML(id){
   const a = DB.load('anggota').find(x => x.id === id);
   if (!a) return;
@@ -6006,7 +6071,8 @@ function pdfCoverImg(src, w, h){
     im.onerror = () => res(null); im.src = src;
   });
 }
-async function cetakKartu(id){
+async function cetakKartu(id){ cetakKartuTampil(id); }
+async function cetakKartuPDF(id, saveDirect){
   const a = DB.load('anggota').find(x => x.id === id); if (!a) return;
   if (!pdfReady()) return cetakKartuHTML(id);
   const p = DB.get('pengaturan', {}), d = new window.jspdf.jsPDF({unit:'mm', format:'a4'}), PW = d.internal.pageSize.getWidth();
@@ -6037,6 +6103,7 @@ async function cetakKartu(id){
   d.setTextColor(10,30,63); d.setFont('helvetica','bold'); d.setFontSize(5.5);
   d.text('Anggota sejak: ' + pdfTxt(tglPanjang(a.tgl)), x0 + 4, y0 + H - 2.3); d.text(pdfTxt((a.status || '').toUpperCase()), x0 + W - 4, y0 + H - 2.3, {align:'right'});
   d.setDrawColor(190,190,190); d.setLineWidth(0.15); d.setLineDashPattern([1.2, 1.2], 0); d.roundedRect(x0 - 2, y0 - 2, W + 4, H + 4, 3.5, 3.5, 'S'); d.setLineDashPattern([], 0);
+  if (saveDirect){ d.save('kartu-anggota-' + (noAng(a) || id) + '.pdf'); return; }
   showPdfPreview(d, 'kartu-anggota-' + (noAng(a) || id) + '.pdf', 'Kartu Anggota - ' + a.nama);
 }
 async function cetakProfil(id){
@@ -8369,7 +8436,7 @@ function pwPdfNote(d, aid, y, L, R){
 // ---- portal anggota ----
 function pwRenderMember(a){
   const html = pwBoxHTML(a.id);
-  ['mPwBoxHome','mPwBoxSim','mPwBoxTab'].forEach(id => { const e = document.getElementById(id); if (e) e.innerHTML = html; });
+  ['mPwBoxHome','mPwBoxSim'].forEach(id => { const e = document.getElementById(id); if (e) e.innerHTML = html; });
   try { const c = pwCfg(), x = pwCalc(a.id);
     if (c.aktif && c.tampilAnggota && (x.s.hak > 0 || x.pokok > 0)){ const sub = (id, v, t) => { const e = document.getElementById(id); if (!e) return; e.textContent = rupiah(v); const card = e.closest('.member-card'), sb = card && card.querySelector('.sub'); if (sb) sb.textContent = t; };
       sub('mSimpananWajib', x.totalWajibTersedia, 'Tersedia (di luar dana sengketa)'); sub('mTotalSimpanan', x.totalSemuaTersedia, 'Tersedia (di luar dana sengketa)'); } } catch(e){}
@@ -9096,7 +9163,7 @@ pwBoxHTML = function(aid, forAdmin){
 pwRenderMember = function(a){
   if(!a||!a.id)return;
   const x=pwCalc(a.id), html=pwBoxHTML(a.id,false);
-  ['mPwBoxHome','mPwBoxSim','mPwBoxTab'].forEach(id=>{const e=document.getElementById(id);if(e)e.innerHTML=html;});
+  ['mPwBoxHome','mPwBoxSim'].forEach(id=>{const e=document.getElementById(id);if(e)e.innerHTML=html;});
   const set=(id,val,sub)=>{const e=document.getElementById(id);if(!e)return;e.textContent=rupiah(val);const card=e.closest('.member-card'),s=card&&card.querySelector('.sub');if(s&&sub)s.textContent=sub;};
   // Kartu utama menampilkan nilai yang benar-benar tersedia, bukan nilai yang masih dalam proses hukum.
   set('mSimpananPokok',x.sp.tersedia,'Dana pokok tersedia');
@@ -9147,7 +9214,7 @@ pwBoxHTML = function(aid, forAdmin){
 pwRenderMember = function(a){
   if(!a||!a.id)return;
   const x=pwCalc(a.id), html=pwBoxHTML(a.id,false);
-  ['mPwBoxHome','mPwBoxSim','mPwBoxTab'].forEach(id=>{const e=document.getElementById(id);if(e)e.innerHTML=html;});
+  ['mPwBoxHome','mPwBoxSim'].forEach(id=>{const e=document.getElementById(id);if(e)e.innerHTML=html;});
   const set=(id,val,sub)=>{const e=document.getElementById(id);if(!e)return;e.textContent=rupiah(val);const card=e.closest('.member-card'),s=card&&card.querySelector('.sub');if(s&&sub)s.textContent=sub;};
   set('mSimpananPokok',x.sp.tersedia,'Dana Pokok tersedia');
   set('mSimpananWajib',x.totalWajibTersedia,'Wajib Awal tersedia ('+pwPr(x.s.persen)+') + Wajib Berjalan');
@@ -9372,7 +9439,7 @@ pwRenderMember = function(a){
 (function(){
   const LOAN='historiPinjamanV621', TAG='historiTagihanV621';
   const REHAB_JENIS=['Pinjaman USP','Pinjaman EMG','Pinjaman Lain2','Pinjaman Kasbon','Pinjaman Barang'];
-  const num=v=>Math.round(+v||0), per=s=>String(s||'').slice(0,7), covered=j=>REHAB_JENIS.includes(j);
+  const num=v=>Math.round(+v||0), per=s=>String(s||'').slice(0,7), jnorm=j=>{ const t=String(j||'').replace(/\s+/g,' ').trim().toLowerCase().replace(/^pinjaman\s+/,''); return t==='usp'?'Pinjaman USP':t==='emg'?'Pinjaman EMG':t==='lain2'||t==='lain-lain'||t==='lain 2'?'Pinjaman Lain2':t==='kasbon'?'Pinjaman Kasbon':t==='barang'?'Pinjaman Barang':String(j||''); }, covered=j=>REHAB_JENIS.includes(jnorm(j));
   const dateOf=p=>String(p.tanggalCair||p.tanggal||'').slice(0,10);
   const rank=(a,b)=>{ const da=dateOf(a), db=dateOf(b); if(da!==db) return da<db?-1:1; const ia=+a.id||0, ib=+b.id||0; if(ia!==ib) return ia<ib?-1:1; return String(a.no||'').localeCompare(String(b.no||'')); };
   const canWrite=()=>{ try{ return !!currentUser && currentUser.type==='admin' && !isReadOnly(); }catch(e){ return false; } };
@@ -9381,12 +9448,12 @@ pwRenderMember = function(a){
   // v6.62: pinjaman yang sudah digantikan pinjaman baru sejenis (dianggap rehab) tidak ikut menghitung sisa hutang berjalan.
   let supCache={t:0,set:null};
   window.rhbSuperReset=()=>{ supCache={t:0,set:null}; };
-  window.rhbSuper=p=>{ const now=Date.now(); if(!supCache.set||now-supCache.t>300){ const st=new Set(), g=new Map(); (DB.load('pinjaman')||[]).forEach(x=>{ if(activeLoan(x)){ const k=String(x.anggotaId)+'|'+jenisOf(x); if(!g.has(k)) g.set(k,[]); g.get(k).push(x); } }); g.forEach(l=>{ if(l.length>1){ l.sort(rank); l.slice(0,-1).forEach(x=>st.add(String(x.id))); } }); supCache={t:now,set:st}; } return supCache.set.has(String(p.id)); };
+  window.rhbSuper=p=>{ const now=Date.now(); if(!supCache.set||now-supCache.t>300){ const st=new Set(), g=new Map(); (DB.load('pinjaman')||[]).forEach(x=>{ if(activeLoan(x)){ const k=String(x.anggotaId)+'|'+jnorm(jenisOf(x)); if(!g.has(k)) g.set(k,[]); g.get(k).push(x); } }); g.forEach(l=>{ if(l.length>1){ l.sort(rank); l.slice(0,-1).forEach(x=>st.add(String(x.id))); } }); supCache={t:now,set:st}; } return supCache.set.has(String(p.id)); };
 
   // ---- pemindaian pinjaman ganda ----
   function scan(){
     const pins=DB.load('pinjaman')||[], ang=new Map((DB.load('anggota')||[]).map(a=>[String(a.id),a])), g=new Map(), items=[];
-    pins.forEach(p=>{ if(activeLoan(p)){ const k=String(p.anggotaId)+'|'+jenisOf(p); if(!g.has(k)) g.set(k,[]); g.get(k).push(p); } });
+    pins.forEach(p=>{ if(activeLoan(p)){ const k=String(p.anggotaId)+'|'+jnorm(jenisOf(p)); if(!g.has(k)) g.set(k,[]); g.get(k).push(p); } });
     g.forEach(list=>{
       if(list.length<2) return; list.sort(rank); const baru=list[list.length-1];
       list.slice(0,-1).forEach(lama=>{ const belum=jadwalOf(lama).filter(j=>j.status==='belum');
