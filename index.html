@@ -16,8 +16,10 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.60', APP_BUILD = '2026-12-05';
+const APP_VERSION = '6.62', APP_BUILD = '2026-12-05';
 const APP_CHANGELOG = [
+  ['6.62', '2026-12-05', 'Beranda anggota kembali ke tampilan v6.60 (Simpanan Wajib 32,49% tersedia); kotak Profil Simpanan dihapus dari Beranda (sudah ada di Simpanan dan Buku Tabungan); ditambah kartu Simpanan Pokok 100% dan Simpanan Wajib Awal di bawah Pengumuman; aturan satu pinjaman aktif per jenis berlaku juga untuk Kasbon dan Barang; sisa hutang berjalan (dashboard, Profil Piutang, portal anggota, neraca, batas pinjaman, anggota keluar) hanya menghitung pinjaman terakhir per jenis; total pelunasan rehab masuk Cicilan Dibayar anggota; penjaga double tagih payroll tetap dipakai'],
+  ['6.61', '2026-12-05', 'Anti double tagih: satu pinjaman aktif per jenis (USP, EMG, Lain2) - pinjaman lebih baru dianggap rehab pinjaman lama (pokok dan jasa lama sudah tercatat, tidak ditagih lagi); penjaga payroll hanya menagih pinjaman terbaru per jenis; menu Pinjaman: Cek Pinjaman Ganda / Rehab Otomatis dengan pratinjau dan konfirmasi; sinkron histori tidak lagi membuat pinjaman lama aktif; tagihan histori sesudah rehab ditutup; kartu Simpanan Wajib dan Total Simpanan di beranda anggota kembali menampilkan saldo penuh'],
   ['6.60', '2026-12-05', 'Beranda anggota: kartu Total Simpanan Wajib Tersedia dan Total Dana Tersedia dihapus (terwakili rincian Profil Simpanan, yang tetap tampil sesuai saldo); Histori tagihan otomatis tersambung ke menu Pinjaman (cocokkan pinjaman yang ada atau buat otomatis), rekonsiliasi pembayaran memperbarui sisa pokok piutang dan jadwal, Profil Piutang Anggota menampilkan sisa piutang terbaru beserta ringkasan histori'],
   ['6.59', '2026-12-04', 'Perbaikan akar masalah: patch simpanan v6.44-v6.58 kini dijalankan setelah kode utama termuat sehingga kartu TOTAL SIMPANAN WAJIB TERSEDIA dan TOTAL DANA TERSEDIA di Beranda Anggota benar-benar terhubung dengan rincian saldo simpanan (tidak lagi Rp 0); Rincian Simpanan Anggota dipindahkan ke posisi paling bawah Beranda Anggota'],
   ['6.58', '2026-12-04', 'Dashboard anggota: kartu TOTAL SIMPANAN WAJIB TERSEDIA dan TOTAL DANA TERSEDIA kini terhubung otomatis dengan Profil Simpanan (data menu admin); data simpanan dan persentase tersedia ditarik ulang berkala (30 detik), saat tab dibuka, dan saat aplikasi kembali aktif; kartu tidak lagi macet di Rp 0 bila ada error render'],
@@ -313,7 +315,7 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.60 - Sistem Informasi Koperasi Karyawan</title>
+<title>KOPKARIN v6.62 - Sistem Informasi Koperasi Karyawan</title>
 <meta name="app-version" content="6.56">
 <!-- KOPKARIN v6.52 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1797,6 +1799,10 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
       <div class="panel"><div class="panel-head"><h6><i class="bi bi-info-circle me-1"></i> Pengumuman</h6></div><div class="panel-body">
         <div id="mPengumuman"></div>
       </div></div>
+      <div class="row g-3 mb-3" id="mHak100Row">
+        <div class="col-6"><div class="member-card green"><div class="ic"><i class="bi bi-safe"></i></div><div class="lbl">Simpanan Pokok (100%)</div><div class="val" id="mPokok100">Rp 0</div><div class="sub">Hak simpanan pokok 100%</div></div></div>
+        <div class="col-6"><div class="member-card violet"><div class="ic"><i class="bi bi-wallet2"></i></div><div class="lbl">Simpanan Wajib Awal</div><div class="val" id="mWajibAwal100">Rp 0</div><div class="sub">Saldo awal (hak 100%)</div></div></div>
+      </div>
       <div class="row g-3 mb-3">
         <div class="col-6"><div class="member-card navy"><div class="ic"><i class="bi bi-safe"></i></div><div class="lbl">Simpanan Pokok</div><div class="val" id="mSimpananPokok">Rp 0</div><div class="sub">Saldo</div></div></div>
         <div class="col-6"><div class="member-card navy"><div class="ic"><i class="bi bi-wallet2"></i></div><div class="lbl">Simpanan Wajib</div><div class="val" id="mSimpananWajib">Rp 0</div><div class="sub">Wajib + wajib awal</div></div></div>
@@ -1809,7 +1815,7 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
       </div>
       <div class="member-info-strip mb-3" id="mInfoKaryawan"></div>
       <div class="panel"><div class="panel-head"><h6><i class="bi bi-clock-history me-1"></i> Transaksi Terakhir</h6></div><div class="panel-body p-0"><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Tanggal</th><th>Keterangan</th><th class="text-end">Jumlah</th></tr></thead><tbody id="mTblTrx"></tbody></table></div></div></div>
-      <div id="mPwBoxHome"></div>
+      <div id="mPwBoxHome" style="display:none"></div>
     </div>
     <div class="msection" id="msec-simpanan" style="display:none">
       <div class="panel"><div class="panel-head"><h6><i class="bi bi-piggy-bank me-1"></i> Rincian Simpanan</h6></div>
@@ -3081,7 +3087,7 @@ function hitungKasBankBersih(){
   const posDana=DANA.reduce((z,k)=>z+(+danaSaldo()[k]||0),0);
   const donasi=+saldoDonasi()||0;
   const kasFisik=+kasTunai()||0;
-  const pokokBelumTertagih=DB.load('pinjaman').filter(p=>p.status==='cair').reduce((z,p)=>z+(+p.sisaPokok||0),0);
+  const pokokBelumTertagih=DB.load('pinjaman').filter(p=>p.status==='cair'&&!rhbSup(p)).reduce((z,p)=>z+(+p.sisaPokok||0),0);
   const totalPenerimaanTercatat=totalSimpanan+posDana+donasi;
   return {totalSimpanan,posDana,donasi,totalPenerimaanTercatat,totalDanaTerkumpul:totalPenerimaanTercatat,kasFisik,pokokBelumTertagih,bersih:totalPenerimaanTercatat-kasFisik-pokokBelumTertagih};
 }
@@ -3095,7 +3101,7 @@ function loadDashboard(){
   document.getElementById('stAktif').textContent = anggota.filter(a => a.status === 'aktif').length;
   const totalSimpanan = mutasi.reduce((s,m) => s + (m.trx === 'setor' ? (+m.jumlah||0) : -(+m.jumlah||0)), 0);
   document.getElementById('stSimpanan').textContent = rupiah(totalSimpanan);
-  const pokokHutangAktif = pinjaman.filter(p => p.status === 'cair').reduce((s,p) => s + (+p.sisaPokok || 0), 0);
+  const pokokHutangAktif = pinjaman.filter(p => p.status === 'cair' && !rhbSup(p)).reduce((s,p) => s + (+p.sisaPokok || 0), 0);
   document.getElementById('stPiutang').textContent = rupiah(pokokHutangAktif);
   const kasUtama = +((DB.get('kas', {saldo:0}) || {}).saldo) || 0;
   const saldoBank = typeof totalBank === 'function' ? totalBank() : 0;
@@ -4711,7 +4717,7 @@ function onPilihKeluarAnggota(){
   const a = DB.load('anggota').find(x => x.id === id);
   const mutasi = DB.load('mutasi').filter(m => m.anggotaId === id);
   const simpanan = mutasi.reduce((s,m) => m.trx === 'setor' ? s + m.jumlah : s - m.jumlah, 0);
-  const pinjaman = DB.load('pinjaman').filter(p => p.anggotaId === id && p.status === 'cair').reduce((s,p) => s + p.sisaPokok, 0);
+  const pinjaman = DB.load('pinjaman').filter(p => p.anggotaId === id && p.status === 'cair' && !rhbSup(p)).reduce((s,p) => s + p.sisaPokok, 0);
   document.getElementById('infoKeluar').innerHTML = '<div class="panel" style="box-shadow:none;border:1px solid #e5e9f2"><div class="panel-body">'
     + '<h6>'+a.nama+' ('+noAng(a)+')</h6>'
     + '<p class="mb-1">Total Simpanan: <b>'+rupiah(simpanan)+'</b></p>'
@@ -4857,7 +4863,7 @@ function laporanAnggota(){
 function laporanNeraca(){
   _lapLast=['neraca'];
   const today=todayStr(), kas=+kasTunai()||0, bank=+totalBank()||0;
-  const piutang=DB.load('pinjaman').filter(p=>p.status==='cair').reduce((z,p)=>z+(+p.sisaPokok||0),0);
+  const piutang=DB.load('pinjaman').filter(p=>p.status==='cair'&&!rhbSup(p)).reduce((z,p)=>z+(+p.sisaPokok||0),0);
   const asetLikuid=kas+bank, totalAsetTeridentifikasi=asetLikuid+piutang;
   const simpanan=DB.load('mutasi').reduce((z,m)=>z+(m.trx==='setor'?1:-1)*(+m.jumlah||0),0);
   const dana=danaSaldo(), donasi=+saldoDonasi()||0;
@@ -4934,7 +4940,7 @@ function laporanPinjaman(jenis){
   jenisList.forEach(j => {
     const l = all.filter(p => jenisOf(p) === j);
     const act = l.filter(aktif);
-    const r = {n: act.length, disetujui: act.reduce((s,p) => s + (p.jumlah||0), 0), bayar: act.reduce((s,p) => s + (p.totalBayar||0), 0), sisa: l.filter(p => p.status === 'cair').reduce((s,p) => s + (p.sisaPokok||0), 0), wait: l.filter(p => p.status === 'pengajuan').length, tolak: l.filter(p => p.status === 'ditolak').length};
+    const r = {n: act.length, disetujui: act.reduce((s,p) => s + (p.jumlah||0), 0), bayar: act.reduce((s,p) => s + (p.totalBayar||0), 0), sisa: l.filter(p => p.status === 'cair' && !rhbSup(p)).reduce((s,p) => s + (p.sisaPokok||0), 0), wait: l.filter(p => p.status === 'pengajuan').length, tolak: l.filter(p => p.status === 'ditolak').length};
     Object.keys(G).forEach(k => G[k] += r[k]);
     html += '<tr><td>'+esc(j)+'</td><td class="text-end">'+r.n+'</td><td class="text-end">'+rupiah(r.disetujui)+'</td><td class="text-end">'+rupiah(r.bayar)+'</td><td class="text-end">'+rupiah(r.sisa)+'</td><td class="text-end">'+r.wait+'</td><td class="text-end">'+r.tolak+'</td></tr>';
   });
@@ -5060,9 +5066,10 @@ function renderMemberHome(a){
   const total = mutasi.reduce((s,m) => m.trx === 'setor' ? s + m.jumlah : s - m.jumlah, 0);
   const pinjaman = DB.load('pinjaman').filter(p => p.anggotaId === a.id);
   const pokokSim = mutasi.filter(m => m.jenis === 'pokok').reduce((s,m) => m.trx === 'setor' ? s + m.jumlah : s - m.jumlah, 0);
-  const angs = DB.load('angsuran').filter(g => pinjaman.some(p => p.id === g.pinjamanId && p.status !== 'ditolak'));   // pinjaman ditolak tidak dihitung
-  const cicPokok = angs.reduce((s,g) => s + (+g.pokok || 0), 0), cicJasa = angs.reduce((s,g) => s + (+g.bunga || 0), 0), cicTotal = angs.reduce((s,g) => s + (+g.total || 0), 0);
-  const aktif = pinjaman.filter(p => p.status === 'cair');
+  const angsAll = DB.load('angsuran'), angs = angsAll.filter(g => pinjaman.some(p => p.id === g.pinjamanId && p.status !== 'ditolak'));   // pinjaman ditolak tidak dihitung
+  const rhP = rhbRehabDibayar(pinjaman, angsAll);   // v6.62: total pelunasan rehab dihitung sebagai cicilan dibayar
+  const cicPokok = angs.reduce((s,g) => s + (+g.pokok || 0), 0) + rhP.pokok, cicJasa = angs.reduce((s,g) => s + (+g.bunga || 0), 0) + rhP.jasa, cicTotal = angs.reduce((s,g) => s + (+g.total || 0), 0) + rhP.total;
+  const aktif = pinjaman.filter(p => p.status === 'cair' && !rhbSup(p));
   const hutPokok = aktif.reduce((s,p) => s + (+p.sisaPokok || 0), 0);
   const hutJasa = aktif.reduce((s,p) => s + (p.jadwal && p.jadwal.length ? p.jadwal : generateJadwalFromPinjaman(p)).filter(j => j.status === 'belum').reduce((z,j) => z + (+j.jasa || 0), 0), 0);
   const setT = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = rupiah(v); };
@@ -6421,7 +6428,7 @@ function _bpHitung(c, sm, pinList, aid, jenis, excludeId){
   const base = c.dasar === 'total' ? tot : c.dasar === 'pokokwajib' ? s.pokok + s.wajib : s.wajib;
   const pj = c.perJenis && c.perJenis[jenis], kali = (pj !== undefined && pj !== null && pj !== '' && !isNaN(+pj)) ? +pj : +c.kali;
   const maks = Math.max(0, Math.round(base * kali));
-  const pakai = c.hitungSisa ? pinList.filter(p => p.anggotaId === aid && ['disetujui','cair'].includes(p.status) && p.id !== excludeId).reduce((z,p) => z + (+p.sisaPokok || 0), 0) : 0;
+  const pakai = c.hitungSisa ? pinList.filter(p => p.anggotaId === aid && ['disetujui','cair'].includes(p.status) && p.id !== excludeId && !rhbSup(p)).reduce((z,p) => z + (+p.sisaPokok || 0), 0) : 0;
   return {aktif: !!c.aktif, base, tot, wajib: s.wajib, kali, maks, pakai, sisa: Math.max(0, maks - pakai)};
 }
 function batasPinjaman(aid, jenis, excludeId){ return _bpHitung(batasCfg(), simpananMap(), DB.load('pinjaman'), aid, jenis, excludeId); }
@@ -7041,7 +7048,7 @@ function renderTutupBukuBar(){
 (function(){ const _g = goPage; goPage = function(p, n){ _g(p, n); if (p === 'laporan') renderTutupBukuBar(); }; })();
 prosesKeluar = function(id){
   const a = DB.load('anggota').find(x => x.id === id); if (!a) return;
-  const aktif = DB.load('pinjaman').filter(p => p.anggotaId === id && p.status === 'cair');
+  const aktif = DB.load('pinjaman').filter(p => p.anggotaId === id && p.status === 'cair' && !rhbSup(p));
   if (aktif.length){ alert('Tidak dapat keluar: masih ada ' + aktif.length + ' pinjaman aktif (sisa pokok ' + rupiah(aktif.reduce((z,p) => z + (+p.sisaPokok || 0), 0)) + '). Lunasi terlebih dahulu.'); return; }
   const saldo = DB.load('mutasi').filter(m => m.anggotaId === id).reduce((z,m) => z + (m.trx === 'setor' ? 1 : -1) * (+m.jumlah || 0), 0);
   if (saldo > 0){ alert('Tidak dapat keluar: saldo simpanan ' + rupiah(saldo) + ' belum dikembalikan. Catat penarikan di menu Simpanan terlebih dahulu.'); return; }
@@ -8261,6 +8268,9 @@ function hist621Export(){
 }
 
 
+// v6.62: helper "pinjaman terakhir per jenis" & total pelunasan rehab (dipakai tampilan hutang/piutang)
+function rhbSup(p){ try{ return !!(window.rhbSuper && window.rhbSuper(p)); }catch(e){ return false; } }
+function rhbRehabDibayar(pins, angs){ let pokok=0, jasa=0; (pins||[]).forEach(p=>{ if(p.status!=='direhab'||!(p.rehabPokokLunas>0||p.rehabJasaLunas>0)) return; if((angs||[]).some(g=>String(g.pinjamanId)===String(p.id)&&/rehab/i.test(String(g.sumber||'')))) return; pokok+=+p.rehabPokokLunas||0; jasa+=+p.rehabJasaLunas||0; }); return {pokok,jasa,total:pokok+jasa}; }
 // ===== PROFIL PIUTANG ANGGOTA =====
 function profilPiutangInit(){
   const anggota=DB.load('anggota')||[];
@@ -8273,7 +8283,7 @@ function profilPiutangReset(){const d=document.getElementById('ppFilterDept'),a=
 function wajibMap(){ const m = new Map(); DB.load('mutasi').forEach(x => { if (x.jenis==='wajib'||x.jenis==='wajib_awal') m.set(x.anggotaId, (m.get(x.anggotaId)||0) + (x.trx==='setor'?1:-1)*(+x.jumlah||0)); }); return m; }
 function profilPiutangRender(){
   window._wjm = wajibMap();
-  const members=DB.load('anggota')||[], loans=(DB.load('pinjaman')||[]).filter(p=>p.status==='cair'&&!p.historiOnly&&Math.max(0,+p.sisaPokok||0)>0);
+  const members=DB.load('anggota')||[], loans=(DB.load('pinjaman')||[]).filter(p=>p.status==='cair'&&!p.historiOnly&&!rhbSup(p)&&Math.max(0,+p.sisaPokok||0)>0);
   const dept=document.getElementById('ppFilterDept')?.value||'', aid=document.getElementById('ppFilterAnggota')?.value||'', q=(document.getElementById('ppSearch')?.value||'').trim().toLowerCase();
   const rows=loans.map(p=>({p,a:members.find(a=>String(a.id)===String(p.anggotaId))})).filter(x=>x.a&&(!dept||String(x.a.dept||'')===dept)&&(!aid||String(x.a.id)===aid)&&(!q||[x.a.nama,x.a.noKaryawan,x.a.nik,x.p.no,x.p.jenis,x.a.dept].join(' ').toLowerCase().includes(q)));
   const grouped=new Map(); rows.forEach(x=>{const k=String(x.a.id);if(!grouped.has(k))grouped.set(k,{a:x.a,loans:[]});grouped.get(k).loans.push(x.p);});
@@ -9181,9 +9191,13 @@ pwRenderMember = function(a){
     if (!a || !a.id) return;
     let x; try { x = pwCalc(a.id); } catch(e){ console.warn('Profil simpanan anggota:', e); return; }
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = rupiah(v || 0); };
-    set('mTotalWajibTersedia', x.totalWajibTersedia); set('mTotalDanaTersedia', x.totalSemuaTersedia);
+    // v6.62: kartu utama kembali seperti v6.60 (dana tersedia); simpanan pokok 100% & wajib awal ditampilkan di bawah Pengumuman.
+    const sub = (id, t) => { const e = document.getElementById(id), c = e && e.closest('.member-card'), s = c && c.querySelector('.sub'); if (s) s.textContent = t; };
+    let pct = (typeof pwPr === 'function') ? String(pwPr(x.s.persen)) : String(x.s.persen); if (pct.indexOf('%') < 0) pct += '%';
+    set('mPokok100', x.sp.hak || x.pokok || 0); set('mWajibAwal100', x.s.hak || 0);
     set('mSimpananPokok', x.sp.tersedia); set('mSimpananWajib', x.totalWajibTersedia);
     set('mSimpananSukarela', x.sukarela); set('mTotalSimpanan', x.totalSemuaTersedia);
+    sub('mSimpananPokok', 'Dana pokok tersedia'); sub('mSimpananWajib', 'Wajib awal tersedia (' + pct + ') + wajib berjalan'); sub('mTotalSimpanan', 'Total seluruh dana tersedia');
     lastSig = sigOf(a);
   }
   // Kartu selalu dilukis, walau rantai render sebelumnya (kotak rincian) gagal.
@@ -9199,7 +9213,8 @@ pwRenderMember = function(a){
     } catch(e){ console.warn('Sinkron simpanan anggota:', e); } finally { busy = false; }
   }
   const oh = renderMemberHome;
-  renderMemberHome = function(a){ try { oh(a); } catch(e){ console.warn('renderMemberHome:', e); } try { pwRenderMember(a); } catch(e){} paintCards(a); const bx = document.getElementById('mPwBoxHome'); if (bx && !bx.innerHTML) { try { bx.innerHTML = pwBoxHTML(a.id, false); } catch(e){} } };
+  renderMemberHome = function(a){ try { oh(a); } catch(e){ console.warn('renderMemberHome:', e); } try { pwRenderMember(a); } catch(e){} paintCards(a); const bx = document.getElementById('mPwBoxHome'); if (bx) bx.innerHTML = '';
+  };
   try { const a0 = memberNow(); if (a0) renderMemberHome(a0); } catch(e){}
   setInterval(syncMember, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncMember(); });
@@ -9232,13 +9247,14 @@ pwRenderMember = function(a){
   }
 
   // Buat pinjaman baru di menu Pinjaman dari histori (jadwal mengikuti nominal tagihan histori).
-  function buildPin(loan, tags){
+  function buildPin(loan, tags, superseded){
     const n = Math.max(1, num(loan.tenor)), jumlah = num(loan.pokokAwal);
     const sorted = tags.slice().sort((a,b) => String(a.periodeTagihan).localeCompare(String(b.periodeTagihan)));
     const byPer = new Map(sorted.map(t => [t.periodeTagihan, t])), ref = sorted[sorted.length-1];
     const pokDef = ref ? num(ref.pokokTagih) : Math.round(jumlah / n), jasDef = ref ? num(ref.jasaTagih) : 0;
     const st = String(loan.status || 'aktif').toLowerCase();
-    const status = st.includes('lunas') ? 'lunas' : st.includes('rehab') ? 'direhab' : 'cair';
+    let status = st.includes('lunas') ? 'lunas' : st.includes('rehab') ? 'direhab' : 'cair';
+    if (status === 'cair' && superseded) status = 'direhab';   // v6.61: sudah ada pinjaman baru sejenis = rehab, tidak ditagih lagi
     let sisa = jumlah; const jadwal = [];
     for (let k = 1; k <= n; k++){
       const pr = addM(loan.tanggalPinjaman, k), t = byPer.get(pr);
@@ -9297,7 +9313,9 @@ pwRenderMember = function(a){
       loans.forEach(loan => {
         const lt = tags.filter(t => t.loanId === loan.id);
         let p = findPin(loan, pins, used);
-        if (!p){ p = buildPin(loan, lt); pins.push(p); pinCh = true; }
+        const newer = loans.filter(o => o.id !== loan.id && String(o.anggotaId) === String(loan.anggotaId) && o.jenis === loan.jenis && ['Pinjaman USP','Pinjaman EMG','Pinjaman Lain2','Pinjaman Kasbon','Pinjaman Barang'].includes(o.jenis) && !String(o.status || '').toLowerCase().includes('lunas') && (per(o.tanggalPinjaman) > per(loan.tanggalPinjaman) || (per(o.tanggalPinjaman) === per(loan.tanggalPinjaman) && String(o.id) > String(loan.id)))).sort((a,b) => per(a.tanggalPinjaman).localeCompare(per(b.tanggalPinjaman)) || String(a.id).localeCompare(String(b.id))).pop();
+        loan._newerId = newer ? newer.id : null;
+        if (!p){ p = buildPin(loan, lt, !!newer); pins.push(p); pinCh = true; }
         else if (p.histLoanId !== loan.id){ p.histLoanId = loan.id; pinCh = true; }
         if (p.histSync) res.created++; else res.linked++;
         used.add(p.id);
@@ -9305,6 +9323,13 @@ pwRenderMember = function(a){
         lt.forEach(t => { if (t.pinjamanId !== p.id){ t.pinjamanId = p.id; tagCh = true; } });
         const r = applyRekon(p, lt); pinCh = pinCh || r.pinCh; tagCh = tagCh || r.tagCh;
         if (p.status === 'cair') res.sisaPokok += num(p.sisaPokok);
+      });
+      // v6.61: tautkan pinjaman lama (direhab) ke pinjaman baru sejenis dan tutup tagihan histori sesudah bulan rehab.
+      const pinOf = new Map(loans.map(l => [l.id, pins.find(x => x.id === l.pinjamanId)]));
+      loans.forEach(l => { const o = pinOf.get(l.id), nw = l._newerId && pinOf.get(l._newerId); delete l._newerId;
+        if (!o || !nw || !o.histSync || o.status !== 'direhab') return;
+        if (!o.rehabToId){ o.rehabToId = nw.id; o.rehabAtPeriod = per(nw.tanggalCair || nw.tanggal); o.rehabOtomatis = true; nw.rehab = true; nw.rehabFromId = nw.rehabFromId || o.id; nw.rehabDariPinjamanId = nw.rehabDariPinjamanId || o.id; nw.rehabDariNo = nw.rehabDariNo || o.no; pinCh = true; }
+        tags.forEach(t => { if (t.loanId === l.id && per(t.periodeTagihan) >= per(nw.tanggalCair || nw.tanggal) && t.statusBayar !== 'lunas' && !t.direhab){ t.direhab = true; t.rehabKe = nw.no; tagCh = true; } });
       });
       window._auditReason = 'Sinkron histori tagihan & rekonsiliasi (V6.60)';
       try { if (pinCh) DB.save('pinjaman', pins); if (tagCh) DB.save(TAG, tags); if (loanCh) DB.save(LOAN, loans); } finally { window._auditReason = ''; }
@@ -9339,6 +9364,145 @@ pwRenderMember = function(a){
   ['hist621Commit', 'hist621Reconcile'].forEach(n => { if (typeof window[n] === 'function'){ const o = window[n]; window[n] = function(){ const r = o.apply(this, arguments); try { syncAll(); hist621Render(); } catch(e){} return r; }; } });
   if (typeof goPage === 'function'){ const o = goPage; goPage = function(p){ const r = o.apply(this, arguments); if (['histori621','profilpiutang','pinjaman'].includes(p)){ try { syncAll(); } catch(e){} if (p === 'profilpiutang') { try { profilPiutangRender(); } catch(e){} } } return r; }; }
   setTimeout(() => { try { syncAll(); } catch(e){} }, 1500);
+})();
+</script>
+<script type="text/plain" data-kop-patch>
+// v6.61 — Satu pinjaman aktif per jenis (USP, EMG, Lain2): pinjaman lebih baru = rehab pinjaman lama.
+// Pokok & jasa pinjaman lama dianggap sudah masuk/tercatat dan TIDAK ditagihkan lagi. Tanpa mutasi kas/bank.
+(function(){
+  const LOAN='historiPinjamanV621', TAG='historiTagihanV621';
+  const REHAB_JENIS=['Pinjaman USP','Pinjaman EMG','Pinjaman Lain2','Pinjaman Kasbon','Pinjaman Barang'];
+  const num=v=>Math.round(+v||0), per=s=>String(s||'').slice(0,7), covered=j=>REHAB_JENIS.includes(j);
+  const dateOf=p=>String(p.tanggalCair||p.tanggal||'').slice(0,10);
+  const rank=(a,b)=>{ const da=dateOf(a), db=dateOf(b); if(da!==db) return da<db?-1:1; const ia=+a.id||0, ib=+b.id||0; if(ia!==ib) return ia<ib?-1:1; return String(a.no||'').localeCompare(String(b.no||'')); };
+  const canWrite=()=>{ try{ return !!currentUser && currentUser.type==='admin' && !isReadOnly(); }catch(e){ return false; } };
+  const activeLoan=p=>p.status==='cair' && !p.historiOnly && covered(jenisOf(p));
+  const jadwalOf=p=>{ if(!Array.isArray(p.jadwal)||!p.jadwal.length) p.jadwal=generateJadwalFromPinjaman(p); return p.jadwal; };
+  // v6.62: pinjaman yang sudah digantikan pinjaman baru sejenis (dianggap rehab) tidak ikut menghitung sisa hutang berjalan.
+  let supCache={t:0,set:null};
+  window.rhbSuperReset=()=>{ supCache={t:0,set:null}; };
+  window.rhbSuper=p=>{ const now=Date.now(); if(!supCache.set||now-supCache.t>300){ const st=new Set(), g=new Map(); (DB.load('pinjaman')||[]).forEach(x=>{ if(activeLoan(x)){ const k=String(x.anggotaId)+'|'+jenisOf(x); if(!g.has(k)) g.set(k,[]); g.get(k).push(x); } }); g.forEach(l=>{ if(l.length>1){ l.sort(rank); l.slice(0,-1).forEach(x=>st.add(String(x.id))); } }); supCache={t:now,set:st}; } return supCache.set.has(String(p.id)); };
+
+  // ---- pemindaian pinjaman ganda ----
+  function scan(){
+    const pins=DB.load('pinjaman')||[], ang=new Map((DB.load('anggota')||[]).map(a=>[String(a.id),a])), g=new Map(), items=[];
+    pins.forEach(p=>{ if(activeLoan(p)){ const k=String(p.anggotaId)+'|'+jenisOf(p); if(!g.has(k)) g.set(k,[]); g.get(k).push(p); } });
+    g.forEach(list=>{
+      if(list.length<2) return; list.sort(rank); const baru=list[list.length-1];
+      list.slice(0,-1).forEach(lama=>{ const belum=jadwalOf(lama).filter(j=>j.status==='belum');
+        items.push({lama,baru,a:ang.get(String(lama.anggotaId))||{},pokok:num(lama.sisaPokok),jasa:belum.reduce((z,j)=>z+num(j.jasa),0),bulan:belum.length}); });
+    });
+    return items;
+  }
+
+  // ---- terapkan rehab otomatis (setelah konfirmasi admin) ----
+  function applyRehab(items){
+    const pins=DB.load('pinjaman'), byId=new Map(pins.map(p=>[String(p.id),p])), loans=DB.load(LOAN)||[], tags=DB.load(TAG)||[];
+    let n=0, tp=0, tj=0, tagCh=false;
+    items.forEach(it=>{
+      const old=byId.get(String(it.lama.id)), nw=byId.get(String(it.baru.id)); if(!old||!nw||old.status!=='cair') return;
+      const belum=jadwalOf(old).filter(j=>j.status==='belum'), pokok=num(old.sisaPokok), jasa=belum.reduce((z,j)=>z+num(j.jasa),0);
+      belum.forEach(j=>{ j.status='lunas'; j.via='rehab_otomatis'; j.pelunasanRehabId=nw.id; });
+      Object.assign(old,{status:'direhab',historiOnly:true,sisaPokok:0,legacySisaTenor:0,rehabToId:nw.id,rehabAtPeriod:per(dateOf(nw)),rehabPokokLunas:pokok,rehabJasaLunas:jasa,rehabPelunasan:pokok+jasa,rehabOtomatis:true,rehabTanggalProses:todayStr()});
+      nw.rehab=true; nw.rehabUnlinked=false; nw.rehabFromId=nw.rehabFromId||old.id; nw.rehabDariPinjamanId=nw.rehabDariPinjamanId||old.id; nw.rehabDariNo=nw.rehabDariNo||old.no;
+      if(!(+nw.rehabPelunasan>0)) nw.rehabPelunasan=pokok+jasa;
+      const hl=loans.find(l=>l.pinjamanId===old.id);
+      if(hl) tags.forEach(t=>{ if(t.loanId===hl.id && per(t.periodeTagihan)>=per(dateOf(nw)) && t.statusBayar!=='lunas' && !t.direhab){ t.direhab=true; t.rehabKe=nw.no; tagCh=true; } });
+      n++; tp+=pokok; tj+=jasa;
+    });
+    if(!n) return 0;
+    try{ window.rhbSuperReset(); }catch(e){}
+    window._auditReason='Rehab otomatis pinjaman ganda sejenis (V6.61)';
+    try{ DB.save('pinjaman',pins); if(tagCh) DB.save(TAG,tags);
+      const logs=DB.load('logs')||[]; logs.push({id:uid(),tanggal:todayStr(),user:(currentUser&&currentUser.username)||'system',aksi:'REHAB OTOMATIS PINJAMAN V6.61',detail:n+' pinjaman lama ditutup via rehab; pokok '+rupiah(tp)+' + jasa '+rupiah(tj)+' dianggap sudah lunas pada pinjaman baru sejenis; tanpa mutasi kas/bank'}); DB.save('logs',logs);
+    } finally { window._auditReason=''; }
+    try{ renderPinjaman(); }catch(e){} try{ profilPiutangRender(); }catch(e){} try{ loadDashboard(); }catch(e){} try{ renderPayroll(); }catch(e){} try{ if(typeof hist621Render==='function') hist621Render(); }catch(e){}
+    return n;
+  }
+
+  // ---- panel di menu Pinjaman ----
+  function ensurePanel(){
+    const sec=document.getElementById('sec-pinjaman'); if(!sec) return null;
+    if(!document.getElementById('rhbPanel')) sec.insertAdjacentHTML('afterbegin','<div class="panel mb-3" id="rhbPanel" style="border-left:4px solid #f59e0b"><div class="panel-body"><div class="d-flex flex-wrap gap-2 justify-content-between align-items-center"><div><b><i class="bi bi-arrow-repeat me-1"></i>Cek Pinjaman Ganda / Rehab Otomatis</b><div class="small text-muted" id="rhbSummary"></div></div><button class="btn btn-sm btn-outline-warning" onclick="rhbToggle()">Periksa</button></div><div id="rhbDetail" style="display:none" class="mt-3"></div></div></div>');
+    return document.getElementById('rhbPanel');
+  }
+  function refreshPanel(){
+    if(!ensurePanel()) return; const it=scan(), s=document.getElementById('rhbSummary'); if(!s) return;
+    s.innerHTML=it.length?'<span class="text-danger"><b>'+it.length+' pinjaman lama masih aktif</b></span> padahal sudah ada pinjaman baru sejenis (USP/EMG/Lain2/Kasbon/Barang). Tagihan payroll sudah dijaga (hanya pinjaman terbaru), tetapi rapikan agar sisa piutang menjadi satu nilai akhir.':'Tidak ada pinjaman ganda. Setiap anggota hanya memiliki satu pinjaman aktif per jenis (USP/EMG/Lain2/Kasbon/Barang).';
+    const d=document.getElementById('rhbDetail'); if(d&&d.style.display!=='none') renderDetail(it);
+  }
+  function renderDetail(it){
+    const d=document.getElementById('rhbDetail'); if(!d) return;
+    if(!it.length){ d.innerHTML='<div class="text-muted small">Tidak ada data yang perlu dirapikan.</div>'; return; }
+    const tp=it.reduce((z,x)=>z+x.pokok,0), tj=it.reduce((z,x)=>z+x.jasa,0);
+    d.innerHTML='<div class="alert alert-warning small mb-2">Pinjaman <b>lama</b> akan berstatus <b>direhab</b>: sisa pokok dan jasanya dianggap sudah masuk dan tercatat melalui pinjaman baru, jadwalnya ditutup dan <b>tidak ditagihkan lagi</b>. Tidak ada mutasi kas/bank. Periksa dahulu sebelum menerapkan.</div><div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Anggota</th><th>Jenis</th><th>Pinjaman lama</th><th>Pinjaman baru (aktif)</th><th class="text-end">Sisa pokok</th><th class="text-end">Sisa jasa</th><th class="text-center">Sisa bln</th></tr></thead><tbody>'+it.map(x=>'<tr><td><b>'+esc(x.a.nama||'-')+'</b></td><td>'+esc(jenisOf(x.lama))+'</td><td><code>'+esc(x.lama.no)+'</code><div class="emp-meta">'+esc(dateOf(x.lama))+' • '+rupiah(x.lama.jumlah||0)+'</div></td><td><code>'+esc(x.baru.no)+'</code><div class="emp-meta">'+esc(dateOf(x.baru))+' • '+rupiah(x.baru.jumlah||0)+'</div></td><td class="text-end">'+rupiah(x.pokok)+'</td><td class="text-end">'+rupiah(x.jasa)+'</td><td class="text-center">'+x.bulan+'</td></tr>').join('')+'</tbody><tfoot><tr class="fw-bold"><td colspan="4">Total dianggap lunas melalui rehab</td><td class="text-end">'+rupiah(tp)+'</td><td class="text-end">'+rupiah(tj)+'</td><td></td></tr></tfoot></table></div>'+(canWrite()?'<button class="btn btn-warning" onclick="rhbApplyNow()"><i class="bi bi-check2-circle"></i> Terapkan Rehab Otomatis ('+it.length+' pinjaman)</button>':'<div class="small text-muted">Hanya admin yang dapat menerapkan.</div>');
+  }
+  window.rhbToggle=function(){ const d=document.getElementById('rhbDetail'); if(!d) return; if(d.style.display==='none'){ d.style.display='block'; renderDetail(scan()); } else d.style.display='none'; };
+  window.rhbApplyNow=function(){
+    if(!canWrite()){ alert('Hanya admin yang dapat menerapkan.'); return; }
+    const it=scan(); if(!it.length){ alert('Tidak ada pinjaman ganda.'); return; }
+    const tp=it.reduce((z,x)=>z+x.pokok,0), tj=it.reduce((z,x)=>z+x.jasa,0);
+    if(!confirm('Terapkan rehab otomatis untuk '+it.length+' pinjaman lama?\n\nSisa pokok '+rupiah(tp)+' + jasa '+rupiah(tj)+' dianggap sudah lunas melalui pinjaman baru sejenis dan tidak ditagihkan lagi.\nTidak ada mutasi kas/bank. Tindakan ini dicatat di log.')) return;
+    const n=applyRehab(it); alert('Selesai: '+n+' pinjaman lama ditutup melalui rehab.'); refreshPanel();
+  };
+  window.rhbScan=scan;
+
+  // ---- penjaga payroll: satu pinjaman terbaru per jenis ----
+  if(typeof payrollDataBase==='function'){
+    const opb=payrollDataBase;
+    payrollDataBase=function(){
+      const d=opb.apply(this,arguments); let dropped=0; const names=new Set();
+      d.rows=d.rows.filter(r=>{
+        const pendOld=new Set(r.items.filter(x=>x.p.pending && x.p.rehab && x.p.rehabDariPinjamanId).map(x=>String(x.p.rehabDariPinjamanId)));
+        const best=new Map();
+        r.items.forEach(x=>{ if(x.p.pending||!covered(jenisOf(x.p))) return; const jn=jenisOf(x.p), c=best.get(jn); if(!c||rank(c.p,x.p)<0) best.set(jn,x); });
+        const keep=r.items.filter(x=>{ if(x.p.pending) return true; if(!covered(jenisOf(x.p))) return true; if(pendOld.has(String(x.p.id))) return false; return best.get(jenisOf(x.p))===x; });
+        const diff=r.items.length-keep.length;
+        if(diff>0){ dropped+=diff; names.add(r.a.nama||'-'); r.items=keep; r.pokok=keep.reduce((s,x)=>s+x.j.pokok,0); r.jasa=keep.reduce((s,x)=>s+x.j.jasa,0); r.angsuran=r.pokok+r.jasa; r.total=r.angsuran+(r.wajib||0); }
+        return r.items.length>0 || d.inclW;
+      });
+      window._rhbDropped={n:dropped,anggota:names.size}; return d;
+    };
+  }
+  if(typeof renderPayroll==='function'){
+    const orp=renderPayroll;
+    renderPayroll=function(){
+      const r=orp.apply(this,arguments); const sec=document.getElementById('sec-payroll'); if(!sec) return r;
+      let b=document.getElementById('rhbPayWarn'); const w=window._rhbDropped||{n:0};
+      if(w.n>0){ if(!b){ sec.insertAdjacentHTML('afterbegin','<div class="alert alert-warning small" id="rhbPayWarn"></div>'); b=document.getElementById('rhbPayWarn'); } b.innerHTML='<b>Penjaga double tagih:</b> '+w.n+' tagihan pinjaman lama ('+w.anggota+' anggota) tidak dimasukkan karena sudah ada pinjaman baru sejenis (rehab). Rapikan di menu Pinjaman &gt; Cek Pinjaman Ganda.'; }
+      else if(b) b.remove();
+      return r;
+    };
+  }
+
+  // ---- peringatan di Profil Piutang & tampilan Histori ----
+  if(typeof profilPiutangRender==='function'){
+    const opp=profilPiutangRender;
+    profilPiutangRender=function(){
+      const r=opp.apply(this,arguments);
+      try{ const it=scan(), h=document.getElementById('ppProfiles'); if(h&&it.length) h.insertAdjacentHTML('afterbegin','<div class="col-12"><div class="alert alert-warning small mb-0"><b>'+it.length+' pinjaman lama</b> masih aktif padahal sudah ada pinjaman baru sejenis, sehingga sisa piutang anggota terkait terhitung ganda. Rapikan di menu Pinjaman &gt; Cek Pinjaman Ganda.</div></div>'); }catch(e){}
+      return r;
+    };
+  }
+  if(typeof hist621Render==='function'){
+    const oh=hist621Render;
+    hist621Render=function(){
+      const r=oh.apply(this,arguments);
+      try{ const tags=DB.load(TAG)||[], dir=new Map(tags.filter(t=>t.direhab).map(t=>[t.id,t]));
+        if(dir.size){ const pend=tags.reduce((z,t)=>z+(t.direhab?0:Math.max(0,num(t.totalTagih)-num(t.totalBayar))),0), e=document.getElementById('h621Pending'); if(e) e.textContent=h621Money(pend);
+          document.querySelectorAll('#h621Rows tr').forEach(tr=>{ const btn=tr.querySelector('button[onclick^="hist621Reconcile"]'); if(!btn) return; const m=btn.getAttribute('onclick').match(/'([^']+)'/); if(m&&dir.has(m[1])){ if(tr.children[8]) tr.children[8].innerHTML='<span class="badge bg-info">Direhab</span>'; btn.disabled=true; btn.textContent='Ditutup rehab'; } }); }
+      }catch(e){}
+      return r;
+    };
+  }
+  if(typeof window.hist621Reconcile==='function'){
+    const orc=window.hist621Reconcile;
+    window.hist621Reconcile=function(id){ const t=(DB.load(TAG)||[]).find(x=>x.id===id); if(t&&t.direhab){ alert('Tagihan ini sudah ditutup melalui rehab pinjaman: pokok dan jasa dianggap telah dilunasi pada pinjaman baru. Tidak perlu direkonsiliasi.'); return; } return orc.apply(this,arguments); };
+  }
+  if(typeof renderPinjaman==='function'){ const orn=renderPinjaman; renderPinjaman=function(){ const r=orn.apply(this,arguments); try{ refreshPanel(); }catch(e){} return r; }; }
+  if(typeof goPage==='function'){ const og=goPage; goPage=function(p){ const r=og.apply(this,arguments); if(p==='pinjaman'){ try{ refreshPanel(); }catch(e){} } return r; }; }
+  // v6.62: render pertama terjadi sebelum patch termuat -> render ulang agar sisa hutang berjalan langsung memakai pinjaman terakhir per jenis.
+  setTimeout(()=>{ try{ if(typeof currentUser!=='undefined'&&currentUser){ if(currentUser.type==='anggota'){ const a=ANGF(currentUser.anggotaId); if(a&&a.id) renderMemberHome(a); } else { loadDashboard(); } } }catch(e){} },0);
 })();
 </script>
 </body>
