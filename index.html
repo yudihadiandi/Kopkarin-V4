@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.69', APP_BUILD = '2026-12-05';
+const APP_VERSION = '6.70', APP_BUILD = '2026-12-05';
 const APP_CHANGELOG = [
+  ['6.70', '2026-12-05', 'Menu Pinjaman: kolom cari nama/NIP/no (filter sebelum batas 300 baris agar pinjaman tidak hilang); panel Koreksi Massal Sisa INDEX/Histori — unduh template, isi Sisa_Tenor & Cicilan, unggah untuk perbaiki banyak pinjaman sekaligus; rebuild jadwal dari field legacy'],
   ['6.69', '2026-12-05', 'Menu Pinjaman: panel Koreksi Pinjaman Ganda / Rehab Otomatis dibuat permanen di HTML (langsung terlihat di HP), tombol Periksa & Terapkan Rehab tidak bergantung patch dinamis'],
   ['6.68', '2026-12-05', 'Piutang aktif konsisten antara admin dan portal anggota: pinjaman berstatus cair tidak lagi tersembunyi oleh flag historiOnly, pinjaman ganda sejenis dihitung satu (yang terbaru), Profil Piutang menampilkan pinjaman yang masih punya jadwal belum lunas; ditambah panel Periksa Piutang Satu Anggota di menu Profil Piutang'],
   ['6.67', '2026-12-05', 'Menu Pinjaman: panel Bersihkan Riwayat Pinjaman (khusus Super Admin) - pinjaman lunas/direhab/ditolak sebelum 1 Januari tahun berjalan dapat dihapus setelah cadangan JSON + Excel diunduh, dengan konfirmasi ganda, log audit, dan fitur pulihkan dari cadangan'],
@@ -1196,6 +1197,22 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
           <div id="rhbDetailFixed" class="mt-3" style="display:none"></div>
         </div>
       </div>
+      <!-- ===== PANEL KOREKSI MASSAL SISA INDEX / HISTORI ===== -->
+      <div class="panel mb-3" id="pinSisaPanel" style="border-left:5px solid #0ea5e9;background:linear-gradient(135deg,#f0f9ff,#ffffff)">
+        <div class="panel-body">
+          <b style="font-size:15px;color:#075985"><i class="bi bi-sliders me-1"></i> Koreksi Massal Sisa Pinjaman (INDEX / Histori)</b>
+          <div class="small text-muted mt-1 mb-2">
+            Untuk pinjaman yang sisa tenor/cicilan salah (contoh: masih 18 bln padahal sisa 9 × Rp676.000).
+            Unduh template berisi pinjaman aktif, isi kolom <b>Sisa_Tenor</b> dan <b>Cicilan</b> (serta Sisa_Pokok bila diketahui), lalu unggah kembali.
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm fw-bold" onclick="pinSisaTemplate()"><i class="bi bi-download"></i> Unduh Template</button>
+            <label class="btn btn-primary btn-sm fw-bold mb-0"><i class="bi bi-upload"></i> Unggah Koreksi<input type="file" accept=".xlsx,.xls,.csv" hidden onchange="pinSisaImport(this)"></label>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="pinSisaRebuildFromLegacy()"><i class="bi bi-arrow-repeat"></i> Bangun ulang dari field sisa tersimpan</button>
+          </div>
+          <div id="pinSisaLog" class="small mt-2 text-muted"></div>
+        </div>
+      </div>
       <div class="panel">
         <div class="panel-head">
           <h6><i class="bi bi-cash-coin me-1"></i> Daftar Pinjaman</h6>
@@ -1210,6 +1227,7 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
             <li class="nav-item"><a class="nav-link" href="javascript:void(0)" id="pinTabRiwayat" onclick="pinSetTab('riwayat')">Riwayat Pinjaman <span class="badge bg-light text-dark ms-1" id="pinCntRiwayat">0</span></a></li>
           </ul>
           <div class="row g-2 mb-3">
+            <div class="col-12 col-md-4"><input class="form-control" id="filterPinCari" placeholder="Cari nama / NIP / no. pinjaman" oninput="renderPinjaman()"></div>
             <div class="col-6 col-md-3"><select class="form-select" id="filterPinJenis" onchange="renderPinjaman()"></select></div>
             <div class="col-6 col-md-3"><select class="form-select" id="filterPinStatus" onchange="renderPinjaman()"><option value="">Semua Aktif</option><option value="pengajuan">Pengajuan</option><option value="disetujui">Disetujui</option><option value="cair">Cair</option></select></div>
           </div>
@@ -4324,20 +4342,29 @@ function renderPinjaman(){
   if (!tb) return;
   const fjEl = document.getElementById('filterPinJenis'), fsEl = document.getElementById('filterPinStatus');
   const fj = fjEl ? fjEl.value : '', fs = fsEl ? fsEl.value : '';
+  const q = ((document.getElementById('filterPinCari') || {}).value || '').trim().toLowerCase();
   const allPinjaman = DB.load('pinjaman');
   const anggota = DB.load('anggota');
   // Indeks O(1): tidak mencari ulang seluruh master anggota untuk setiap baris pinjaman.
   const anggotaById = new Map(anggota.map(a => [String(a.id), a]));
   // Tetap tampilkan seluruh data yang lolos filter, urutan terbaru lebih dahulu.
+  // v6.70: pencarian nama/NIP/no diterapkan SEBELUM batas 300 baris agar pinjaman tidak "hilang".
   const data = [], tabAktif = (window._pinTab || 'aktif') === 'aktif'; let cA = 0, cR = 0;
   for (let i = allPinjaman.length - 1; i >= 0; i--) {
     const p = allPinjaman[i];
     const jenis = jenisOf(p);
+    const a = anggotaById.get(String(p.anggotaId));
     // Aktif = pengajuan / disetujui / cair yang belum digantikan rehab; selebihnya (lunas, direhab, ditolak, histori) = Riwayat.
     const aktif = ['pengajuan','disetujui','cair'].includes(p.status) && !rhbSup(p);
     if (aktif) cA++; else cR++;
     if (aktif !== tabAktif) continue;
-    if ((!fj || jenis === fj) && (!fs || p.status === fs)) data.push(p);
+    if (fj && jenis !== fj) continue;
+    if (fs && p.status !== fs) continue;
+    if (q) {
+      const hay = [a && a.nama, a && noAng(a), a && a.nip, a && a.nomor, p.no, jenis, p.histImportRek].join(' ').toLowerCase();
+      if (!hay.includes(q)) continue;
+    }
+    data.push(p);
   }
   const _setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
   _setTxt('pinCntAktif', cA); _setTxt('pinCntRiwayat', cR);
@@ -10015,6 +10042,202 @@ pwRenderMember = function(a){
       return r;
     };
   }
+})();
+</script>
+<script>
+// ===== v6.70 — Koreksi massal sisa pinjaman INDEX/Histori + pencarian daftar =====
+(function(){
+  function logSisa(msg){
+    const el = document.getElementById('pinSisaLog');
+    if (el) el.innerHTML = msg;
+  }
+  function canWrite(){
+    try { return !!currentUser && currentUser.type === 'admin' && !(typeof isReadOnly === 'function' && isReadOnly()); }
+    catch(e){ return false; }
+  }
+  function num(v){
+    if (typeof v === 'number') return Math.round(v || 0);
+    let s = String(v == null ? '' : v).trim();
+    if (!s) return 0;
+    s = s.replace(/rp/ig,'').replace(/\s/g,'').replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',', '.');
+    return Math.round(+s || 0);
+  }
+  function rebuildIndexJadwal(p, sisaN, cicilan, sisaPokok, sisaJasa){
+    const n = Math.max(0, Math.floor(+sisaN || 0));
+    const cic = Math.max(0, num(cicilan));
+    let rp = Math.max(0, num(sisaPokok));
+    let rj = Math.max(0, num(sisaJasa));
+    // Jika sisa pokok/jasa kosong tapi cicilan & tenor ada: bagi rata (pokok diutamakan di akhir).
+    if (n && cic && rp <= 0 && rj <= 0) {
+      // Asumsi INDEX: total sisa tagihan = cicilan × sisa tenor; bagi pokok/jasa proporsional bila ada sisaPokok lama.
+      const total = cic * n;
+      rp = Math.max(0, num(p.sisaPokok) > 0 && num(p.sisaPokok) < total ? num(p.sisaPokok) : Math.round(total * 0.82));
+      rj = Math.max(0, total - rp);
+    }
+    if (!n || !cic) return false;
+    const out = [];
+    let rp0 = rp, rj0 = rj;
+    const base = p.tanggalCair || p.tanggal || (typeof todayStr === 'function' ? todayStr() : new Date().toISOString().slice(0,10));
+    for (let k = 0; k < n; k++) {
+      const pp = k === n - 1 ? rp0 : Math.min(Math.round(rp / n), rp0);
+      const jj = k === n - 1 ? rj0 : Math.min(Math.max(0, cic - pp), rj0);
+      rp0 = Math.max(0, rp0 - pp);
+      rj0 = Math.max(0, rj0 - jj);
+      const tgl = typeof dueDateEOM === 'function' ? dueDateEOM(base, k + (typeof mulaiOffset === 'function' ? mulaiOffset() : 1)) : base;
+      out.push({ ke: k + 1, tanggal: tgl, pokok: pp, jasa: jj, total: pp + jj, sisaPokok: rp0, sisaJasa: rj0, status: 'belum' });
+    }
+    p.jadwal = out;
+    p.metodeBunga = 'index';
+    p.legacySisaTenor = n;
+    p.legacyCicilan = cic;
+    p.legacySisaJasa = rj;
+    p.indexCicilan = cic;
+    p.sisaPokok = rp;
+    p.status = 'cair';
+    p.historiOnly = false;
+    return true;
+  }
+
+  // Unduh template: semua pinjaman cair (aktif) untuk dikoreksi sisa-nya.
+  window.pinSisaTemplate = function(){
+    const pins = (DB.load('pinjaman') || []).filter(p => p.status === 'cair');
+    const rows = pins.map(p => {
+      const a = (typeof ANGF === 'function' ? ANGF(p.anggotaId) : null) || {};
+      const j = (p.jadwal || []).filter(x => x.status === 'belum');
+      const cic = num(p.legacyCicilan || p.indexCicilan || (j[0] && j[0].total) || 0);
+      return {
+        No_Pinjaman: p.no || '',
+        NIP: typeof noAng === 'function' ? noAng(a) : (a.nomor || ''),
+        Nama: a.nama || '',
+        Jenis: typeof jenisOf === 'function' ? jenisOf(p) : (p.jenis || ''),
+        Pokok_Awal: num(p.jumlah),
+        Tenor_Awal: num(p.tenor),
+        Sisa_Tenor: j.length || num(p.legacySisaTenor) || 0,
+        Cicilan: cic,
+        Sisa_Pokok: num(p.sisaPokok),
+        Sisa_Jasa: j.reduce((z, x) => z + num(x.jasa), 0) || num(p.legacySisaJasa),
+        Status: p.status,
+        Sumber: p.histImport ? 'histImport' : (p.histSync ? 'histSync' : (p.legacyImport ? 'legacy' : 'manual')),
+        Catatan_Isi: 'Isi Sisa_Tenor & Cicilan yang benar. Sisa_Pokok opsional (kosongkan = dihitung otomatis dari cicilan x sisa tenor).'
+      };
+    });
+    if (!rows.length) { alert('Tidak ada pinjaman aktif (cair).'); return; }
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Koreksi Sisa');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+      ['PETUNJUK'],
+      ['No_Pinjaman', 'Jangan diubah — kunci pencocokan'],
+      ['Sisa_Tenor', 'Wajib diisi: sisa bulan yang masih berjalan (contoh 9)'],
+      ['Cicilan', 'Wajib diisi: angsuran tetap per bulan (contoh 676000)'],
+      ['Sisa_Pokok', 'Opsional. Jika kosong, diisi otomatis ~82% dari (Cicilan x Sisa_Tenor)'],
+      ['Sisa_Jasa', 'Opsional. Sisa = total tagihan - sisa pokok'],
+      ['Contoh USP Yudi', 'Sisa_Tenor=9, Cicilan=676000 → sisa tagihan Rp 6.084.000']
+    ]), 'Petunjuk');
+    const fname = 'koreksi-sisa-pinjaman.xlsx';
+    if (typeof writeXLS === 'function') writeXLS(wb, fname);
+    else XLSX.writeFile(wb, fname);
+    logSisa('Template diunduh: ' + rows.length + ' pinjaman aktif. Isi Sisa_Tenor & Cicilan, lalu unggah kembali.');
+  };
+
+  window.pinSisaImport = function(input){
+    const f = input && input.files && input.files[0];
+    if (!f) return;
+    if (!canWrite()) { alert('Hanya admin yang dapat mengunggah koreksi.'); input.value = ''; return; }
+    const rd = new FileReader();
+    rd.onload = function(ev){
+      try {
+        const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+        const sh = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sh, { defval: '' });
+        const pins = DB.load('pinjaman') || [];
+        const byNo = new Map(pins.map(p => [String(p.no || '').trim().toUpperCase(), p]));
+        let n = 0, skip = 0, err = [];
+        const backup = JSON.parse(JSON.stringify(pins));
+        try { localStorage.setItem('kop_backup_pinjaman_sisa_' + Date.now(), JSON.stringify(backup)); } catch(e){}
+
+        rows.forEach((r, i) => {
+          const no = String(r.No_Pinjaman || r.no || r.NO || '').trim().toUpperCase();
+          if (!no) { skip++; return; }
+          const p = byNo.get(no);
+          if (!p) { err.push('Baris ' + (i + 2) + ': no ' + no + ' tidak ditemukan'); return; }
+          const sisaN = num(r.Sisa_Tenor != null ? r.Sisa_Tenor : r.sisa_tenor);
+          const cic = num(r.Cicilan != null ? r.Cicilan : r.cicilan);
+          if (sisaN <= 0 || cic <= 0) { err.push('Baris ' + (i + 2) + ' (' + no + '): Sisa_Tenor & Cicilan wajib > 0'); return; }
+          let sp = num(r.Sisa_Pokok != null ? r.Sisa_Pokok : r.sisa_pokok);
+          let sj = num(r.Sisa_Jasa != null ? r.Sisa_Jasa : r.sisa_jasa);
+          const total = cic * sisaN;
+          if (sp <= 0) sp = Math.min(num(p.jumlah) || total, Math.round(total * 0.82));
+          if (sj <= 0) sj = Math.max(0, total - sp);
+          if (rebuildIndexJadwal(p, sisaN, cic, sp, sj)) n++;
+          else err.push('Baris ' + (i + 2) + ' (' + no + '): gagal bangun jadwal');
+        });
+
+        if (!n) {
+          alert('Tidak ada baris yang berhasil dikoreksi.\n' + err.slice(0, 15).join('\n'));
+          logSisa('Gagal: tidak ada perubahan.');
+          return;
+        }
+        if (!confirm('Terapkan koreksi sisa untuk ' + n + ' pinjaman?\n' + (err.length ? err.length + ' baris dilewati/error.\n' : '') + 'Jadwal & sisa pokok akan diganti sesuai file.')) {
+          logSisa('Dibatalkan.');
+          return;
+        }
+        window._auditReason = 'Koreksi massal sisa pinjaman INDEX (v6.70)';
+        try {
+          DB.save('pinjaman', pins);
+          const logs = DB.load('logs') || [];
+          logs.push({
+            id: typeof uid === 'function' ? uid() : 'LOG-' + Date.now(),
+            tanggal: typeof todayStr === 'function' ? todayStr() : new Date().toISOString().slice(0,10),
+            user: (currentUser && currentUser.username) || 'admin',
+            aksi: 'KOREKSI MASSAL SISA PINJAMAN V6.70',
+            detail: n + ' pinjaman diperbarui sisa tenor/cicilan/jadwal dari Excel'
+          });
+          DB.save('logs', logs);
+        } finally { window._auditReason = ''; }
+        try { if (window.rhbSuperReset) window.rhbSuperReset(); } catch(e){}
+        try { renderPinjaman(); } catch(e){}
+        try { if (typeof profilPiutangRender === 'function') profilPiutangRender(); } catch(e){}
+        try { loadDashboard(); } catch(e){}
+        logSisa('<span class="text-success"><b>Selesai:</b> ' + n + ' pinjaman dikoreksi.</span>' + (err.length ? ' ' + err.length + ' baris dilewati.' : ''));
+        alert('Selesai: ' + n + ' pinjaman dikoreksi.' + (err.length ? '\n' + err.length + ' baris dilewati.' : ''));
+      } catch (e) {
+        alert('File tidak dapat dibaca: ' + (e.message || e));
+        logSisa('Error: ' + (e.message || e));
+      } finally {
+        if (input) input.value = '';
+      }
+    };
+    rd.readAsArrayBuffer(f);
+  };
+
+  // Bangun ulang jadwal dari field legacy yang sudah tersimpan (tanpa Excel).
+  window.pinSisaRebuildFromLegacy = function(){
+    if (!canWrite()) { alert('Hanya admin.'); return; }
+    const pins = DB.load('pinjaman') || [];
+    let n = 0;
+    pins.forEach(p => {
+      if (p.status !== 'cair') return;
+      const sisaN = num(p.legacySisaTenor);
+      const cic = num(p.legacyCicilan || p.indexCicilan);
+      if (sisaN > 0 && cic > 0) {
+        if (rebuildIndexJadwal(p, sisaN, cic, num(p.sisaPokok), num(p.legacySisaJasa))) n++;
+      }
+    });
+    if (!n) {
+      alert('Tidak ada pinjaman cair yang punya legacySisaTenor + legacyCicilan tersimpan.\nGunakan Unduh Template → isi manual → Unggah Koreksi.');
+      return;
+    }
+    if (!confirm('Bangun ulang jadwal untuk ' + n + ' pinjaman dari field sisa yang sudah tersimpan?')) return;
+    window._auditReason = 'Rebuild jadwal dari legacy sisa (v6.70)';
+    try {
+      DB.save('pinjaman', pins);
+      try { renderPinjaman(); } catch(e){}
+      try { if (typeof profilPiutangRender === 'function') profilPiutangRender(); } catch(e){}
+      try { loadDashboard(); } catch(e){}
+    } finally { window._auditReason = ''; }
+    logSisa('<span class="text-success"><b>Selesai:</b> ' + n + ' jadwal dibangun ulang dari field sisa.</span>');
+    alert('Selesai: ' + n + ' jadwal dibangun ulang.');
+  };
 })();
 </script>
 </body>
