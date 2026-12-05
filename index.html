@@ -16,8 +16,11 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.57', APP_BUILD = '2026-12-04';
+const APP_VERSION = '6.60', APP_BUILD = '2026-12-05';
 const APP_CHANGELOG = [
+  ['6.60', '2026-12-05', 'Beranda anggota: kartu Total Simpanan Wajib Tersedia dan Total Dana Tersedia dihapus (terwakili rincian Profil Simpanan, yang tetap tampil sesuai saldo); Histori tagihan otomatis tersambung ke menu Pinjaman (cocokkan pinjaman yang ada atau buat otomatis), rekonsiliasi pembayaran memperbarui sisa pokok piutang dan jadwal, Profil Piutang Anggota menampilkan sisa piutang terbaru beserta ringkasan histori'],
+  ['6.59', '2026-12-04', 'Perbaikan akar masalah: patch simpanan v6.44-v6.58 kini dijalankan setelah kode utama termuat sehingga kartu TOTAL SIMPANAN WAJIB TERSEDIA dan TOTAL DANA TERSEDIA di Beranda Anggota benar-benar terhubung dengan rincian saldo simpanan (tidak lagi Rp 0); Rincian Simpanan Anggota dipindahkan ke posisi paling bawah Beranda Anggota'],
+  ['6.58', '2026-12-04', 'Dashboard anggota: kartu TOTAL SIMPANAN WAJIB TERSEDIA dan TOTAL DANA TERSEDIA kini terhubung otomatis dengan Profil Simpanan (data menu admin); data simpanan dan persentase tersedia ditarik ulang berkala (30 detik), saat tab dibuka, dan saat aplikasi kembali aktif; kartu tidak lagi macet di Rp 0 bila ada error render'],
   ['6.57', '2026-12-04', 'Beranda anggota menampilkan rincian saldo simpanan serta dua kartu ringkasan TOTAL SIMPANAN WAJIB TERSEDIA dan TOTAL DANA TERSEDIA'],
   ['6.56', '2026-12-04', 'Dashboard anggota menegaskan nilai Wajib Awal tersedia sesuai persentase historis (misalnya 32,49%), Wajib Berjalan, Total Simpanan Wajib Tersedia, dan Total Dana Tersedia beserta rincian per jenis'],
   ['6.55', '2026-12-04', 'Profil Simpanan Anggota dipindahkan ke kelompok Keanggotaan tepat setelah menu Anggota; dashboard anggota selalu menampilkan profil simpanan lengkap termasuk Simpanan Wajib Tersedia dan Total Dana Tersedia beserta rincian Pokok, Wajib Awal, Wajib Berjalan, dan Sukarela'],
@@ -310,7 +313,7 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.52 - Sistem Informasi Koperasi Karyawan</title>
+<title>KOPKARIN v6.60 - Sistem Informasi Koperasi Karyawan</title>
 <meta name="app-version" content="6.56">
 <!-- KOPKARIN v6.52 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1799,16 +1802,14 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
         <div class="col-6"><div class="member-card navy"><div class="ic"><i class="bi bi-wallet2"></i></div><div class="lbl">Simpanan Wajib</div><div class="val" id="mSimpananWajib">Rp 0</div><div class="sub">Wajib + wajib awal</div></div></div>
         <div class="col-6"><div class="member-card violet"><div class="ic"><i class="bi bi-heart-fill"></i></div><div class="lbl">Simpanan Sukarela</div><div class="val" id="mSimpananSukarela">Rp 0</div><div class="sub">Saldo</div></div></div>
         <div class="col-6"><div class="member-card gold"><div class="ic"><i class="bi bi-piggy-bank"></i></div><div class="lbl">Total Simpanan</div><div class="val" id="mTotalSimpanan">Rp 0</div><div class="sub">Pokok + wajib + sukarela</div></div></div>
-        <div class="col-6"><div class="member-card green"><div class="ic"><i class="bi bi-wallet2"></i></div><div class="lbl">TOTAL SIMPANAN WAJIB TERSEDIA</div><div class="val" id="mTotalWajibTersedia">Rp 0</div><div class="sub">Wajib Awal tersedia + Wajib Berjalan</div></div></div>
-        <div class="col-6"><div class="member-card gold"><div class="ic"><i class="bi bi-check2-circle"></i></div><div class="lbl">TOTAL DANA TERSEDIA</div><div class="val" id="mTotalDanaTersedia">Rp 0</div><div class="sub">Pokok + Wajib tersedia + Sukarela</div></div></div>
         <div class="col-12"><div class="member-card green"><div class="ic"><i class="bi bi-check-circle"></i></div><div class="lbl">Cicilan Dibayar</div>
           <div class="tri"><div><div class="k">Cicilan Pokok</div><div class="v" id="mCicPokok">Rp 0</div></div><div><div class="k">Jasa Cicilan</div><div class="v" id="mCicJasa">Rp 0</div></div><div class="t"><div class="k">Total Cicilan</div><div class="v" id="mTotalCicilan">Rp 0</div></div></div></div></div>
         <div class="col-12"><div class="member-card red"><div class="ic"><i class="bi bi-exclamation-triangle"></i></div><div class="lbl">Hutang Pinjaman Aktif</div>
           <div class="tri"><div><div class="k">Pokok Hutang</div><div class="v" id="mHutPokok">Rp 0</div></div><div><div class="k">Jasa Hutang</div><div class="v" id="mHutJasa">Rp 0</div></div><div class="t"><div class="k">Total Hutang</div><div class="v" id="mSisaHutang">Rp 0</div></div></div></div></div>
       </div>
-      <div id="mPwBoxHome"></div>
       <div class="member-info-strip mb-3" id="mInfoKaryawan"></div>
       <div class="panel"><div class="panel-head"><h6><i class="bi bi-clock-history me-1"></i> Transaksi Terakhir</h6></div><div class="panel-body p-0"><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Tanggal</th><th>Keterangan</th><th class="text-end">Jumlah</th></tr></thead><tbody id="mTblTrx"></tbody></table></div></div></div>
+      <div id="mPwBoxHome"></div>
     </div>
     <div class="msection" id="msec-simpanan" style="display:none">
       <div class="panel"><div class="panel-head"><h6><i class="bi bi-piggy-bank me-1"></i> Rincian Simpanan</h6></div>
@@ -7939,6 +7940,8 @@ function startChatLoops(){
   const sc = document.createElement('script');
   sc.text = document.getElementById('appMain').textContent;
   document.body.appendChild(sc);
+  // Patch v6.44+ memakai fungsi dari kode utama (renderMemberHome, goPage, REP, ...): jalankan SESUDAH kode utama termuat.
+  document.querySelectorAll('script[data-kop-patch]').forEach(el => { try { const p = document.createElement('script'); p.text = el.textContent; document.body.appendChild(p); } catch(e){ console.warn('Patch gagal:', e); } });
   ov.remove(); SYNC.paint();
 })();
 
@@ -8291,7 +8294,7 @@ function profilPiutangRender(){
 
 </script>
 
-<script>
+<script type="text/plain" data-kop-patch>
 // ============ v6.44 : PENYESUAIAN SIMPANAN WAJIB AWAL (dana tersedia vs dalam proses) ============
 // Prinsip: transaksi/saldo anggota TIDAK diubah. Saldo awal tetap tampil penuh sebagai hak anggota,
 // lalu dibagi Dana Tersedia (persentase diatur admin) dan Dana Dalam Proses (sisanya).
@@ -8469,7 +8472,7 @@ pageTitles.penyesuaian = 'Penyesuaian Simpanan Wajib';
 })();
 </script>
 
-<script>
+<script type="text/plain" data-kop-patch>
 // ============ v6.45 : KOREKSI MASAL SIMPANAN WAJIB AWAL KE SALDO PENUH ============
 // Menambah transaksi selisih (jenis wajib_awal, sumber 'koreksi_hak', akunLawan 1301). Kas TIDAK diubah.
 var _pwKm = {rows: [], err: []};
@@ -8580,7 +8583,7 @@ function pwKmBatal(){
 (function(){ const _gp = goPage; goPage = function(p, n){ _gp(p, n); if (p === 'penyesuaian'){ const t = document.getElementById('pwKmTgl'); if (t && !t.value) t.value = todayStr(); } }; })();
 </script>
 
-<script>
+<script type="text/plain" data-kop-patch>
 // ============ v6.49 : MENU SIMPANAN - FILTER, HAPUS MASAL, KOREKSI MASAL, INPUT WAJIB AWAL TERPECAH ============
 var _simSel = new Set(), _simShown = [], _simFiltered = [];
 function simFilterRows(){
@@ -8691,7 +8694,7 @@ function pwSimHint(){
 })();
 </script>
 
-<script>
+<script type="text/plain" data-kop-patch>
 // ============ v6.50 : MENU SIMPANAN 3 KELOMPOK + PERSENTASE WAJIB AWAL DARI MENU SIMPANAN ============
 function simRenderRingkas(){
   if (!document.getElementById('srPokok')) return;
@@ -8728,7 +8731,7 @@ pwSimHint = function(){
 (function(){ const _rs = renderSimpanan; renderSimpanan = function(){ _rs(); try { simRenderRingkas(); } catch(e){ console.warn(e); } }; })();
 </script>
 
-<script>
+<script type="text/plain" data-kop-patch>
 // ============ v6.51 : PEMBAGIAN POKOK + WAJIB AWAL, IMPORT/EXPORT TERPADU ============
 // Persentase yang sama berlaku untuk saldo Simpanan Pokok dan Simpanan Wajib Awal.
 // Nilai nominal yang dimasukkan tetap 100% hak anggota; bagian tersedia masuk kas,
@@ -8890,7 +8893,7 @@ exportSimpananXLS = function(){
 </script>
 
 
-<script>
+<script type="text/plain" data-kop-patch>
 // v6.52 — Profil Simpanan Anggota: ringkasan per anggota dan riwayat transaksi terfilter.
 function psNet(rows){return rows.reduce((n,m)=>n+(m.trx==='setor'?+m.jumlah:-(+m.jumlah||0)),0);}
 function psData(a){
@@ -8938,7 +8941,7 @@ function psRenderRiwayat(){
 (function(){const oldGo=goPage;goPage=function(page,noPush){oldGo(page,noPush);if(page==='profilsimpanan')psRenderList();};})();
 </script>
 
-<script>
+<script type="text/plain" data-kop-patch>
 // ============ v6.53 : PERSENTASE BERDASARKAN TANGGAL TRANSAKSI ============
 // Sebelum 01-06-2024: pembagian sesuai persentase admin.
 // Mulai 01-06-2024: nominal input 100% menjadi dana tersedia, tanpa pembagian.
@@ -9043,7 +9046,7 @@ exportSimpananXLS=function(){
 try{const lab=[...document.querySelectorAll('label')].find(e=>/Persentase tersedia/.test(e.textContent||''));if(lab)lab.title='Persentase hanya diterapkan pada transaksi sebelum 01/06/2024.';}catch(e){}
 </script>
 
-<script>
+<script type="text/plain" data-kop-patch>
 // v6.54 — Penempatan Profil Simpanan di kelompok Anggota + dashboard anggota lengkap.
 // Menggunakan pwCalc v6.53 agar pembagian Pokok/Wajib Awal tetap mengikuti tanggal transaksi.
 pwBoxHTML = function(aid, forAdmin){
@@ -9093,7 +9096,7 @@ pwRenderMember = function(a){
 };
 </script>
 
-<script>
+<script type="text/plain" data-kop-patch>
 // v6.56 — Perjelas ketersediaan 32,49% dan total setelah ditambah Wajib Berjalan pada dashboard anggota.
 // Perhitungan tetap menggunakan pwCalc berbasis tanggal transaksi; data dan ledger tidak diubah.
 pwBoxHTML = function(aid, forAdmin){
@@ -9142,7 +9145,7 @@ pwRenderMember = function(a){
   set('mSimpananSukarela',x.sukarela,'Saldo Simpanan Sukarela');
 };
 </script>
-<script>
+<script type="text/plain" data-kop-patch>
 // v6.57 — Kartu ringkasan dana tersedia pada Beranda Anggota + rincian saldo tetap tampil.
 (function(){
   const prior = pwRenderMember;
@@ -9165,6 +9168,177 @@ pwRenderMember = function(a){
   // Jalankan ulang setelah Beranda selesai dirender agar kartu dan rincian selalu sinkron.
   const oldHome=renderMemberHome;
   renderMemberHome=function(a){ oldHome(a); try{pwRenderMember(a);}catch(e){console.warn('Profil simpanan anggota:',e);} };
+})();
+</script>
+<script type="text/plain" data-kop-patch>
+// v6.58/6.59 — Kartu "Total Simpanan Wajib Tersedia" & "Total Dana Tersedia" di Beranda Anggota terhubung otomatis
+// dengan Profil Simpanan (pwCalc, sumber data sama dengan menu admin). Data tidak diubah, hanya tampilan & penyegaran.
+(function(){
+  let busy = false, lastSig = '';
+  const memberNow = () => { try { return (typeof currentUser !== 'undefined' && currentUser && currentUser.type === 'anggota') ? DB.load('anggota').find(x => String(x.id) === String(currentUser.anggotaId)) : null; } catch(e){ return null; } };
+  const sigOf = (a) => { try { const x = pwCalc(a.id), c = pwCfg(); return [DB.load('mutasi').filter(m => String(m.anggotaId) === String(a.id)).length, x.pokok, x.sukarela, x.berjalan, x.totalWajibTersedia, x.totalSemuaTersedia, c.aktif, c.persen].join('|'); } catch(e){ return ''; } };
+  function paintCards(a){
+    if (!a || !a.id) return;
+    let x; try { x = pwCalc(a.id); } catch(e){ console.warn('Profil simpanan anggota:', e); return; }
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = rupiah(v || 0); };
+    set('mTotalWajibTersedia', x.totalWajibTersedia); set('mTotalDanaTersedia', x.totalSemuaTersedia);
+    set('mSimpananPokok', x.sp.tersedia); set('mSimpananWajib', x.totalWajibTersedia);
+    set('mSimpananSukarela', x.sukarela); set('mTotalSimpanan', x.totalSemuaTersedia);
+    lastSig = sigOf(a);
+  }
+  // Kartu selalu dilukis, walau rantai render sebelumnya (kotak rincian) gagal.
+  const prior = pwRenderMember;
+  pwRenderMember = function(a){ try { if (typeof prior === 'function') prior(a); } catch(e){ console.warn('pwRenderMember:', e); } paintCards(a); };
+  // Ambil data terbaru dari server lalu render ulang bila ada perubahan dari admin.
+  async function syncMember(){
+    if (busy || document.hidden || !memberNow()) return; busy = true;
+    try {
+      await Promise.all(['mutasi', 'penyesuaianWajib', 'anggota'].map(k => SYNC.pull(k)));
+      const a = memberNow(); if (!a) return;
+      if (sigOf(a) !== lastSig){ try { refreshMemberPortal(); } catch(e){} paintCards(a); }
+    } catch(e){ console.warn('Sinkron simpanan anggota:', e); } finally { busy = false; }
+  }
+  const oh = renderMemberHome;
+  renderMemberHome = function(a){ try { oh(a); } catch(e){ console.warn('renderMemberHome:', e); } try { pwRenderMember(a); } catch(e){} paintCards(a); const bx = document.getElementById('mPwBoxHome'); if (bx && !bx.innerHTML) { try { bx.innerHTML = pwBoxHTML(a.id, false); } catch(e){} } };
+  try { const a0 = memberNow(); if (a0) renderMemberHome(a0); } catch(e){}
+  setInterval(syncMember, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncMember(); });
+  addEventListener('focus', syncMember);
+  if (typeof switchMemberTab === 'function'){ const sw = switchMemberTab; switchMemberTab = function(t){ const r = sw.apply(this, arguments); if (t === 'home' || t === 'simpanan') syncMember(); return r; }; }
+})();
+</script>
+<script type="text/plain" data-kop-patch>
+// v6.60 — Histori tagihan (v6.21) otomatis tersambung ke menu Pinjaman; rekonsiliasi pembayaran memperbarui sisa pokok piutang
+// dan Profil Piutang Anggota. Tidak membuat mutasi kas/bank/jurnal (aturan v6.21 tetap berlaku).
+(function(){
+  const TAG='historiTagihanV621', LOAN='historiPinjamanV621';
+  const num = v => Math.round(+v || 0);
+  const per = s => String(s || '').slice(0, 7);
+  const monthDiff = (a, b) => { const [y1,m1] = per(a).split('-').map(Number), [y2,m2] = per(b).split('-').map(Number); return (y2-y1)*12 + (m2-m1); };
+  const addM = (p, k) => { const [y,m] = per(p).split('-').map(Number), d = new Date(Date.UTC(y, m-1+k, 1)); return d.getUTCFullYear() + '-' + String(d.getUTCMonth()+1).padStart(2,'0'); };
+  const eom = p => { const [y,m] = per(p).split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0,10); };
+  const canWrite = () => { try { return !!currentUser && currentUser.type === 'admin' && !isReadOnly(); } catch(e){ return false; } };
+
+  // Cari pinjaman di menu Pinjaman yang sama dengan pinjaman histori (anggota + jenis + pokok + tenor + periode).
+  function findPin(loan, pins, used){
+    const linked = pins.find(p => p.histLoanId === loan.id); if (linked) return linked;
+    const base = pins.filter(p => !p.histLoanId && !used.has(p.id) && String(p.anggotaId) === String(loan.anggotaId) && jenisOf(p) === loan.jenis && num(p.jumlah) === num(loan.pokokAwal) && num(p.tenor) === num(loan.tenor) && ['cair','lunas','direhab'].includes(p.status));
+    const lp = per(loan.tanggalPinjaman);
+    const exact = base.filter(p => per(p.tanggalCair || p.tanggal) === lp);
+    if (exact.length === 1) return exact[0];
+    if (exact.length > 1) return null;
+    const near = base.filter(p => Math.abs(monthDiff(lp, per(p.tanggalCair || p.tanggal))) <= 2);
+    return near.length === 1 ? near[0] : null;
+  }
+
+  // Buat pinjaman baru di menu Pinjaman dari histori (jadwal mengikuti nominal tagihan histori).
+  function buildPin(loan, tags){
+    const n = Math.max(1, num(loan.tenor)), jumlah = num(loan.pokokAwal);
+    const sorted = tags.slice().sort((a,b) => String(a.periodeTagihan).localeCompare(String(b.periodeTagihan)));
+    const byPer = new Map(sorted.map(t => [t.periodeTagihan, t])), ref = sorted[sorted.length-1];
+    const pokDef = ref ? num(ref.pokokTagih) : Math.round(jumlah / n), jasDef = ref ? num(ref.jasaTagih) : 0;
+    const st = String(loan.status || 'aktif').toLowerCase();
+    const status = st.includes('lunas') ? 'lunas' : st.includes('rehab') ? 'direhab' : 'cair';
+    let sisa = jumlah; const jadwal = [];
+    for (let k = 1; k <= n; k++){
+      const pr = addM(loan.tanggalPinjaman, k), t = byPer.get(pr);
+      let pok = Math.min(t ? num(t.pokokTagih) : pokDef, sisa); if (k === n) pok = sisa;
+      const jas = t ? num(t.jasaTagih) : jasDef; sisa = Math.max(0, sisa - pok);
+      jadwal.push({ke:k, tanggal:eom(pr), pokok:pok, jasa:jas, total:pok+jas, sisaPokok:sisa, sisaJasa:jas*(n-k), status: status === 'cair' ? 'belum' : 'lunas', via: status === 'cair' ? undefined : 'histori'});
+    }
+    const tgl = per(loan.tanggalPinjaman) + '-01', cic = pokDef + jasDef;
+    return {id:uid(), no:noTrx('HIS'), anggotaId:loan.anggotaId, jenis:loan.jenis, jumlah, tenor:n, bunga:0, metodeBunga:'index', indexCicilan:cic, legacyCicilan:cic, legacySisaTenor: status === 'cair' ? n : 0,
+      status, historiOnly: status !== 'cair', tanggal:tgl, tanggalCair:tgl, sisaPokok: status === 'cair' ? jumlah : 0, totalBayar:0, jadwal,
+      histLoanId:loan.id, histSync:true, histImportRek: (sorted[0] && sorted[0].rek) || '', sumber:'Sinkron histori tagihan V6.60'};
+  }
+
+  // Terapkan pembayaran terverifikasi (rekonsiliasi) ke sisa pokok & jadwal pinjaman. Idempotent: hanya selisih yang belum diterapkan.
+  function applyRekon(p, tags){
+    let pinCh = false, tagCh = false;
+    if (!Array.isArray(p.jadwal) || !p.jadwal.length){ p.jadwal = generateJadwalFromPinjaman(p); pinCh = true; }
+    const own = !!p.histSync;
+    tags.slice().sort((a,b) => String(a.periodeTagihan).localeCompare(String(b.periodeTagihan))).forEach(t => {
+      const dP = num(t.pokokBayar) - num(t.appliedPokok), dJ = num(t.jasaBayar) - num(t.appliedJasa);
+      if (dP <= 0 && dJ <= 0) return;
+      const row = p.jadwal.find(j => per(j.tanggal) === t.periodeTagihan);
+      const first = !num(t.appliedPokok) && !num(t.appliedJasa);
+      if (!own && first && (!row || row.status === 'lunas')){
+        // Pembayaran sudah tercatat di jadwal/angsuran, atau periodenya sebelum jadwal berjalan: jangan dikurangkan dua kali.
+        t.appliedPokok = num(t.pokokBayar); t.appliedJasa = num(t.jasaBayar);
+        t.rekonCatatan = row ? 'Periode sudah lunas pada jadwal pinjaman; sisa pokok tidak dikurangi dua kali' : 'Periode sebelum jadwal pinjaman berjalan; sisa pokok pinjaman sudah memperhitungkannya';
+        tagCh = true; return;
+      }
+      p.sisaPokok = Math.max(0, num(p.sisaPokok) - dP); p.totalBayar = num(p.totalBayar) + dP + dJ; pinCh = true;
+      if (row && row.status !== 'lunas'){
+        row.pokok = Math.max(0, num(row.pokok) - dP); row.jasa = Math.max(0, num(row.jasa) - dJ); row.total = row.pokok + row.jasa; row.sisaPokok = p.sisaPokok;
+        if (row.total <= 1 || t.statusBayar === 'lunas'){ row.pokok = 0; row.jasa = 0; row.total = 0; row.status = 'lunas'; row.via = 'rekonsiliasi'; row.rekonTagId = t.id; row.tanggalBayar = t.tanggalBayar || ''; }
+      }
+      t.appliedPokok = num(t.pokokBayar); t.appliedJasa = num(t.jasaBayar); t.rekonCatatan = ''; tagCh = true;
+    });
+    if (p.status === 'cair' && (p.jadwal.every(j => j.status === 'lunas') || num(p.sisaPokok) <= 0)){
+      p.status = 'lunas'; p.sisaPokok = 0; p.tanggalLunas = p.tanggalLunas || todayStr();
+      p.jadwal.forEach(j => { if (j.status !== 'lunas'){ j.status = 'lunas'; j.via = 'rekonsiliasi'; j.pokok = 0; j.jasa = 0; j.total = 0; } }); pinCh = true;
+    }
+    const ap = tags.reduce((z,t) => z + num(t.appliedPokok), 0), aj = tags.reduce((z,t) => z + num(t.appliedJasa), 0);
+    const last = tags.map(t => t.tanggalBayar || '').filter(Boolean).sort().pop() || '';
+    const nr = {pokok:ap, jasa:aj, tagihan:tags.length, lunas:tags.filter(t => t.statusBayar === 'lunas').length, terakhir:last};
+    if (JSON.stringify(p.histRekon || null) !== JSON.stringify(nr)){ p.histRekon = nr; pinCh = true; }
+    return {pinCh, tagCh};
+  }
+
+  let busy = false, lastSummary = null;
+  function syncAll(){
+    if (busy || !canWrite()) return lastSummary; busy = true;
+    try {
+      const loans = DB.load(LOAN) || [], tags = DB.load(TAG) || [];
+      const res = {loans:loans.length, tagihan:tags.length, linked:0, created:0, sisaPokok:0};
+      if (!loans.length){ lastSummary = res; return res; }
+      const pins = DB.load('pinjaman'), used = new Set(); let pinCh = false, tagCh = false, loanCh = false;
+      loans.forEach(loan => {
+        const lt = tags.filter(t => t.loanId === loan.id);
+        let p = findPin(loan, pins, used);
+        if (!p){ p = buildPin(loan, lt); pins.push(p); pinCh = true; }
+        else if (p.histLoanId !== loan.id){ p.histLoanId = loan.id; pinCh = true; }
+        if (p.histSync) res.created++; else res.linked++;
+        used.add(p.id);
+        if (loan.pinjamanId !== p.id || loan.no !== p.no){ if (!loan.noHistori) loan.noHistori = loan.no; loan.pinjamanId = p.id; loan.no = p.no; loanCh = true; }
+        lt.forEach(t => { if (t.pinjamanId !== p.id){ t.pinjamanId = p.id; tagCh = true; } });
+        const r = applyRekon(p, lt); pinCh = pinCh || r.pinCh; tagCh = tagCh || r.tagCh;
+        if (p.status === 'cair') res.sisaPokok += num(p.sisaPokok);
+      });
+      window._auditReason = 'Sinkron histori tagihan & rekonsiliasi (V6.60)';
+      try { if (pinCh) DB.save('pinjaman', pins); if (tagCh) DB.save(TAG, tags); if (loanCh) DB.save(LOAN, loans); } finally { window._auditReason = ''; }
+      res.changed = pinCh || tagCh || loanCh; lastSummary = res;
+      if (res.changed){ try { renderPinjaman(); } catch(e){} try { profilPiutangRender(); } catch(e){} try { loadDashboard(); } catch(e){} }
+      return res;
+    } catch(e){ console.warn('Sinkron histori pinjaman:', e); return lastSummary; } finally { busy = false; }
+  }
+  window.h60Sync = syncAll;
+  window.h60SyncNow = function(){ const r = syncAll(); try { hist621Render(); } catch(e){} if (r) alert('Sinkron selesai.\nPinjaman histori: ' + r.loans + '\nTerhubung ke pinjaman yang sudah ada: ' + r.linked + '\nDibuat baru di menu Pinjaman: ' + r.created + '\nTotal sisa pokok piutang (pinjaman histori aktif): ' + rupiah(r.sisaPokok)); };
+
+  // Info histori pada tabel Pinjaman dan Profil Piutang Anggota.
+  function infoByNo(){ const m = new Map(); (DB.load('pinjaman') || []).forEach(p => { if (p.histLoanId && p.histRekon) m.set(String(p.no), p); }); return m; }
+  const noteHtml = p => '<div class="emp-meta" style="color:#0f766e"><i class="bi bi-clock-history"></i> Histori: ' + p.histRekon.tagihan + ' tagihan • ' + p.histRekon.lunas + ' lunas' + (p.histRekon.terakhir ? ' • rekonsiliasi terakhir ' + esc(p.histRekon.terakhir) : '') + '</div>';
+  function annotate(sel, textSel){
+    try { const m = infoByNo(); if (!m.size) return;
+      document.querySelectorAll(sel).forEach(td => { const k = (td.querySelector(textSel) || {}).textContent; const p = k && m.get(String(k).trim()); if (p && !td.querySelector('.h60-note')){ td.insertAdjacentHTML('beforeend', noteHtml(p).replace('class="emp-meta"', 'class="emp-meta h60-note"')); } });
+    } catch(e){}
+  }
+  if (typeof renderPinjaman === 'function'){ const o = renderPinjaman; renderPinjaman = function(){ const r = o.apply(this, arguments); annotate('#tblPinjaman tr > td:first-child', 'code'); return r; }; }
+  if (typeof profilPiutangRender === 'function'){ const o = profilPiutangRender; profilPiutangRender = function(){ const r = o.apply(this, arguments); annotate('#ppProfiles tbody tr > td:first-child', 'b'); return r; }; }
+
+  // Panel status sinkron di menu Histori & Rekonsiliasi Pinjaman.
+  function panel(){
+    const sec = document.getElementById('sec-histori621'); if (!sec) return;
+    let box = document.getElementById('h60Panel');
+    if (!box){ sec.insertAdjacentHTML('afterbegin', '<div class="alert alert-success d-flex flex-wrap align-items-center gap-2 justify-content-between" id="h60Panel" style="font-size:13px"><div id="h60Text"></div><button class="btn btn-sm btn-success" onclick="h60SyncNow()"><i class="bi bi-arrow-repeat"></i> Sinkronkan ke Pinjaman</button></div>'); }
+    const r = lastSummary, t = document.getElementById('h60Text'); if (!t) return;
+    t.innerHTML = r ? '<b>Tersambung ke menu Pinjaman:</b> ' + r.linked + ' pinjaman cocok, ' + r.created + ' dibuat otomatis. Sisa pokok piutang pinjaman histori aktif: <b>' + rupiah(r.sisaPokok) + '</b>. Setelah rekonsiliasi, sisa pokok diperbarui otomatis (tanpa mutasi kas/bank).' : '<b>Sinkron ke menu Pinjaman otomatis</b> setiap import dan rekonsiliasi.';
+  }
+  if (typeof hist621Render === 'function'){ const o = hist621Render; hist621Render = function(){ const r = o.apply(this, arguments); panel(); return r; }; }
+  ['hist621Commit', 'hist621Reconcile'].forEach(n => { if (typeof window[n] === 'function'){ const o = window[n]; window[n] = function(){ const r = o.apply(this, arguments); try { syncAll(); hist621Render(); } catch(e){} return r; }; } });
+  if (typeof goPage === 'function'){ const o = goPage; goPage = function(p){ const r = o.apply(this, arguments); if (['histori621','profilpiutang','pinjaman'].includes(p)){ try { syncAll(); } catch(e){} if (p === 'profilpiutang') { try { profilPiutangRender(); } catch(e){} } } return r; }; }
+  setTimeout(() => { try { syncAll(); } catch(e){} }, 1500);
 })();
 </script>
 </body>
