@@ -16,8 +16,12 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.63', APP_BUILD = '2026-12-05';
+const APP_VERSION = '6.67', APP_BUILD = '2026-12-05';
 const APP_CHANGELOG = [
+  ['6.67', '2026-12-05', 'Menu Pinjaman: panel Bersihkan Riwayat Pinjaman (khusus Super Admin) - pinjaman lunas/direhab/ditolak sebelum 1 Januari tahun berjalan dapat dihapus setelah cadangan JSON + Excel diunduh, dengan konfirmasi ganda, log audit, dan fitur pulihkan dari cadangan'],
+  ['6.66', '2026-12-05', 'Portal anggota: menu Pinjaman hanya menampilkan pinjaman berjalan dan pengajuan; pinjaman lunas/direhab masuk Data Pelunasan hanya untuk tahun berjalan (Januari-Desember); pinjaman ditolak, histori, dan yang sudah digantikan rehab tidak ditampilkan'],
+  ['6.65', '2026-12-05', 'Menu Pinjaman dipisah menjadi tab Pinjaman Aktif (pengajuan, disetujui, cair) dan Riwayat Pinjaman (lunas, direhab, ditolak, histori); jumlah per tab ditampilkan; data tidak dihapus'],
+  ['6.64', '2026-12-05', 'Menu Pinjaman tidak lagi lambat/macet: sinkron histori tagihan dipercepat dengan indeks data (sebelumnya pencarian berulang), hanya berjalan bila data histori berubah, dan dijalankan setelah menu tampil; tabel Pinjaman menampilkan 300 baris terbaru dengan tombol Tampilkan semua'],
   ['6.63', '2026-12-05', 'Login: kotak Demo Petugas diganti MOTO Koperasi, teks Login Anggota diperbarui; Buku Tabungan anggota tidak lagi menampilkan Profil Simpanan; Cetak Kartu Anggota kini tampil langsung di halaman (pratinjau HTML) dengan tombol Cetak dan Unduh PDF; deteksi pinjaman ganda sejenis (USP/EMG/Lain2/Kasbon/Barang) kini mengabaikan perbedaan penulisan jenis sehingga sisa piutang tidak terhitung dua kali'],
   ['6.62', '2026-12-05', 'Beranda anggota kembali ke tampilan v6.60 (Simpanan Wajib 32,49% tersedia); kotak Profil Simpanan dihapus dari Beranda (sudah ada di Simpanan dan Buku Tabungan); ditambah kartu Simpanan Pokok 100% dan Simpanan Wajib Awal di bawah Pengumuman; aturan satu pinjaman aktif per jenis berlaku juga untuk Kasbon dan Barang; sisa hutang berjalan (dashboard, Profil Piutang, portal anggota, neraca, batas pinjaman, anggota keluar) hanya menghitung pinjaman terakhir per jenis; total pelunasan rehab masuk Cicilan Dibayar anggota; penjaga double tagih payroll tetap dipakai'],
   ['6.61', '2026-12-05', 'Anti double tagih: satu pinjaman aktif per jenis (USP, EMG, Lain2) - pinjaman lebih baru dianggap rehab pinjaman lama (pokok dan jasa lama sudah tercatat, tidak ditagih lagi); penjaga payroll hanya menagih pinjaman terbaru per jenis; menu Pinjaman: Cek Pinjaman Ganda / Rehab Otomatis dengan pratinjau dan konfirmasi; sinkron histori tidak lagi membuat pinjaman lama aktif; tagihan histori sesudah rehab ditutup; kartu Simpanan Wajib dan Total Simpanan di beranda anggota kembali menampilkan saldo penuh'],
@@ -1179,11 +1183,27 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
           </div>
         </div>
         <div class="panel-body">
+          <ul class="nav nav-pills mb-3" id="pinTabs">
+            <li class="nav-item"><a class="nav-link active" href="javascript:void(0)" id="pinTabAktif" onclick="pinSetTab('aktif')">Pinjaman Aktif <span class="badge bg-light text-dark ms-1" id="pinCntAktif">0</span></a></li>
+            <li class="nav-item"><a class="nav-link" href="javascript:void(0)" id="pinTabRiwayat" onclick="pinSetTab('riwayat')">Riwayat Pinjaman <span class="badge bg-light text-dark ms-1" id="pinCntRiwayat">0</span></a></li>
+          </ul>
           <div class="row g-2 mb-3">
             <div class="col-6 col-md-3"><select class="form-select" id="filterPinJenis" onchange="renderPinjaman()"></select></div>
-            <div class="col-6 col-md-3"><select class="form-select" id="filterPinStatus" onchange="renderPinjaman()"><option value="">Semua Status</option><option value="pengajuan">Pengajuan</option><option value="disetujui">Disetujui</option><option value="cair">Cair</option><option value="lunas">Lunas</option><option value="direhab">Direhab</option><option value="ditolak">Ditolak</option></select></div>
+            <div class="col-6 col-md-3"><select class="form-select" id="filterPinStatus" onchange="renderPinjaman()"><option value="">Semua Aktif</option><option value="pengajuan">Pengajuan</option><option value="disetujui">Disetujui</option><option value="cair">Cair</option></select></div>
           </div>
           <div class="table-responsive"><table class="table"><thead><tr><th>No. Pinjaman</th><th>Anggota</th><th>Jenis</th><th class="text-end">Diajukan</th><th class="text-end">Disetujui</th><th>Tenor</th><th>Sisa Tenor</th><th class="text-end">Tagihan/bln</th><th class="text-end">Total Tagihan</th><th>Status</th><th class="text-end">Aksi</th></tr></thead><tbody id="tblPinjaman"></tbody></table></div>
+          <details class="mt-4 border rounded-3 p-3" id="pinBersihPanel" style="display:none" ontoggle="if(this.open)pinBersihRender()">
+            <summary class="fw-bold text-danger" style="cursor:pointer"><i class="bi bi-trash3 me-2"></i>Bersihkan Riwayat Pinjaman (khusus Super Admin)</summary>
+            <div class="pt-3">
+              <div class="alert alert-warning py-2 small mb-3">Menghapus permanen pinjaman <b>lunas / direhab / ditolak</b> yang selesai <b>sebelum 1 Januari tahun berjalan</b>. Urutan: (1) Unduh cadangan, (2) Hapus. Tombol Hapus baru aktif setelah cadangan diunduh. Data angsuran, mutasi, dan jurnal tidak ikut dihapus; pinjaman hasil sinkron histori tagihan juga dilewati.</div>
+              <div id="pinBersihInfo" class="mb-3 small"></div>
+              <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-outline-primary btn-sm" onclick="pinBersihBackup()"><i class="bi bi-download me-1"></i> 1. Unduh Cadangan (JSON + Excel)</button>
+                <button class="btn btn-danger btn-sm" id="pinBersihBtn" onclick="pinBersihHapus()" disabled><i class="bi bi-trash3 me-1"></i> 2. Hapus Permanen</button>
+                <label class="btn btn-outline-secondary btn-sm mb-0"><i class="bi bi-upload me-1"></i> Pulihkan dari Cadangan<input type="file" accept=".json,application/json" hidden onchange="pinBersihPulih(this)"></label>
+              </div>
+            </div>
+          </details>
           <details class="mt-4 border rounded-3 p-3" id="pinjamanImportHistory">
             <summary class="fw-bold text-primary" style="cursor:pointer"><i class="bi bi-file-earmark-arrow-up me-2"></i>Import Data Pinjaman, Histori &amp; Rehab (Rekap Periode 2026)</summary>
             <div class="pt-3">
@@ -1867,7 +1887,7 @@ body,#appShell,#memberShell{background:linear-gradient(160deg,#B3C1CE 0%,#9AABBC
         <div class="mt-3 p-3 rounded" style="background:#f8fafc;border:1px solid #e2e8f0" id="mrPreview">Pilih pinjaman aktif untuk melihat perhitungan rehab.</div>
         <button class="btn-member mt-3" type="button" onclick="ajukanRehabAnggota()"><i class="bi bi-arrow-repeat me-1"></i> Ajukan Rehab Pinjaman</button>
       </div></div>
-      <div class="panel"><div class="panel-head"><h6><i class="bi bi-cash-coin me-1"></i> Pinjaman &amp; Status Pengajuan Saya</h6></div><div class="panel-body"><div id="mListPinjaman"></div></div></div>
+      <div class="panel"><div class="panel-head"><h6><i class="bi bi-cash-coin me-1"></i> Pinjaman Berjalan &amp; Status Pengajuan Saya</h6></div><div class="panel-body"><div id="mListPinjaman"></div></div></div>
     </div>
     <div class="msection" id="msec-angsuran" style="display:none">
       <div class="panel"><div class="panel-head"><h6><i class="bi bi-receipt me-1"></i> Riwayat Angsuran</h6></div><div class="panel-body"><div id="mListAngsuran"></div></div></div>
@@ -4173,6 +4193,91 @@ function exportLegacyCorrectionTemplate(){
 }
 function renderLegacyInitial(){renderLegacyCorrections();calcLegacyIndex();}
 
+
+// ============ v6.67 : BERSIHKAN RIWAYAT PINJAMAN (cadangan dulu, lalu hapus) ============
+function pinBersihHitung(){
+  const thn = todayStr().slice(0, 4), batas = thn + '-01-01', angAll = DB.load('angsuran') || [];
+  const tglSelesai = p => { const t = p.tanggalLunas || p.rehabTanggalProses || ''; if (t) return String(t).slice(0,10);
+    if (p.status === 'ditolak') return String(p.tanggalTolak || p.tanggal || '').slice(0,10);
+    const ds = angAll.filter(g => g.pinjamanId === p.id).map(g => String(g.tanggal || '').slice(0,10)).filter(Boolean).sort();
+    return ds.length ? ds[ds.length-1] : ''; };
+  const items = []; let histSkip = 0, tanpaTgl = 0;
+  (DB.load('pinjaman') || []).forEach(p => {
+    if (!['lunas','direhab','ditolak'].includes(p.status)) return;
+    if (p.histLoanId || p.histSync){ histSkip++; return; }
+    const t = tglSelesai(p); if (!t){ tanpaTgl++; return; }
+    if (t < batas) items.push(p);
+  });
+  return {thn, batas, items, histSkip, tanpaTgl};
+}
+function pinBersihRender(){
+  const box = document.getElementById('pinBersihPanel'); if (!box) return;
+  box.style.display = isSuperAdmin() ? '' : 'none'; if (!isSuperAdmin()) return;
+  const r = pinBersihHitung(), el = document.getElementById('pinBersihInfo'), btn = document.getElementById('pinBersihBtn');
+  const by = {}; r.items.forEach(p => { by[p.status] = (by[p.status] || 0) + 1; });
+  el.innerHTML = '<b>' + r.items.length + '</b> pinjaman memenuhi syarat dihapus (selesai sebelum ' + tgl(r.batas) + '): ' + (Object.keys(by).map(k => by[k] + ' ' + k).join(', ') || 'tidak ada') + '.'
+    + (r.histSkip ? '<div class="text-muted">' + r.histSkip + ' pinjaman hasil sinkron histori dilewati.</div>' : '')
+    + (r.tanpaTgl ? '<div class="text-muted">' + r.tanpaTgl + ' pinjaman tanpa tanggal selesai dilewati.</div>' : '');
+  if (btn) btn.disabled = !(r.items.length && window._pinBackupSig === r.items.map(p => p.id).join(','));
+}
+function pinBersihBackup(){
+  if (!isSuperAdmin()){ alert('Hanya Super Admin.'); return; }
+  const r = pinBersihHitung(); if (!r.items.length){ alert('Tidak ada pinjaman yang memenuhi syarat.'); return; }
+  const stamp = todayStr();
+  downloadFile('cadangan-pinjaman-' + stamp + '.json', JSON.stringify({versi: APP_VERSION, tanggal: stamp, pinjaman: r.items}), 'application/json');
+  try {
+    if (window.XLSX){
+      const ang = new Map((DB.load('anggota') || []).map(a => [String(a.id), a]));
+      const rows = r.items.map(p => { const a = ang.get(String(p.anggotaId)); return {NoPinjaman:p.no, Anggota:a ? a.nama : '-', NIP:a ? (a.noKaryawan || '') : '', Jenis:jenisOf(p), Jumlah:p.jumlah, Tenor:p.tenor, Status:p.status, TanggalCair:p.tanggalCair || p.tanggal || '', TanggalLunas:p.tanggalLunas || p.rehabTanggalProses || '', TotalBayar:p.totalBayar || 0}; });
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Pinjaman'); XLSX.writeFile(wb, 'cadangan-pinjaman-' + stamp + '.xlsx');
+    }
+  } catch(e){ console.warn('Cadangan Excel gagal:', e); }
+  window._pinBackupSig = r.items.map(p => p.id).join(',');
+  pinBersihRender(); toast('Cadangan diunduh. Tombol Hapus Permanen sudah aktif.');
+}
+function pinBersihHapus(){
+  if (!isSuperAdmin()){ alert('Hanya Super Admin.'); return; }
+  const r = pinBersihHitung(), sig = r.items.map(p => p.id).join(',');
+  if (!r.items.length || window._pinBackupSig !== sig){ alert('Unduh cadangan terlebih dahulu (data berubah sejak cadangan terakhir).'); pinBersihRender(); return; }
+  if (!confirm('Hapus PERMANEN ' + r.items.length + ' pinjaman selesai sebelum ' + tgl(r.batas) + '?\nPastikan file cadangan sudah tersimpan.')) return;
+  if (prompt('Ketik HAPUS untuk melanjutkan:') !== 'HAPUS'){ alert('Dibatalkan.'); return; }
+  const ids = new Set(r.items.map(p => String(p.id)));
+  window._auditReason = 'Bersihkan riwayat pinjaman sebelum ' + r.batas;
+  try {
+    DB.save('pinjaman', (DB.load('pinjaman') || []).filter(p => !ids.has(String(p.id))));
+    const logs = DB.load('logs') || []; logs.push({id:uid(), tanggal:todayStr(), user:currentUser.username, aksi:'BERSIHKAN RIWAYAT PINJAMAN', detail:r.items.length + ' pinjaman lunas/direhab/ditolak sebelum ' + r.batas + ' dihapus (cadangan diunduh)'}); DB.save('logs', logs);
+  } finally { window._auditReason = ''; }
+  try { window.rhbSuperReset && window.rhbSuperReset(); } catch(e){}
+  window._pinBackupSig = ''; renderPinjaman(); try { profilPiutangRender(); } catch(e){} try { loadDashboard(); } catch(e){}
+  toast(r.items.length + ' pinjaman riwayat dihapus.');
+}
+function pinBersihPulih(inp){
+  const f = inp.files && inp.files[0]; inp.value = ''; if (!f || !isSuperAdmin()) return;
+  const rd = new FileReader();
+  rd.onload = () => { try {
+    const d = JSON.parse(rd.result), list = Array.isArray(d.pinjaman) ? d.pinjaman : [], cur = DB.load('pinjaman') || [], have = new Set(cur.map(p => String(p.id)));
+    const baru = list.filter(p => p && p.id !== undefined && !have.has(String(p.id)));
+    if (!baru.length){ alert('Tidak ada data baru untuk dipulihkan.'); return; }
+    if (!confirm('Pulihkan ' + baru.length + ' pinjaman dari cadangan?')) return;
+    window._auditReason = 'Pulihkan cadangan riwayat pinjaman';
+    try { DB.save('pinjaman', cur.concat(baru)); } finally { window._auditReason = ''; }
+    renderPinjaman(); toast(baru.length + ' pinjaman dipulihkan.');
+  } catch(e){ alert('File cadangan tidak valid.'); } };
+  rd.readAsText(f);
+}
+
+// v6.65: tab Pinjaman Aktif / Riwayat Pinjaman
+function pinSetTab(t){
+  window._pinTab = t === 'riwayat' ? 'riwayat' : 'aktif'; window._pinShowAll = false;
+  const ak = window._pinTab === 'aktif';
+  const a = document.getElementById('pinTabAktif'), r = document.getElementById('pinTabRiwayat');
+  if (a) a.classList.toggle('active', ak); if (r) r.classList.toggle('active', !ak);
+  const st = document.getElementById('filterPinStatus');
+  if (st){ st.innerHTML = ak
+    ? '<option value="">Semua Aktif</option><option value="pengajuan">Pengajuan</option><option value="disetujui">Disetujui</option><option value="cair">Cair</option>'
+    : '<option value="">Semua Riwayat</option><option value="lunas">Lunas</option><option value="direhab">Direhab</option><option value="ditolak">Ditolak</option>'; st.value = ''; }
+  renderPinjaman();
+}
 function renderPinjaman(){
   const tb = document.getElementById('tblPinjaman');
   if (!tb) return;
@@ -4183,17 +4288,26 @@ function renderPinjaman(){
   // Indeks O(1): tidak mencari ulang seluruh master anggota untuk setiap baris pinjaman.
   const anggotaById = new Map(anggota.map(a => [String(a.id), a]));
   // Tetap tampilkan seluruh data yang lolos filter, urutan terbaru lebih dahulu.
-  const data = [];
+  const data = [], tabAktif = (window._pinTab || 'aktif') === 'aktif'; let cA = 0, cR = 0;
   for (let i = allPinjaman.length - 1; i >= 0; i--) {
     const p = allPinjaman[i];
     const jenis = jenisOf(p);
+    // Aktif = pengajuan / disetujui / cair yang belum digantikan rehab; selebihnya (lunas, direhab, ditolak, histori) = Riwayat.
+    const aktif = ['pengajuan','disetujui','cair'].includes(p.status) && !p.historiOnly && !rhbSup(p);
+    if (aktif) cA++; else cR++;
+    if (aktif !== tabAktif) continue;
     if ((!fj || jenis === fj) && (!fs || p.status === fs)) data.push(p);
   }
+  const _setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  _setTxt('pinCntAktif', cA); _setTxt('pinCntRiwayat', cR);
   if (!data.length) {
-    tb.innerHTML = '<tr><td colspan="11" class="text-center text-muted py-4">Belum ada pinjaman</td></tr>';
-    updateBadgePengajuan();
+    tb.innerHTML = '<tr><td colspan="11" class="text-center text-muted py-4">' + (tabAktif ? 'Tidak ada pinjaman aktif' : 'Belum ada riwayat pinjaman') + '</td></tr>';
+    updateBadgePengajuan(); try { pinBersihRender(); } catch(e){}
     return;
   }
+  // v6.63: render bertahap (300 baris pertama) agar menu tidak macet pada data besar.
+  const totalData = data.length, LIMIT = window._pinShowAll ? Infinity : 300;
+  if (data.length > LIMIT) data.length = LIMIT;
   const rows = new Array(data.length);
   for (let i = 0; i < data.length; i++) {
     const p = data[i];
@@ -4218,8 +4332,9 @@ function renderPinjaman(){
       + '<td><span class="badge-soft '+statusBadgeClass(p.status)+'">'+esc(p.status)+'</span></td>'
       + '<td class="text-end text-nowrap"><div class="d-inline-flex gap-1">'+acts+'</div></td></tr>';
   }
-  tb.innerHTML = rows.join('');
+  tb.innerHTML = rows.join('') + (totalData > data.length ? '<tr><td colspan="11" class="text-center py-3"><span class="text-muted me-2">Menampilkan ' + data.length + ' dari ' + totalData + ' pinjaman (terbaru lebih dahulu).</span><button class="btn btn-sm btn-outline-primary" onclick="window._pinShowAll=true;renderPinjaman()">Tampilkan semua</button></td></tr>' : '');
   updateBadgePengajuan();
+  try { pinBersihRender(); } catch(e){}
 }
 
 function openPinjamanModal(){
@@ -5210,8 +5325,17 @@ function renderMemberPinjaman(a){
   const el = document.getElementById('mListPinjaman');
   renderMemberRehab(a);
   updateMemberLoanPolicy();
-  const pinjaman = DB.load('pinjaman').filter(p => p.anggotaId === a.id).slice().reverse();
-  if (!pinjaman.length){ el.innerHTML = '<p class="text-muted mb-0">Belum ada pinjaman / pengajuan.</p>'; return; }
+  // v6.66: anggota hanya melihat pinjaman berjalan; yang lunas masuk Data Pelunasan tahun berjalan (Januari-Desember).
+  const semua = DB.load('pinjaman').filter(p => p.anggotaId === a.id);
+  const pinjaman = semua.filter(p => ['pengajuan','disetujui','cair'].includes(p.status) && !p.historiOnly && !rhbSup(p)).reverse();
+  const thn = todayStr().slice(0, 4), angAll = DB.load('angsuran') || [];
+  const tglLunasOf = p => { const t = p.tanggalLunas || p.rehabTanggalProses || ''; if (t) return String(t).slice(0,10);
+    const ds = angAll.filter(g => g.pinjamanId === p.id).map(g => String(g.tanggal || '').slice(0,10)).filter(Boolean).sort();
+    return ds.length ? ds[ds.length-1] : ''; };
+  const pelunasan = semua.filter(p => p.status === 'lunas' || p.status === 'direhab').map(p => ({p, t: tglLunasOf(p)})).filter(x => x.t.slice(0,4) === thn).sort((x, y) => y.t.localeCompare(x.t));
+  const pelHtml = '<div class="mt-3"><div class="fw-bold mb-2" style="font-size:13px"><i class="bi bi-check2-circle me-1"></i> Data Pelunasan Tahun ' + thn + ' (Januari - Desember)</div>'
+    + (pelunasan.length ? pelunasan.map(x => '<div class="loan-schedule-box lunas"><div class="row-1"><span class="ke">' + esc(x.p.no) + '</span><span class="badge-soft ' + statusBadgeClass(x.p.status) + '">' + (x.p.status === 'direhab' ? 'dilunasi via rehab' : 'lunas') + '</span></div><div class="jumlah">' + rupiah(x.p.jumlah) + '</div><div class="detail">' + esc(jenisOf(x.p)) + ' • Lunas ' + tgl(x.t) + '</div></div>').join('') : '<p class="text-muted mb-0" style="font-size:12px">Belum ada pinjaman lunas pada tahun ' + thn + '.</p>') + '</div>';
+  if (!pinjaman.length){ el.innerHTML = '<p class="text-muted mb-0">Tidak ada pinjaman berjalan / pengajuan.</p>' + pelHtml; return; }
   el.innerHTML = pinjaman.map(p => {
     const ok = isApproved(p.status), c = cicilanOf(p);
     const diaj = p.jumlahPengajuan !== undefined ? p.jumlahPengajuan : p.jumlah;
@@ -5234,7 +5358,7 @@ function renderMemberPinjaman(a){
       d += '<div class="detail">Pengajuan ditolak.'+(p.catatan ? ' Catatan: '+esc(p.catatan) : '')+'</div>';
     }
     return '<div class="loan-schedule-box '+cls+'"><div class="row-1"><span class="ke">'+esc(p.no)+'</span><span class="badge-soft '+statusBadgeClass(p.status)+'">'+esc(p.status)+'</span></div><div class="jumlah">'+rupiah(ok ? p.jumlah : diaj)+'</div>'+d+'</div>';
-  }).join('');
+  }).join('') + pelHtml;
 }
 
 function renderMemberRehab(a){
@@ -9369,21 +9493,47 @@ pwRenderMember = function(a){
     return {pinCh, tagCh};
   }
 
-  let busy = false, lastSummary = null;
-  function syncAll(){
+  let busy = false, lastSummary = null, dirty = true, lastSig = '';
+  // v6.63: tandai data berubah hanya bila tabel histori/pinjaman disimpan, agar sinkron tidak diulang setiap klik menu.
+  (function(){ const os = DB.save; DB.save = function(k){ if (k === LOAN || k === TAG || k === 'pinjaman') dirty = true; return os.apply(this, arguments); }; })();
+  const covList = ['Pinjaman USP','Pinjaman EMG','Pinjaman Lain2','Pinjaman Kasbon','Pinjaman Barang'];
+  function syncAll(force){
     if (busy || !canWrite()) return lastSummary; busy = true;
     try {
-      const loans = DB.load(LOAN) || [], tags = DB.load(TAG) || [];
+      const loans = DB.load(LOAN) || [], tags = DB.load(TAG) || [], pins = DB.load('pinjaman');
+      const sig = loans.length + '|' + tags.length + '|' + pins.length;
+      if (force !== true && !dirty && sig === lastSig && lastSummary) return lastSummary;
       const res = {loans:loans.length, tagihan:tags.length, linked:0, created:0, sisaPokok:0};
-      if (!loans.length){ lastSummary = res; return res; }
-      const pins = DB.load('pinjaman'), used = new Set(); let pinCh = false, tagCh = false, loanCh = false;
+      if (!loans.length){ lastSummary = res; dirty = false; lastSig = sig; return res; }
+      const used = new Set(); let pinCh = false, tagCh = false, loanCh = false;
+      // Indeks O(1) menggantikan pencarian berulang (sebelumnya O(pinjaman x tagihan x pinjaman)).
+      const tagsByLoan = new Map(); tags.forEach(t => { let l = tagsByLoan.get(t.loanId); if (!l){ l = []; tagsByLoan.set(t.loanId, l); } l.push(t); });
+      const pinByHist = new Map(), pinById = new Map(), freeByAJ = new Map();
+      pins.forEach(x => { pinById.set(String(x.id), x); if (x.histLoanId){ if (!pinByHist.has(x.histLoanId)) pinByHist.set(x.histLoanId, x); } else if (['cair','lunas','direhab'].includes(x.status)){ const k = String(x.anggotaId) + '|' + jenisOf(x); let l = freeByAJ.get(k); if (!l){ l = []; freeByAJ.set(k, l); } l.push(x); } });
+      const grp = new Map();
+      loans.forEach(o => { if (covList.includes(o.jenis) && !String(o.status || '').toLowerCase().includes('lunas')){ const k = String(o.anggotaId) + '|' + o.jenis; let l = grp.get(k); if (!l){ l = []; grp.set(k, l); } l.push(o); } });
+      const cmp = (a, b) => per(a.tanggalPinjaman).localeCompare(per(b.tanggalPinjaman)) || String(a.id).localeCompare(String(b.id));
+      const newestOf = new Map(); grp.forEach((l, k) => { l.sort(cmp); newestOf.set(k, l[l.length-1]); });
+      const isLater = (o, loan) => per(o.tanggalPinjaman) > per(loan.tanggalPinjaman) || (per(o.tanggalPinjaman) === per(loan.tanggalPinjaman) && String(o.id) > String(loan.id));
+      const findPinFast = loan => {
+        const linked = pinByHist.get(loan.id); if (linked) return linked;
+        const cand = freeByAJ.get(String(loan.anggotaId) + '|' + loan.jenis); if (!cand) return null;
+        const base = cand.filter(x => !x.histLoanId && !used.has(x.id) && num(x.jumlah) === num(loan.pokokAwal) && num(x.tenor) === num(loan.tenor));
+        const lp = per(loan.tanggalPinjaman);
+        const exact = base.filter(x => per(x.tanggalCair || x.tanggal) === lp);
+        if (exact.length === 1) return exact[0];
+        if (exact.length > 1) return null;
+        const near = base.filter(x => Math.abs(monthDiff(lp, per(x.tanggalCair || x.tanggal))) <= 2);
+        return near.length === 1 ? near[0] : null;
+      };
       loans.forEach(loan => {
-        const lt = tags.filter(t => t.loanId === loan.id);
-        let p = findPin(loan, pins, used);
-        const newer = loans.filter(o => o.id !== loan.id && String(o.anggotaId) === String(loan.anggotaId) && o.jenis === loan.jenis && ['Pinjaman USP','Pinjaman EMG','Pinjaman Lain2','Pinjaman Kasbon','Pinjaman Barang'].includes(o.jenis) && !String(o.status || '').toLowerCase().includes('lunas') && (per(o.tanggalPinjaman) > per(loan.tanggalPinjaman) || (per(o.tanggalPinjaman) === per(loan.tanggalPinjaman) && String(o.id) > String(loan.id)))).sort((a,b) => per(a.tanggalPinjaman).localeCompare(per(b.tanggalPinjaman)) || String(a.id).localeCompare(String(b.id))).pop();
+        const lt = tagsByLoan.get(loan.id) || [];
+        let p = findPinFast(loan);
+        const nw0 = newestOf.get(String(loan.anggotaId) + '|' + loan.jenis);
+        const newer = (nw0 && nw0.id !== loan.id && isLater(nw0, loan)) ? nw0 : null;
         loan._newerId = newer ? newer.id : null;
-        if (!p){ p = buildPin(loan, lt, !!newer); pins.push(p); pinCh = true; }
-        else if (p.histLoanId !== loan.id){ p.histLoanId = loan.id; pinCh = true; }
+        if (!p){ p = buildPin(loan, lt, !!newer); pins.push(p); pinById.set(String(p.id), p); pinByHist.set(loan.id, p); pinCh = true; }
+        else if (p.histLoanId !== loan.id){ p.histLoanId = loan.id; pinByHist.set(loan.id, p); pinCh = true; }
         if (p.histSync) res.created++; else res.linked++;
         used.add(p.id);
         if (loan.pinjamanId !== p.id || loan.no !== p.no){ if (!loan.noHistori) loan.noHistori = loan.no; loan.pinjamanId = p.id; loan.no = p.no; loanCh = true; }
@@ -9392,21 +9542,22 @@ pwRenderMember = function(a){
         if (p.status === 'cair') res.sisaPokok += num(p.sisaPokok);
       });
       // v6.61: tautkan pinjaman lama (direhab) ke pinjaman baru sejenis dan tutup tagihan histori sesudah bulan rehab.
-      const pinOf = new Map(loans.map(l => [l.id, pins.find(x => x.id === l.pinjamanId)]));
+      const pinOf = new Map(loans.map(l => [l.id, pinById.get(String(l.pinjamanId))]));
       loans.forEach(l => { const o = pinOf.get(l.id), nw = l._newerId && pinOf.get(l._newerId); delete l._newerId;
         if (!o || !nw || !o.histSync || o.status !== 'direhab') return;
         if (!o.rehabToId){ o.rehabToId = nw.id; o.rehabAtPeriod = per(nw.tanggalCair || nw.tanggal); o.rehabOtomatis = true; nw.rehab = true; nw.rehabFromId = nw.rehabFromId || o.id; nw.rehabDariPinjamanId = nw.rehabDariPinjamanId || o.id; nw.rehabDariNo = nw.rehabDariNo || o.no; pinCh = true; }
-        tags.forEach(t => { if (t.loanId === l.id && per(t.periodeTagihan) >= per(nw.tanggalCair || nw.tanggal) && t.statusBayar !== 'lunas' && !t.direhab){ t.direhab = true; t.rehabKe = nw.no; tagCh = true; } });
+        (tagsByLoan.get(l.id) || []).forEach(t => { if (per(t.periodeTagihan) >= per(nw.tanggalCair || nw.tanggal) && t.statusBayar !== 'lunas' && !t.direhab){ t.direhab = true; t.rehabKe = nw.no; tagCh = true; } });
       });
       window._auditReason = 'Sinkron histori tagihan & rekonsiliasi (V6.60)';
       try { if (pinCh) DB.save('pinjaman', pins); if (tagCh) DB.save(TAG, tags); if (loanCh) DB.save(LOAN, loans); } finally { window._auditReason = ''; }
       res.changed = pinCh || tagCh || loanCh; lastSummary = res;
+      dirty = false; lastSig = (DB.load(LOAN)||[]).length + '|' + (DB.load(TAG)||[]).length + '|' + (DB.load('pinjaman')||[]).length;
       if (res.changed){ try { renderPinjaman(); } catch(e){} try { profilPiutangRender(); } catch(e){} try { loadDashboard(); } catch(e){} }
       return res;
     } catch(e){ console.warn('Sinkron histori pinjaman:', e); return lastSummary; } finally { busy = false; }
   }
   window.h60Sync = syncAll;
-  window.h60SyncNow = function(){ const r = syncAll(); try { hist621Render(); } catch(e){} if (r) alert('Sinkron selesai.\nPinjaman histori: ' + r.loans + '\nTerhubung ke pinjaman yang sudah ada: ' + r.linked + '\nDibuat baru di menu Pinjaman: ' + r.created + '\nTotal sisa pokok piutang (pinjaman histori aktif): ' + rupiah(r.sisaPokok)); };
+  window.h60SyncNow = function(){ const r = syncAll(true); try { hist621Render(); } catch(e){} if (r) alert('Sinkron selesai.\nPinjaman histori: ' + r.loans + '\nTerhubung ke pinjaman yang sudah ada: ' + r.linked + '\nDibuat baru di menu Pinjaman: ' + r.created + '\nTotal sisa pokok piutang (pinjaman histori aktif): ' + rupiah(r.sisaPokok)); };
 
   // Info histori pada tabel Pinjaman dan Profil Piutang Anggota.
   function infoByNo(){ const m = new Map(); (DB.load('pinjaman') || []).forEach(p => { if (p.histLoanId && p.histRekon) m.set(String(p.no), p); }); return m; }
@@ -9429,7 +9580,7 @@ pwRenderMember = function(a){
   }
   if (typeof hist621Render === 'function'){ const o = hist621Render; hist621Render = function(){ const r = o.apply(this, arguments); panel(); return r; }; }
   ['hist621Commit', 'hist621Reconcile'].forEach(n => { if (typeof window[n] === 'function'){ const o = window[n]; window[n] = function(){ const r = o.apply(this, arguments); try { syncAll(); hist621Render(); } catch(e){} return r; }; } });
-  if (typeof goPage === 'function'){ const o = goPage; goPage = function(p){ const r = o.apply(this, arguments); if (['histori621','profilpiutang','pinjaman'].includes(p)){ try { syncAll(); } catch(e){} if (p === 'profilpiutang') { try { profilPiutangRender(); } catch(e){} } } return r; }; }
+  if (typeof goPage === 'function'){ const o = goPage; goPage = function(p){ const r = o.apply(this, arguments); if (p === 'pinjaman'){ setTimeout(() => { try { syncAll(); } catch(e){} }, 60); } if (['histori621','profilpiutang'].includes(p)){ try { syncAll(); } catch(e){} if (p === 'profilpiutang') { try { profilPiutangRender(); } catch(e){} } } return r; }; }
   setTimeout(() => { try { syncAll(); } catch(e){} }, 1500);
 })();
 </script>
