@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.73', APP_BUILD = '2026-12-06';
+const APP_VERSION = '6.74', APP_BUILD = '2026-12-06';
 const APP_CHANGELOG = [
+  ['6.74', '2026-12-06', 'Foto anggota: tampilan di kartu, cetak profil, PDF, dan avatar kini berfokus ke bagian atas (wajah tidak terpotong); foto yang baru diunggah disimpan berformat potret 3:4 dengan potongan condong ke atas; foto lama tidak diubah'],
   ['6.73', '2026-12-06', 'Pengaturan > Tampilan & Warna: pilihan 7 template warna (bawaan Slate-Teal) dan pengaturan warna sendiri (utama, aksen, latar); tema tersimpan di cloud dan berlaku di aplikasi admin, portal anggota, kartu anggota (pratinjau, cetak, PDF), laporan cetak, PDF laporan, dan grafik dashboard; seluruh warna tema kini berbasis variabel CSS'],
   ['6.72', '2026-12-05', 'Perbaikan rumus sisa (bulan berjalan masih dihitung tagihan, tidak kurang 1); tombol Koreksi kurang 1 potongan khusus pinjaman lama (cair sebelum bulan ini); pinjaman rehab/cair bulan ini tidak diubah'],
   ['6.71', '2026-12-05', 'Koreksi massal sisa pinjaman: hitung otomatis dari tanggal cair/pengajuan sampai bulan berjalan (sisa = tenor awal − bulan lewat), bangun ulang jadwal INDEX, yang sisa 0 jadi lunas; tetap bisa koreksi via template Excel'],
@@ -407,9 +408,9 @@ body{background:var(--bg);margin:0}
 .modal-header .btn-close{filter:invert(1)}
 .chart-box{position:relative;height:260px}
 .avatar-sm{width:36px;height:36px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;overflow:hidden}
-.avatar-sm img{width:100%;height:100%;object-fit:cover}
+.avatar-sm img{width:100%;height:100%;object-fit:cover;object-position:center 18%}
 .avatar-lg{width:100px;height:100px;border-radius:50%;background:var(--gold);color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:36px;overflow:hidden;margin:0 auto}
-.avatar-lg img{width:100%;height:100%;object-fit:cover}
+.avatar-lg img{width:100%;height:100%;object-fit:cover;object-position:center 18%}
 .export-bar{display:flex;gap:6px;flex-wrap:wrap}
 .btn-export{font-size:11px;padding:5px 10px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:var(--navy);font-weight:600}
 .btn-export:hover{background:var(--ice)}
@@ -418,7 +419,7 @@ body{background:var(--bg);margin:0}
 .btn-export.csv{color:#0891b2;border-color:#a5f3fc}
 .member-hero{background:linear-gradient(135deg,var(--navy),var(--navy-2),var(--t-h1));color:#fff;padding:24px 20px;border-radius:0 0 24px 24px;position:relative;overflow:hidden}
 .member-hero .avatar{width:56px;height:56px;background:var(--gold);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;color:var(--navy);overflow:hidden}
-.member-hero .avatar img{width:100%;height:100%;object-fit:cover}
+.member-hero .avatar img{width:100%;height:100%;object-fit:cover;object-position:center 18%}
 .avatar-cam{position:absolute;right:-4px;bottom:-4px;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;padding:0;cursor:pointer}
 .member-hero h5{margin:0;font-weight:700}
 .member-hero .sub{font-size:12px;opacity:.8}
@@ -517,7 +518,7 @@ body{background:var(--bg);margin:0}
 .emp-hero{background:linear-gradient(135deg,var(--navy),var(--navy-2) 70%,var(--t-h1));color:#fff;padding:22px;display:flex;gap:16px;align-items:center;position:relative;overflow:hidden}
 .emp-hero::after{content:'';position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:rgba(201,162,39,.18)}
 .emp-hero .ph{width:84px;height:84px;border-radius:20px;background:var(--gold);color:var(--navy);font-size:34px;font-weight:800;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;border:3px solid rgba(255,255,255,.25);position:relative;z-index:1}
-.emp-hero .ph img{width:100%;height:100%;object-fit:cover}
+.emp-hero .ph img{width:100%;height:100%;object-fit:cover;object-position:center 18%}
 .emp-hero h5{margin:0;font-weight:800}
 .emp-hero .role{font-size:12.5px;opacity:.85}
 .emp-hero .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
@@ -3536,7 +3537,7 @@ function openAnggotaModal(id){
     if (!a.tglMasuk && a.tgl) document.getElementById('angTglMasuk').value = a.tgl;
     if (a.foto){
       document.getElementById('angFotoData').value = a.foto;
-      document.getElementById('previewFoto').innerHTML = '<img src="'+a.foto+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
+      document.getElementById('previewFoto').innerHTML = '<img src="'+a.foto+'" style="width:100%;height:100%;object-fit:cover;object-position:center 18%;border-radius:50%">';
     }
   }
   updateInfoTgl();
@@ -3551,7 +3552,7 @@ function previewFotoAnggota(e){
   const reader = new FileReader();
   reader.onload = ev => {
     document.getElementById('angFotoData').value = ev.target.result;
-    document.getElementById('previewFoto').innerHTML = '<img src="'+ev.target.result+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
+    document.getElementById('previewFoto').innerHTML = '<img src="'+ev.target.result+'" style="width:100%;height:100%;object-fit:cover;object-position:center 18%;border-radius:50%">';
   };
   reader.readAsDataURL(file);
 }
@@ -3678,7 +3679,7 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:#f4f6fb;display:flex;jus
 .hd b{font-size:12px;display:block;letter-spacing:.5px}.hd small{font-size:7.5px;opacity:.85;display:block}
 .bd{display:flex;gap:12px;padding:11px 14px;position:relative;z-index:1}
 .ph{width:70px;height:88px;border-radius:8px;background:#c9a227;color:#0a1e3f;font-size:34px;font-weight:800;display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px solid rgba(255,255,255,.4);flex-shrink:0}
-.ph img{width:100%;height:100%;object-fit:cover}
+.ph img{width:100%;height:100%;object-fit:cover;object-position:center 18%}
 .nm{font-size:13px;font-weight:800;margin-bottom:4px}
 table{font-size:8.5px;border-collapse:collapse}td{padding:1.5px 0;vertical-align:top}td:first-child{opacity:.75;padding-right:6px;white-space:nowrap}
 .ft{position:absolute;bottom:0;left:0;right:0;background:#c9a227;color:#0a1e3f;font-size:8px;font-weight:700;padding:4px 14px;display:flex;justify-content:space-between}
@@ -3733,7 +3734,7 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:#f4f6fb;display:flex;jus
 .hd b{font-size:12px;display:block;letter-spacing:.5px}.hd small{font-size:7.5px;opacity:.85;display:block}
 .bd{display:flex;gap:12px;padding:11px 14px;position:relative;z-index:1}
 .ph{width:70px;height:88px;border-radius:8px;background:#c9a227;color:#0a1e3f;font-size:34px;font-weight:800;display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px solid rgba(255,255,255,.4);flex-shrink:0}
-.ph img{width:100%;height:100%;object-fit:cover}
+.ph img{width:100%;height:100%;object-fit:cover;object-position:center 18%}
 .nm{font-size:13px;font-weight:800;margin-bottom:4px}
 table{font-size:8.5px;border-collapse:collapse}td{padding:1.5px 0;vertical-align:top}td:first-child{opacity:.75;padding-right:6px;white-space:nowrap}
 .ft{position:absolute;bottom:0;left:0;right:0;background:#c9a227;color:#0a1e3f;font-size:8px;font-weight:700;padding:4px 14px;display:flex;justify-content:space-between}
@@ -3761,7 +3762,7 @@ function cetakProfilHTML(id){
   const a = DB.load('anggota').find(x => x.id === id);
   if (!a) return;
   const p = DB.get('pengaturan', {});
-  const foto = a.foto ? '<img src="'+a.foto+'" style="width:90px;height:110px;object-fit:cover;border-radius:8px">' : '<div style="width:90px;height:110px;border-radius:8px;background:#c9a227;color:#0a1e3f;font-size:40px;font-weight:800;display:flex;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact">'+esc(a.nama.charAt(0).toUpperCase())+'</div>';
+  const foto = a.foto ? '<img src="'+a.foto+'" style="width:90px;height:110px;object-fit:cover;object-position:center 18%;border-radius:8px">' : '<div style="width:90px;height:110px;border-radius:8px;background:#c9a227;color:#0a1e3f;font-size:40px;font-weight:800;display:flex;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact">'+esc(a.nama.charAt(0).toUpperCase())+'</div>';
   let html = '<div class="print-header"><h4>PROFIL ANGGOTA / KARYAWAN</h4><p>' + esc(p.nama || 'KOPKARIN') + ' — Koperasi Karyawan ' + esc(p.pt || 'PT. INSANSANDANG INTERNUSA') + '</p></div>';
   html += '<div style="display:flex;gap:16px;align-items:center;margin-bottom:10px">' + foto + '<div><h4 style="margin:0;color:#0a1e3f">' + esc(a.nama) + '</h4><div>' + esc([a.jabatan, a.dept].filter(Boolean).join(' • ') || '-') + '</div><div style="font-size:12px;color:#555">' + esc(noAng(a)) + (a.noKaryawan ? ' • NIP ' + esc(a.noKaryawan) : '') + '</div></div></div>';
   profilGroups(a).forEach(gr => {
@@ -6409,7 +6410,8 @@ document.addEventListener('hidden.bs.modal', e => { if (e.target.id === 'modalPd
 const pdfReady = () => !!(window.jspdf && window.jspdf.jsPDF);
 function _imgFmt(u){ return /^data:image\/png/i.test(u) ? 'PNG' : 'JPEG'; }
 // potong gambar jadi rasio w:h (cover) agar foto tidak gepeng di PDF
-function pdfCoverImg(src, w, h){
+function pdfCoverImg(src, w, h, bias){
+  bias = (bias === undefined) ? .5 : bias;
   return new Promise(res => {
     if (!src) return res(null);
     const im = new Image();
@@ -6417,7 +6419,7 @@ function pdfCoverImg(src, w, h){
       try {
         const k = 4, c = document.createElement('canvas'); c.width = Math.round(w * 10 * k); c.height = Math.round(h * 10 * k);
         const sc = Math.max(c.width / im.width, c.height / im.height), dw = im.width * sc, dh = im.height * sc;
-        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, (c.width - dw) / 2, (c.height - dh) * bias, dw, dh);
         res(c.toDataURL('image/jpeg', 0.9));
       } catch(e){ res(null); }
     };
@@ -6430,7 +6432,7 @@ async function cetakKartuPDF(id, saveDirect){
   if (!pdfReady()) return cetakKartuHTML(id);
   const p = DB.get('pengaturan', {}), d = new window.jspdf.jsPDF({unit:'mm', format:'a4'}), PW = d.internal.pageSize.getWidth();
   const W = 85.6, H = 54, x0 = (PW - W) / 2, y0 = 38;
-  const foto = await pdfCoverImg(a.foto, 18, 23), logo = await pdfCoverImg(p.logo, 7, 7);
+  const foto = await pdfCoverImg(a.foto, 18, 23, .18), logo = await pdfCoverImg(p.logo, 7, 7);
   d.setTextColor(...thRGB('ndark')); d.setFont('helvetica','bold'); d.setFontSize(13); d.text('KARTU ANGGOTA', PW / 2, 18, {align:'center'});
   d.setFont('helvetica','normal'); d.setFontSize(8.5); d.setTextColor(110,110,110);
   d.text(pdfTxt(a.nama), PW / 2, 24, {align:'center'}); d.text('Pratinjau ukuran asli kartu (85,6 x 54 mm)', PW / 2, 29, {align:'center'});
@@ -6464,7 +6466,7 @@ async function cetakProfil(id){
   if (!pdfReady()) return cetakProfilHTML(id);
   const p = DB.get('pengaturan', {}), d = new window.jspdf.jsPDF({unit:'mm', format:'a4'}), W = d.internal.pageSize.getWidth();
   pdfHeader(d, p, 'PROFIL ANGGOTA / KARYAWAN', pdfTxt((p.nama || 'KOPKARIN') + ' - Koperasi Karyawan ' + (p.pt || '')));
-  const foto = await pdfCoverImg(a.foto, 24, 30);
+  const foto = await pdfCoverImg(a.foto, 24, 30, .18);
   d.setFillColor(...thRGB('cream')); d.setDrawColor(...thRGB('accent')); d.roundedRect(14, 46, W - 28, 36, 2, 2, 'FD');
   d.setFillColor(...thRGB('accent')); d.roundedRect(18, 49, 24, 30, 2, 2, 'F');
   if (foto) d.addImage(foto, 'JPEG', 18, 49, 24, 30); else { d.setTextColor(...thRGB('ndark')); d.setFont('helvetica','bold'); d.setFontSize(26); d.text(pdfTxt(a.nama).charAt(0).toUpperCase(), 30, 68, {align:'center'}); }
@@ -7156,8 +7158,12 @@ function fotoKompres(src, S){
   S = S || 320;
   return new Promise((ok, no) => {
     const go = url => { const img = new Image(); img.onerror = () => no(new Error('Gambar tidak dapat dibaca')); img.onload = () => {
-      const c = document.createElement('canvas'); c.width = c.height = S; const side = Math.min(img.width, img.height), sx = (img.width - side) / 2, sy = (img.height - side) / 2;
-      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, S, S); x.drawImage(img, sx, sy, side, side, 0, 0, S, S); ok(c.toDataURL('image/jpeg', 0.85)); }; img.src = url; };
+      const port = (typeof src !== 'string');
+      const cw = port ? Math.round(S * 0.75) : S, ch = S;
+      const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+      const ar = cw / ch; let sw = img.width, sh = img.height, sx = 0, sy = 0;
+      if (sw / sh > ar){ sw = sh * ar; sx = (img.width - sw) / 2; } else { sh = sw / ar; sy = (img.height - sh) * (port ? .18 : .5); }
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cw, ch); x.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch); ok(c.toDataURL('image/jpeg', 0.85)); }; img.src = url; };
     if (typeof src === 'string') return go(src);
     const rd = new FileReader(); rd.onerror = () => no(new Error('Gagal membaca file')); rd.onload = ev => go(ev.target.result); rd.readAsDataURL(src);
   });
@@ -7169,7 +7175,7 @@ function previewFotoAnggota(e){
   if (file.size > 25 * 1024 * 1024){ alert('Ukuran foto maksimal 25 MB.'); return; }
   fotoKompres(file).then(data => {
     document.getElementById('angFotoData').value = data;
-    document.getElementById('previewFoto').innerHTML = '<img src="' + data + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
+    document.getElementById('previewFoto').innerHTML = '<img src="' + data + '" style="width:100%;height:100%;object-fit:cover;object-position:center 18%;border-radius:50%">';
   }).catch(err => alert(err.message));
 }
 async function gantiFotoAnggota(e){
@@ -8716,7 +8722,7 @@ function profilPiutangRender(){
   if(!profiles.length){host.innerHTML='<div class="col-12 text-center text-muted py-5"><i class="bi bi-person-x fs-2 d-block mb-2"></i>Tidak ada piutang yang sesuai filter.</div>';return;}
   host.innerHTML=profiles.map(g=>{
     const a=g.a, sum=g.loans.reduce((s,p)=>s+(+p.sisaPokok||0),0), tag=g.loans.reduce((s,p)=>s+(p.jadwal||generateJadwalFromPinjaman(p)).filter(j=>j.status==='belum').reduce((z,j)=>z+(+j.total||(+j.pokok||0)+(+j.jasa||0)),0),0);
-    const photo=a.foto?'<img src="'+a.foto+'" alt="Foto '+esc(a.nama||'anggota')+'" style="width:68px;height:68px;object-fit:cover;border-radius:18px;border:2px solid #e2e8f0">':'<div style="width:68px;height:68px;border-radius:18px;background:#e8eef8;color:#1e3a8a;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800">'+esc((a.nama||'?').charAt(0).toUpperCase())+'</div>';
+    const photo=a.foto?'<img src="'+a.foto+'" alt="Foto '+esc(a.nama||'anggota')+'" style="width:68px;height:68px;object-fit:cover;object-position:center 18%;border-radius:18px;border:2px solid #e2e8f0">':'<div style="width:68px;height:68px;border-radius:18px;background:#e8eef8;color:#1e3a8a;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800">'+esc((a.nama||'?').charAt(0).toUpperCase())+'</div>';
     const loanRows=g.loans.slice().sort((x,y)=>String(y.tanggalCair||y.tanggal||'').localeCompare(String(x.tanggalCair||x.tanggal||''))).map(p=>{const unpaid=(p.jadwal||generateJadwalFromPinjaman(p)).filter(j=>j.status==='belum'), t=unpaid.reduce((z,j)=>z+(+j.total||(+j.pokok||0)+(+j.jasa||0)),0);return '<tr><td><b>'+esc(p.no||'-')+'</b><div class="small text-muted">'+esc(jenisOf(p))+' • '+(p.metodeBunga==='index'?'INDEX PAW':'Bunga/Jasa')+'</div></td><td class="text-end">'+rupiah(p.jumlah||0)+'</td><td class="text-center">'+unpaid.length+' bln</td><td class="text-end fw-bold">'+rupiah(p.sisaPokok||0)+'</td><td class="text-end">'+rupiah(t)+'</td></tr>';}).join('');
     return '<div class="col-12 col-xl-6"><div class="panel h-100 mb-0" style="border:1px solid #e5eaf2;box-shadow:0 5px 18px rgba(15,23,42,.06)"><div class="panel-body"><div class="d-flex align-items-center gap-3 mb-3">'+photo+'<div class="flex-grow-1 min-w-0"><div class="fw-bold" style="font-size:16px;color:#10264b">'+esc(a.nama||'-')+'</div><div class="small text-muted">'+esc(noAng(a))+(a.noKaryawan?' • NIP '+esc(a.noKaryawan):'')+'</div><div class="small text-muted">'+esc(a.dept||'Departemen tidak diisi')+(a.jabatan?' • '+esc(a.jabatan):'')+'</div></div><span class="badge bg-primary">'+g.loans.length+' pinjaman</span></div><div class="row g-2 mb-3"><div class="col-6"><div class="rounded-3 p-2" style="background:#fff1f2"><div class="small text-muted">Sisa Pokok</div><div class="fw-bold text-danger">'+rupiah(sum)+'</div></div></div><div class="col-6"><div class="rounded-3 p-2" style="background:#eff6ff"><div class="small text-muted">Sisa Tagihan</div><div class="fw-bold text-primary">'+rupiah(tag)+'</div></div></div><div class="col-12"><div class="rounded-3 p-2" style="background:#ecfdf5"><div class="small text-muted">Total Simpanan Wajib</div><div class="fw-bold text-success">'+rupiah(Math.max(0,(window._wjm.get(a.id)||0)))+'</div></div></div></div><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Pinjaman</th><th class="text-end">Awal</th><th class="text-center">Sisa</th><th class="text-end">Pokok</th><th class="text-end">Tagihan</th></tr></thead><tbody>'+loanRows+'</tbody></table></div></div></div></div>';
   }).join('');
