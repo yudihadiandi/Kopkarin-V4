@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.76', APP_BUILD = '2026-12-08';
+const APP_VERSION = '6.77', APP_BUILD = '2026-12-08';
 const APP_CHANGELOG = [
+  ['6.77', '2026-12-08', 'Perbaikan sinkronisasi Supabase: batas waktu request dinaikkan dari 15 menjadi 60 detik; pengiriman dan restore dibagi menjadi kelompok 5 tabel agar payload besar lebih stabil; pesan timeout diperjelas.'],
   ['6.76', '2026-12-08', 'Slip SHU disamakan persis dengan sheet STRUK Excel (Simpanan Pokok Awal, Total SW/Maret 2024, Simpanan Pokok 32,49%/PAW, Simpanan Wajib 32,49% dari TOTAL POKOK+SW 32,49% dikurangi POKOK, Total SW 2026, Jumlah Total SW, SHU Simpanan, SHU Pinjaman, dan Total SHU) serta barcode QR memuat Kode + Nama + Total SHU'],
   ['6.75', '2026-12-08', 'Slip SHU bergaya slip cetak dengan rincian perhitungan (cetak/simpan PDF), unggah baru/koreksi dengan riwayat; menu baru SHU Struk (Excel): unggah file Excel bersheet STRUK (hasil hitung manual), tampil per anggota dengan total, pencarian, dan pencocokan ke data anggota; tab SHU di portal anggota yang bisa dinyalakan/dimatikan admin'],
   ['6.74', '2026-12-06', 'Foto anggota: tampilan di kartu, cetak profil, PDF, dan avatar kini berfokus ke bagian atas (wajah tidak terpotong); foto yang baru diunggah disimpan berformat potret 3:4 dengan potongan condong ke atas; foto lama tidak diubah'],
@@ -102,7 +103,7 @@ addEventListener('DOMContentLoaded', () => {
 
 const SYNC = (function(){
   const P = 'kopkarin_';
-  const SUPABASE_TIMEOUT_MS = 15000;
+  const SUPABASE_TIMEOUT_MS = 60000;
   const RETRY_BASE_MS = 3000;
   const RETRY_MAX_MS = 60000;
   // Batasi waktu setiap request dan tetap hormati AbortSignal milik SDK.
@@ -119,7 +120,7 @@ const SYNC = (function(){
     try {
       return await fetch(url, {...options, signal:controller.signal, keepalive: (typeof options.body==='string' && options.body.length < 60000)});
     } catch (e) {
-      if (timedOut) throw new Error('Waktu koneksi Supabase habis (15 detik). Periksa internet atau status project.');
+      if (timedOut) throw new Error('Waktu koneksi Supabase habis (60 detik). Periksa internet, status project, dan ukuran data yang dikirim.');
       throw e;
     } finally {
       clearTimeout(timerId);
@@ -217,8 +218,8 @@ const SYNC = (function(){
       setState('connecting','Mengirim '+keys.length+' kelompok data ke Supabase…');
       try {
         // Kirim bertahap agar payload besar tidak membebani satu request.
-        for (let i=0;i<keys.length;i+=50) {
-          const batchKeys=keys.slice(i,i+50);
+        for (let i=0;i<keys.length;i+=5) {
+          const batchKeys=keys.slice(i,i+5);
           const vers = {}; batchKeys.forEach(k => vers[k] = ver[k] || 0);
           const vals = await Promise.all(batchKeys.map(k => prepare(k, pending[k])));
           const snapshot=batchKeys.map((k,j)=>({key:k,value:vals[j],updated_at:new Date().toISOString()}));
@@ -280,8 +281,8 @@ const SYNC = (function(){
             try{ rows.push({key:lk.slice(P.length),value:JSON.parse(localStorage.getItem(lk))}); }catch(e){ console.warn('Data lokal tidak valid:',lk,e); }
           }
         }
-        for(let i=0;i<rows.length;i+=50){
-          const {error}=await client.from('kv_store').upsert(rows.slice(i,i+50),{onConflict:'key'});
+        for(let i=0;i<rows.length;i+=5){
+          const {error}=await client.from('kv_store').upsert(rows.slice(i,i+5),{onConflict:'key'});
           if(error) throw error;
         }
       }
@@ -333,8 +334,8 @@ const SYNC = (function(){
       Object.keys(pending).forEach(k=>delete pending[k]); savePQ();
       const rows=keys.map(k=>({key:k,value:values[k],updated_at:new Date().toISOString()}));
       if(client){
-        for(let i=0;i<rows.length;i+=50){
-          const {error}=await client.from('kv_store').upsert(rows.slice(i,i+50),{onConflict:'key'});
+        for(let i=0;i<rows.length;i+=5){
+          const {error}=await client.from('kv_store').upsert(rows.slice(i,i+5),{onConflict:'key'});
           if(error) throw error;
         }
       }
@@ -8439,7 +8440,7 @@ function startChatLoops(){
   ov.style.cssText = 'position:fixed;inset:0;z-index:99998;background:var(--navy-2);color:#fff;display:flex;align-items:center;justify-content:center;font:600 14px system-ui,sans-serif';
   ov.textContent = 'Memuat data…'; document.body.appendChild(ov);
   // Tunggu proses hidrasi selesai (berhasil atau timeout/error) sebelum kode aplikasi berjalan.
-  // Request Supabase dibatasi 15 detik oleh fetchWithTimeout agar layar tidak menggantung selamanya.
+  // Request Supabase dibatasi 60 detik oleh fetchWithTimeout agar data besar punya waktu terkirim.
   if (document.readyState === 'loading') await new Promise(r => addEventListener('DOMContentLoaded', r, {once:true}));
   try { await SYNC.hydrate(); } catch(e) { console.warn('Hidrasi cloud gagal, lanjut memakai cache lokal:', e); }
   const sc = document.createElement('script');
