@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.78', APP_BUILD = '2026-12-09';
+const APP_VERSION = '6.79', APP_BUILD = '2026-12-09';
 const APP_CHANGELOG = [
+  ['6.79', '2026-12-09', 'Menu Pinjaman: tombol Pelunasan Pinjaman di header dan tombol centang per baris pinjaman aktif; pelunasan menandai pinjaman LUNAS dan menutup seluruh sisa jadwal sehingga tidak ditagih lagi di payroll/potong otomatis; ada keterangan, opsi kas masuk, ringkasan tagihan yang dihapus, dan catatan di log'],
   ['6.78', '2026-12-09', 'Perbaikan data anggota/pengguna hilang: bila Supabase gagal dimuat saat aplikasi dibuka, data bawaan (user default, anggota kosong) tidak lagi dibuat dan tidak lagi dikirim menimpa cloud; pengiriman ke cloud ditahan sampai data cloud berhasil dimuat (dicoba ulang otomatis); pembacaan cloud diurutkan dan kunci users/anggota diverifikasi; data kosong tidak dapat menimpa data cloud untuk tabel yang belum dimuat'],
   ['6.77', '2026-12-08', 'Perbaikan sinkronisasi Supabase: batas waktu request dinaikkan dari 15 menjadi 60 detik; pengiriman dan restore dibagi menjadi kelompok 5 tabel agar payload besar lebih stabil; pesan timeout diperjelas.'],
   ['6.76', '2026-12-08', 'Slip SHU disamakan persis dengan sheet STRUK Excel (Simpanan Pokok Awal, Total SW/Maret 2024, Simpanan Pokok 32,49%/PAW, Simpanan Wajib 32,49% dari TOTAL POKOK+SW 32,49% dikurangi POKOK, Total SW 2026, Jumlah Total SW, SHU Simpanan, SHU Pinjaman, dan Total SHU) serta barcode QR memuat Kode + Nama + Total SHU'],
@@ -400,8 +401,8 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.78 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.78">
+<title>KOPKARIN v6.79 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.79">
 <!-- KOPKARIN v6.52 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1434,6 +1435,7 @@ window.temaReset=function(){ temaPick('slate'); info('Pratinjau warna bawaan Sla
           <h6><i class="bi bi-cash-coin me-1"></i> Daftar Pinjaman</h6>
           <div class="d-flex gap-2">
             <button class="btn btn-sm btn-outline-success" onclick="exportPinjamanXLS()" style="font-size:12px"><i class="bi bi-file-excel"></i> XLS</button>
+            <button class="btn btn-sm btn-warning fw-bold" onclick="openPelunasan()" style="font-size:12px"><i class="bi bi-check2-all"></i> Pelunasan Pinjaman</button>
             <button class="btn btn-sm btn-primary-c" onclick="openPinjamanModal()" style="font-size:12px"><i class="bi bi-plus-lg"></i> Ajukan Pinjaman</button>
           </div>
         </div>
@@ -2746,11 +2748,13 @@ window.temaReset=function(){ temaPick('slate'); info('Pratinjau warna bawaan Sla
 </div></div></div>
 
 <div class="modal fade" id="modalPelunasan" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
-  <div class="modal-header"><h6 class="modal-title">Pelunasan Pinjaman / Rehab Pinjaman Baru</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-header"><h6 class="modal-title"><i class="bi bi-check2-all me-1"></i> Pelunasan Pinjaman</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
   <div class="modal-body">
     <div class="mb-3"><label class="form-label">Pinjaman yang dilunasi</label><select class="form-select" id="plPin" onchange="infoPelunasan()"></select></div>
     <div class="alert alert-info py-2" style="font-size:12px" id="plInfo"></div>
     <div class="row g-2 mb-3"><div class="col-6"><label class="form-label">Tanggal Pelunasan</label><input type="date" class="form-control" id="plTanggal"></div><div class="col-6"><label class="form-label">Jasa Pelunasan (Rp)</label><input type="number" class="form-control" id="plJasa" value="0" min="0" oninput="infoPelunasan()"></div></div>
+    <div class="mb-2"><label class="form-label">Keterangan (opsional)</label><input type="text" class="form-control" id="plKet" placeholder="Contoh: dilunasi tunai / transfer / dari pesangon"></div>
+    <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="plKas" checked><label class="form-check-label" for="plKas" style="font-size:13px">Catat sebagai <b>kas masuk</b> koperasi (hilangkan centang bila pelunasan sudah tercatat lewat jalur lain)</label></div>
     <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="plRehab" onchange="document.getElementById('plRehabBox').style.display=this.checked?'flex':'none'"><label class="form-check-label" for="plRehab">Pelunasan untuk <b>rehab pinjaman baru</b></label></div>
     <div class="row g-2" id="plRehabBox" style="display:none"><div class="col-7"><label class="form-label">Jumlah Pinjaman Baru (Rp)</label><input type="number" class="form-control" id="plRJumlah" min="10000"></div><div class="col-5"><label class="form-label">Tenor (bln)</label><input type="number" class="form-control" id="plRTenor" value="12" min="1"></div></div>
   </div>
@@ -4629,6 +4633,7 @@ function renderPinjaman(){
     if (p.status === 'pengajuan') acts += '<button class="btn btn-sm btn-outline-warning btn-sm-c" onclick="openSetuju('+p.id+')" title="Proses Persetujuan"><i class="bi bi-clipboard-check"></i></button>';
     if (p.status === 'disetujui') acts += '<button class="btn btn-sm btn-outline-success btn-sm-c" onclick="cairkanPinjaman('+p.id+')" title="Cairkan"><i class="bi bi-cash"></i></button>';
     if (ok) acts += '<button class="btn btn-sm btn-outline-secondary btn-sm-c" onclick="lihatJadwal('+p.id+')" title="Jadwal"><i class="bi bi-calendar"></i></button>';
+    if (p.status === 'cair') acts += '<button class="btn btn-sm btn-outline-warning btn-sm-c" onclick="openPelunasan('+p.id+')" title="Pelunasan"><i class="bi bi-check2-all"></i></button>';
     acts += '<button class="btn btn-sm btn-outline-primary btn-sm-c" onclick="openEditPinjaman('+p.id+')" title="Edit / Koreksi"><i class="bi bi-pencil"></i></button>';
     rows[i] = '<tr><td><code style="font-size:11px">'+esc(p.no)+'</code></td><td>'+esc(a ? a.nama : '-')+'</td><td><span class="chip lain">'+esc(jenis)+'</span></td>'
       + '<td class="text-end">'+rupiah(diaj)+'</td><td class="text-end">'+(ok ? '<b>'+rupiah(p.jumlah)+'</b>' : '-')+'</td><td>'+tinf.tenor+' bln'+(ok ? '' : '<div class="emp-meta">diajukan</div>')+'</td>'
@@ -6247,29 +6252,37 @@ function prosesPotongAuto(){
   bootstrap.Modal.getInstance(document.getElementById('modalPotongAuto')).hide();
   renderAngsuran(); renderPinjaman(); loadDashboard(); toast('✅ Potong otomatis ' + periodeLabel(per) + ': ' + list.length + ' angsuran • ' + rupiah(tot));
 }
-function openPelunasan(){
+function openPelunasan(id){
   const pj = DB.load('pinjaman').filter(p => p.status === 'cair'); if (!pj.length){ alert('Tidak ada pinjaman aktif.'); return; }
-  document.getElementById('plPin').innerHTML = pj.map(p => '<option value="'+p.id+'">'+esc(p.no)+' - '+esc(ANGF(p.anggotaId).nama || '')+' ('+esc(jenisOf(p))+')</option>').join('');
-  document.getElementById('plTanggal').value = todayStr(); document.getElementById('plJasa').value = 0; document.getElementById('plRehab').checked = false; document.getElementById('plRehabBox').style.display = 'none'; infoPelunasan();
+  document.getElementById('plPin').innerHTML = pj.map(p => '<option value="'+p.id+'">'+esc(ANGF(p.anggotaId).nama || '-')+' - '+esc(p.no)+' ('+esc(jenisOf(p))+')</option>').join('');
+  if (id !== undefined && id !== null && pj.some(p => String(p.id) === String(id))) document.getElementById('plPin').value = String(id);
+  document.getElementById('plTanggal').value = todayStr(); document.getElementById('plJasa').value = 0;
+  document.getElementById('plKet').value = ''; document.getElementById('plKas').checked = true;
+  document.getElementById('plRehab').checked = false; document.getElementById('plRehabBox').style.display = 'none'; infoPelunasan();
   new bootstrap.Modal(document.getElementById('modalPelunasan')).show();
 }
+function _plPokok(p){ const jd = (p.jadwal || []).filter(j => j.status === 'belum'); return (+p.sisaPokok > 0) ? +p.sisaPokok : jd.reduce((a, j) => a + (+j.pokok || 0), 0); }
 function infoPelunasan(){
-  const p = DB.load('pinjaman').find(x => x.id === +$g('plPin')); if (!p) return; const si = sisaInfo(p);
-  document.getElementById('plInfo').innerHTML = 'Sisa pokok: <b>'+rupiah(si.pokok)+'</b> • Sisa tenor: <b>'+si.n+' bln</b><br>Sisa tagihan terjadwal (pokok+jasa): '+rupiah(si.tagihan)+'<br><b>Total pelunasan = sisa pokok + jasa pelunasan: '+rupiah(si.pokok + (+$g('plJasa') || 0))+'</b>';
+  const p = DB.load('pinjaman').find(x => String(x.id) === String($g('plPin'))); if (!p) return; const si = sisaInfo(p), pokok = _plPokok(p), jasa = +$g('plJasa') || 0;
+  document.getElementById('plInfo').innerHTML = '<b>'+esc(ANGF(p.anggotaId).nama || '-')+'</b> • '+esc(jenisOf(p))+'<br>Sisa pokok: <b>'+rupiah(pokok)+'</b> • Sisa tenor: <b>'+si.n+' bln</b><br>Sisa tagihan terjadwal (pokok+jasa) yang <b>dihapus dari tagihan payroll</b>: '+rupiah(si.tagihan)+'<br><b>Total pelunasan dibayar = sisa pokok + jasa pelunasan: '+rupiah(pokok + jasa)+'</b>';
 }
 function prosesPelunasan(){
-  const data = DB.load('pinjaman'), p = data.find(x => x.id === +$g('plPin')); if (!p || p.status !== 'cair'){ alert('Pinjaman tidak valid.'); return; }
-  const pokok = p.sisaPokok || 0, jasa = +$g('plJasa') || 0, tot = pokok + jasa, tanggal = $g('plTanggal') || todayStr(), rehab = document.getElementById('plRehab').checked;
-  const rj = +$g('plRJumlah'), rt = +$g('plRTenor');
+  const data = DB.load('pinjaman'), p = data.find(x => String(x.id) === String($g('plPin'))); if (!p || p.status !== 'cair'){ alert('Pinjaman tidak valid atau sudah tidak aktif.'); return; }
+  const pokok = _plPokok(p), jasa = +$g('plJasa') || 0, tot = pokok + jasa, tanggal = $g('plTanggal') || todayStr(), rehab = document.getElementById('plRehab').checked;
+  const ket = ($g('plKet') || '').trim(), catatKas = document.getElementById('plKas').checked;
+  const rj = +$g('plRJumlah'), rt = +$g('plRTenor'), nama = ANGF(p.anggotaId).nama || '-', sisaBln = sisaInfo(p).n;
   if (rehab && (!rj || rj < 10000 || !rt)){ alert('Isi jumlah & tenor pinjaman baru (rehab).'); return; }
-  if (!confirm('Lunasi pinjaman ' + p.no + '?\nTotal dibayar: ' + rupiah(tot) + (rehab ? '\nSekaligus membuat pengajuan pinjaman baru (rehab) ' + rupiah(rj) : ''))) return;
-  (p.jadwal || []).forEach(j => { if (j.status === 'belum') j.status = 'lunas'; });
-  p.status = 'lunas'; p.sisaPokok = 0; p.totalBayar = (p.totalBayar || 0) + tot; p.tanggalLunas = tanggal; p.pelunasan = rehab ? 'rehab' : 'biasa';
-  const angs = DB.load('angsuran'); angs.push({id: uid(), no: noTrx('PLN'), pinjamanId: p.id, tanggal, pokok, bunga: jasa, total: tot, user: currentUser.username, sumber: rehab ? 'pelunasan-rehab' : 'pelunasan'}); DB.save('angsuran', angs);
+  if (!confirm('Lunasi pinjaman ' + p.no + ' (' + nama + ')?\nTotal dibayar: ' + rupiah(tot) + '\nSisa ' + sisaBln + ' angsuran tidak akan ditagihkan lagi.' + (catatKas ? '' : '\n(Tidak dicatat sebagai kas masuk)') + (rehab ? '\nSekaligus membuat pengajuan pinjaman baru (rehab) ' + rupiah(rj) : ''))) return;
+  (p.jadwal || []).forEach(j => { if (j.status === 'belum'){ j.status = 'lunas'; j.pelunasan = true; } });
+  p.status = 'lunas'; p.sisaPokok = 0; p.totalBayar = (p.totalBayar || 0) + tot; p.tanggalLunas = tanggal; p.pelunasan = rehab ? 'rehab' : 'biasa'; p.pelunasanBy = currentUser.username; p.pelunasanKet = ket;
+  const angs = DB.load('angsuran'); angs.push({id: uid(), no: noTrx('PLN'), pinjamanId: p.id, tanggal, pokok, bunga: jasa, total: tot, user: currentUser.username, sumber: rehab ? 'pelunasan-rehab' : 'pelunasan', keterangan: ket || 'Pelunasan pinjaman', nonKas: !catatKas}); DB.save('angsuran', angs);
   if (rehab) data.push({id: uid(), no: noTrx('PJM'), anggotaId: p.anggotaId, jenis: jenisOf(p), jumlah: rj, tenor: rt, bunga: PNG().bunga || 1.5, status: 'pengajuan', tanggal, jumlahPengajuan: rj, tenorPengajuan: rt, tanggalPengajuan: tanggal, sisaPokok: rj, totalBayar: 0, user: currentUser.username, sumber: 'rehab', ket: 'Rehab dari ' + p.no});
-  DB.save('pinjaman', data); const kas = DB.get('kas', {saldo:0}); kas.saldo += tot; DB.set('kas', kas);
+  DB.save('pinjaman', data);
+  if (catatKas){ const kas = DB.get('kas', {saldo:0}); kas.saldo += tot; DB.set('kas', kas); }
+  try { const lg = DB.load('logs') || []; lg.push({id: uid(), tanggal: todayStr(), user: currentUser.username, aksi: 'PELUNASAN PINJAMAN', detail: p.no + ' • ' + nama + ' • ' + rupiah(tot) + (catatKas ? '' : ' (non-kas)') + (ket ? ' • ' + ket : '')}); DB.save('logs', lg); } catch(e){}
   bootstrap.Modal.getInstance(document.getElementById('modalPelunasan')).hide();
-  renderAngsuran(); renderPinjaman(); renderPersetujuan(); loadDashboard(); toast('✅ Pelunasan ' + esc(p.no) + ' ' + rupiah(tot) + (rehab ? ' • pengajuan rehab dibuat' : ''));
+  try { renderAngsuran(); } catch(e){} try { renderPayroll(); } catch(e){}
+  renderPinjaman(); try { renderPersetujuan(); } catch(e){} loadDashboard(); toast('✅ Pelunasan ' + esc(p.no) + ' ' + rupiah(tot) + ' • tidak ditagih lagi' + (rehab ? ' • pengajuan rehab dibuat' : ''));
 }
 
 // ---------- Payroll: rincian per jenis potongan ----------
