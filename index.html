@@ -2045,12 +2045,12 @@ window.temaReset=function(){ temaPick('slate'); info('Pratinjau warna bawaan Sla
   </div>
   <div class="member-tabs">
     <div class="tab active" data-mtab="home" onclick="switchMemberTab('home')"><i class="bi bi-house-door"></i> Beranda</div>
+    <div class="tab" data-mtab="profil" onclick="switchMemberTab('profil')"><i class="bi bi-person"></i> Profil</div>
     <div class="tab" data-mtab="chat" onclick="switchMemberTab('chat')"><i class="bi bi-chat-dots"></i> Chat <span class="badge bg-danger rounded-pill ms-1" id="mBadgeChat" style="display:none;font-size:10px">0</span></div>
     <div class="tab" data-mtab="simpanan" onclick="switchMemberTab('simpanan')"><i class="bi bi-piggy-bank"></i> Simpanan</div>
     <div class="tab" data-mtab="tabungan" onclick="switchMemberTab('tabungan')"><i class="bi bi-journal-bookmark"></i> Buku Tabungan</div>
     <div class="tab" data-mtab="pinjaman" onclick="switchMemberTab('pinjaman')"><i class="bi bi-cash-coin"></i> Pinjaman</div>
     <div class="tab" data-mtab="angsuran" onclick="switchMemberTab('angsuran')"><i class="bi bi-receipt"></i> Angsuran</div>
-    <div class="tab" data-mtab="profil" onclick="switchMemberTab('profil')"><i class="bi bi-person"></i> Profil</div>
   </div>
   <div style="padding:0 14px 24px">
     <div class="msection active" id="msec-home">
@@ -10961,7 +10961,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   const tabs = document.querySelector('.member-tabs'), prof = document.getElementById('msec-profil');
   if (tabs && prof){
     const t = document.createElement('div'); t.className = 'tab'; t.dataset.mtab = 'shu'; t.setAttribute('onclick', "switchMemberTab('shu')"); t.innerHTML = '<i class="bi bi-receipt-cutoff"></i> SHU';
-    const pt = tabs.querySelector('[data-mtab="profil"]'); tabs.insertBefore(t, pt || null);
+    tabs.appendChild(t);
     const s = document.createElement('div'); s.className = 'msection'; s.id = 'msec-shu'; s.style.display = 'none';
     s.innerHTML = '<div class="panel"><div class="panel-head"><h6><i class="bi bi-receipt-cutoff me-1"></i> SHU Anda</h6></div><div class="panel-body" id="mShuBody"></div></div>';
     prof.after(s);
