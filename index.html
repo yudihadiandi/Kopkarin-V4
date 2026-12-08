@@ -322,16 +322,44 @@ const SYNC = (function(){
       return false;
     }catch(e){lastError=e.message||String(e);console.warn('pull gagal',k,e);return false;}
   }
+  // Pulihkan nilai backup ke perangkat dan Supabase tanpa merge dengan data lama.
+  async function restoreValues(values){
+    if(!values || typeof values!=='object' || Array.isArray(values)) throw new Error('Struktur backup JSON tidak valid.');
+    const keys=Object.keys(values).filter(k=>/^[a-zA-Z0-9_-]+$/.test(k) && values[k]!==null && values[k]!==undefined);
+    if(!keys.length) throw new Error('Backup tidak berisi tabel data yang dikenali.');
+    wiping=true; clearTimeout(timer); timer=null;
+    try{
+      if(flushPromise) { try{ await flushPromise; }catch(_){} }
+      Object.keys(pending).forEach(k=>delete pending[k]); savePQ();
+      const rows=keys.map(k=>({key:k,value:values[k],updated_at:new Date().toISOString()}));
+      if(client){
+        for(let i=0;i<rows.length;i+=50){
+          const {error}=await client.from('kv_store').upsert(rows.slice(i,i+50),{onConflict:'key'});
+          if(error) throw error;
+        }
+      }
+      rows.forEach(r=>{
+        lsSet(r.key,r.value); setBase(r.key,r.value);
+        if(typeof _kopDBCache!=='undefined') _kopDBCache.delete(r.key);
+        if(typeof audSnap==='function' && typeof AUDIT_KEYS!=='undefined' && AUDIT_KEYS.includes(r.key)) audSnap(r.key);
+      });
+      lastSuccess=Date.now(); lastError=null;
+      return {count:rows.length,cloud:!!client};
+    } finally {
+      wiping=false;
+      if(client) setState('ok','Pemulihan backup selesai.'); else setState('local','Backup dipulihkan di perangkat ini; Supabase tidak terhubung.');
+    }
+  }
   addEventListener('beforeunload',e=>{ if(Object.keys(pending).length){ e.preventDefault(); e.returnValue=''; } });
   addEventListener('pagehide',()=>{ if(client && Object.keys(pending).length) flush().catch(()=>{}); });
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden' && Object.keys(pending).length) flush().catch(()=>{});});
   addEventListener('online',()=>{if(client){retryDelay=RETRY_BASE_MS;flush().catch(()=>{});}});
-  return {push,flush,hydrate,wipe,pull,paint,mem,lsSet,storageInfo,enabled:!!client,getStatus:()=>({state,stateMsg,pending:Object.keys(pending).length,lastSuccess,lastError})};
+  return {push,flush,hydrate,wipe,pull,restoreValues,paint,mem,lsSet,storageInfo,enabled:!!client,getStatus:()=>({state,stateMsg,pending:Object.keys(pending).length,lastSuccess,lastError})};
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.62 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.56">
+<title>KOPKARIN v6.76 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.76">
 <!-- KOPKARIN v6.52 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1941,9 +1969,14 @@ window.temaReset=function(){ temaPick('slate'); info('Pratinjau warna bawaan Sla
           </div>
           <hr class="my-4">
           <h6 class="fw-bold">Data Management</h6>
-          <button class="btn btn-warning" onclick="exportData()"><i class="bi bi-download me-1"></i> Backup JSON</button>
-          <button class="btn btn-danger" id="btnResetAll" style="display:none" onclick="resetData()"><i class="bi bi-trash me-1"></i> Reset Semua</button>
-          <button class="btn btn-info" onclick="forceMigrate()"><i class="bi bi-arrow-repeat me-1"></i> Migrasi</button>
+          <div class="alert alert-info py-2" style="font-size:12px">Backup mencakup seluruh tabel aplikasi yang tersimpan pada perangkat. Restore akan mengganti data pada tabel yang terdapat di file backup dan mengirimkannya ke Supabase bila koneksi tersedia.</div>
+          <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-warning" onclick="exportData()"><i class="bi bi-download me-1"></i> Backup JSON</button>
+            <button class="btn btn-success" onclick="document.getElementById('restoreJsonFile').click()"><i class="bi bi-upload me-1"></i> Restore JSON</button>
+            <input type="file" id="restoreJsonFile" accept=".json,application/json" class="d-none" onchange="restoreDataFile(event)">
+            <button class="btn btn-danger" id="btnResetAll" style="display:none" onclick="resetData()"><i class="bi bi-trash me-1"></i> Reset Semua</button>
+            <button class="btn btn-info" onclick="forceMigrate()"><i class="bi bi-arrow-repeat me-1"></i> Migrasi</button>
+          </div>
         </div>
       </div>
     </div>
@@ -5422,9 +5455,46 @@ function simpanPengaturan(){
   alert('✅ Pengaturan disimpan');
 }
 function exportData(){
+  if (!isSuperAdmin()){ alert('Backup JSON hanya dapat dilakukan oleh Super Admin.'); return; }
   const all = {};
-  ['users','anggota','bank','mutasi','pinjaman','angsuran','pengaturan','kas'].forEach(k => all[k] = DB.get(k, null));
-  downloadFile('kopkarin-backup-'+new Date().toISOString().slice(0,10)+'.json', JSON.stringify(all, null, 2), 'application/json');
+  // Ambil semua key aplikasi, bukan hanya 8 tabel lama.
+  try {
+    for (let i=0; i<localStorage.length; i++){
+      const k=localStorage.key(i);
+      if (k && k.startsWith('kopkarin_')){
+        const nama=k.slice('kopkarin_'.length);
+        try { all[nama]=JSON.parse(localStorage.getItem(k)); } catch(_){}
+      }
+    }
+  } catch(e){}
+  if (typeof SYNC!=='undefined' && SYNC.mem) SYNC.mem.forEach((v,k)=>{ all[k]=v; });
+  if (typeof _kopDBCache!=='undefined') _kopDBCache.forEach((v,k)=>{ if(all[k]===undefined) all[k]=v; });
+  if (!Object.keys(all).length){ alert('Tidak ada data aplikasi yang dapat dicadangkan.'); return; }
+  const backup={app:'KOPKARIN',format:'KOPKARIN_JSON_BACKUP',version:APP_VERSION,createdAt:new Date().toISOString(),data:all};
+  downloadFile('kopkarin-backup-'+new Date().toISOString().slice(0,10)+'.json', JSON.stringify(backup, null, 2), 'application/json');
+  toast('✅ Backup JSON berhasil dibuat ('+Object.keys(all).length+' tabel).');
+}
+async function restoreDataFile(ev){
+  const file=ev.target.files && ev.target.files[0]; ev.target.value='';
+  if(!file) return;
+  if(!isSuperAdmin()){ alert('Restore JSON hanya dapat dilakukan oleh Super Admin.'); return; }
+  if(file.size>100*1024*1024){ alert('Ukuran file backup melebihi 100 MB.'); return; }
+  try{
+    const raw=await file.text();
+    const parsed=JSON.parse(raw);
+    const values=(parsed && parsed.format==='KOPKARIN_JSON_BACKUP' && parsed.data && typeof parsed.data==='object') ? parsed.data : parsed;
+    if(!values || typeof values!=='object' || Array.isArray(values)) throw new Error('Format file bukan backup JSON KOPKARIN.');
+    const keys=Object.keys(values).filter(k=>/^[a-zA-Z0-9_-]+$/.test(k));
+    if(!keys.length) throw new Error('Tidak ditemukan tabel data di dalam file.');
+    const info=keys.map(k=>k+': '+(Array.isArray(values[k])?values[k].length+' baris':(values[k]&&typeof values[k]==='object'?'objek':'nilai'))).slice(0,18).join('\n');
+    if(!confirm('RESTORE BACKUP JSON KOPKARIN\n\nFile: '+file.name+'\nTabel: '+keys.length+'\n\n'+info+'\n\nData pada tabel yang ada di file akan DIGANTI oleh isi backup. Buat backup kondisi sekarang terlebih dahulu. Lanjutkan?')) return;
+    // Cadangkan kondisi saat ini sebelum restore.
+    exportData();
+    const hasil=await SYNC.restoreValues(values);
+    _kopDBCache.clear();
+    alert('✅ Restore JSON selesai.\nTabel dipulihkan: '+hasil.count+'\nLokasi: '+(hasil.cloud?'Perangkat ini dan Supabase':'Perangkat ini saja (Supabase tidak terhubung)')+'\n\nAplikasi akan dimuat ulang.');
+    location.reload();
+  }catch(e){ alert('Restore JSON gagal: '+(e.message||e)); }
 }
 async function resetData(){
   if (!isSuperAdmin()){ alert('Reset semua data hanya dapat dilakukan oleh Super Admin.'); return; }
