@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.77', APP_BUILD = '2026-12-08';
+const APP_VERSION = '6.78', APP_BUILD = '2026-12-09';
 const APP_CHANGELOG = [
+  ['6.78', '2026-12-09', 'Perbaikan data anggota/pengguna hilang: bila Supabase gagal dimuat saat aplikasi dibuka, data bawaan (user default, anggota kosong) tidak lagi dibuat dan tidak lagi dikirim menimpa cloud; pengiriman ke cloud ditahan sampai data cloud berhasil dimuat (dicoba ulang otomatis); pembacaan cloud diurutkan dan kunci users/anggota diverifikasi; data kosong tidak dapat menimpa data cloud untuk tabel yang belum dimuat'],
   ['6.77', '2026-12-08', 'Perbaikan sinkronisasi Supabase: batas waktu request dinaikkan dari 15 menjadi 60 detik; pengiriman dan restore dibagi menjadi kelompok 5 tabel agar payload besar lebih stabil; pesan timeout diperjelas.'],
   ['6.76', '2026-12-08', 'Slip SHU disamakan persis dengan sheet STRUK Excel (Simpanan Pokok Awal, Total SW/Maret 2024, Simpanan Pokok 32,49%/PAW, Simpanan Wajib 32,49% dari TOTAL POKOK+SW 32,49% dikurangi POKOK, Total SW 2026, Jumlah Total SW, SHU Simpanan, SHU Pinjaman, dan Total SHU) serta barcode QR memuat Kode + Nama + Total SHU'],
   ['6.75', '2026-12-08', 'Slip SHU bergaya slip cetak dengan rincian perhitungan (cetak/simpan PDF), unggah baru/koreksi dengan riwayat; menu baru SHU Struk (Excel): unggah file Excel bersheet STRUK (hasil hitung manual), tampil per anggota dengan total, pencarian, dan pencocokan ke data anggota; tab SHU di portal anggota yang bisa dinyalakan/dimatikan admin'],
@@ -154,7 +155,19 @@ const SYNC = (function(){
     if (typeof audSnap === 'function' && typeof AUDIT_KEYS !== 'undefined' && AUDIT_KEYS.includes(k)) audSnap(k);
   }
   async function prepare(k, v){
-    if (!(Array.isArray(v) && base[k])) return v;
+    if (!Array.isArray(v)) return v;
+    if (!base[k]){
+      // Kunci belum pernah dimuat dari cloud: jangan menimpa data cloud yang sudah ada dengan data kosong/bawaan.
+      const r0 = await client.from('kv_store').select('value').eq('key', k).maybeSingle();
+      if (r0.error) throw r0.error;
+      const c0 = r0.data && r0.data.value;
+      if (Array.isArray(c0) && c0.length){
+        if (!v.length) { console.warn('Dicegah: data kosong menimpa cloud untuk', k); return c0; }
+        if (isIdArr(c0) && isIdArr(v) && !dupCheck(c0) && !dupCheck(v)) return union(c0, v);
+        return c0;
+      }
+      return v;
+    }
     const {data, error} = await client.from('kv_store').select('value').eq('key', k).maybeSingle();
     if (error) throw error;
     const cloud = data && data.value;
@@ -180,6 +193,7 @@ const SYNC = (function(){
     return '\nPenyimpanan lokal: ' + Math.round(t/1024) + ' KB (batas sekitar 5000 KB)\nTerbesar: ' + big.slice(0,3).map(x => x[0] + ' ' + Math.round(x[1]/1024) + 'KB').join(', ') + (mem.size ? '\nHanya di memori: ' + Array.from(mem.keys()).join(', ') : '');
   }
   let timer = null, state = client ? 'connecting' : 'local', stateMsg = sdkError;
+  let loaded = !client, hydRetry = null; // loaded: data cloud sudah berhasil dimuat sesi ini (tanpa ini, kirim ke cloud DITAHAN)
   let wiping = false, flushPromise = null, retryDelay = RETRY_BASE_MS, lastSuccess = null, lastError = null;
 
   function paint(){
@@ -210,6 +224,7 @@ const SYNC = (function(){
   }
   async function flush(){ if(wiping) return;
     if (!client) return false;
+    if (!loaded){ setState('error','Data cloud belum berhasil dimuat. Penyimpanan ke cloud ditahan agar data cloud tidak tertimpa.'); scheduleHydrateRetry(); return false; }
     if (flushPromise) return flushPromise;
     clearTimeout(timer); timer=null;
     const keys=Object.keys(pending);
@@ -255,11 +270,26 @@ const SYNC = (function(){
     try {
       let all=[], offset=0, pageSize=1000;
       while(true){
-        const {data,error}=await client.from('kv_store').select('key,value').range(offset,offset+pageSize-1);
+        const {data,error}=await client.from('kv_store').select('key,value').order('key',{ascending:true}).range(offset,offset+pageSize-1);
         if(error) throw error;
         const page=data||[]; all=all.concat(page);
         if(page.length<pageSize) break;
         offset+=pageSize;
+      }
+      // Verifikasi kunci kritis: bila tabel berisi data tetapi users/anggota tidak muncul, ambil langsung (cegah data dianggap hilang).
+      if(all.length){
+        for(const ck of ['users','anggota']){
+          if(!all.some(r=>r&&r.key===ck)){
+            const rr=await client.from('kv_store').select('key,value').eq('key',ck).maybeSingle();
+            if(rr.error) throw rr.error;
+            if(rr.data) all.push(rr.data);
+          }
+        }
+      } else {
+        // Hasil kosong: konfirmasi ulang agar kegagalan sesaat tidak dianggap cloud kosong.
+        const cc=await client.from('kv_store').select('key',{count:'exact',head:true});
+        if(cc.error) throw cc.error;
+        if(cc.count>0) throw new Error('Pembacaan cloud tidak lengkap (kosong padahal ada '+cc.count+' baris). Muat ulang halaman.');
       }
       const _ep=all.find(r=>r&&r.key==='reset_epoch'); all=all.filter(r=>!(r&&r.key==='reset_epoch'));
       const _epv=_ep?String(_ep.value):null;
@@ -286,6 +316,7 @@ const SYNC = (function(){
           if(error) throw error;
         }
       }
+      loaded=true; if(hydRetry){ clearTimeout(hydRetry); hydRetry=null; }
       setState('ok','Data cloud berhasil dimuat.');
       if(Object.keys(pending).length) { clearTimeout(timer); timer=setTimeout(()=>{timer=null;flush().catch(()=>{});},300); }
       return true;
@@ -293,8 +324,17 @@ const SYNC = (function(){
       lastError=e.message||String(e);
       console.warn('Supabase gagal dimuat; aplikasi memakai cache lokal:',lastError);
       setState('error',lastError);
+      scheduleHydrateRetry();
       return false;
     }
+  }
+  function scheduleHydrateRetry(){
+    if(!client || loaded || hydRetry) return;
+    hydRetry=setTimeout(async()=>{
+      hydRetry=null;
+      const ok=await hydrate();
+      if(ok){ try{ if(typeof toast==='function') toast('☁ Data cloud berhasil dimuat. Memuat ulang tampilan…'); if(typeof kopkarinRefreshAfterHydrate==='function') kopkarinRefreshAfterHydrate(); }catch(_){} }
+    },15000);
   }
   async function wipe(){
     if(!client) return null;
@@ -332,6 +372,7 @@ const SYNC = (function(){
     try{
       if(flushPromise) { try{ await flushPromise; }catch(_){} }
       Object.keys(pending).forEach(k=>delete pending[k]); savePQ();
+      loaded=true;
       const rows=keys.map(k=>({key:k,value:values[k],updated_at:new Date().toISOString()}));
       if(client){
         for(let i=0;i<rows.length;i+=5){
@@ -355,12 +396,12 @@ const SYNC = (function(){
   addEventListener('pagehide',()=>{ if(client && Object.keys(pending).length) flush().catch(()=>{}); });
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden' && Object.keys(pending).length) flush().catch(()=>{});});
   addEventListener('online',()=>{if(client){retryDelay=RETRY_BASE_MS;flush().catch(()=>{});}});
-  return {push,flush,hydrate,wipe,pull,restoreValues,paint,mem,lsSet,storageInfo,enabled:!!client,getStatus:()=>({state,stateMsg,pending:Object.keys(pending).length,lastSuccess,lastError})};
+  return {push,flush,hydrate,wipe,pull,restoreValues,paint,mem,lsSet,storageInfo,enabled:!!client,isLoaded:()=>loaded,getStatus:()=>({state,stateMsg,pending:Object.keys(pending).length,lastSuccess,lastError})};
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.76 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.76">
+<title>KOPKARIN v6.78 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.78">
 <!-- KOPKARIN v6.52 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -8442,7 +8483,15 @@ function startChatLoops(){
   // Tunggu proses hidrasi selesai (berhasil atau timeout/error) sebelum kode aplikasi berjalan.
   // Request Supabase dibatasi 60 detik oleh fetchWithTimeout agar data besar punya waktu terkirim.
   if (document.readyState === 'loading') await new Promise(r => addEventListener('DOMContentLoaded', r, {once:true}));
-  try { await SYNC.hydrate(); } catch(e) { console.warn('Hidrasi cloud gagal, lanjut memakai cache lokal:', e); }
+  let _ok = false;
+  for (let i = 0; i < 3 && !_ok; i++) { try { _ok = await SYNC.hydrate(); } catch(e) { console.warn('Hidrasi cloud gagal:', e); } if (!_ok && i < 2) await new Promise(r => setTimeout(r, 2000)); }
+  let _hasLocal = false; try { _hasLocal = localStorage.getItem('kopkarin_users') !== null; } catch(e){}
+  if (SYNC.enabled && !_ok && !_hasLocal) {
+    // Cloud tidak terbaca dan perangkat tidak punya cache: JANGAN seed data bawaan (akan menimpa data cloud).
+    ov.style.flexDirection = 'column'; ov.style.gap = '14px'; ov.style.textAlign = 'center'; ov.style.padding = '24px';
+    ov.innerHTML = '<div style="font-size:16px">⚠ Data dari Supabase belum bisa dimuat</div><div style="font-weight:400;font-size:13px;max-width:420px">Aplikasi dihentikan sementara agar data cloud tidak tertimpa data kosong. Periksa internet / status project Supabase, lalu coba lagi.</div><button style="padding:10px 22px;border:0;border-radius:10px;font-weight:700" onclick="location.reload()">Coba lagi</button>';
+    return;
+  }
   const sc = document.createElement('script');
   sc.text = document.getElementById('appMain').textContent;
   document.body.appendChild(sc);
