@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.74', APP_BUILD = '2026-12-06';
+const APP_VERSION = '6.75', APP_BUILD = '2026-12-08';
 const APP_CHANGELOG = [
+  ['6.75', '2026-12-08', 'Menu baru SHU Struk (Excel): unggah file Excel bersheet STRUK (hasil hitung manual), tampil per anggota dengan total, pencarian, dan pencocokan ke data anggota; tab SHU di portal anggota yang bisa dinyalakan/dimatikan admin'],
   ['6.74', '2026-12-06', 'Foto anggota: tampilan di kartu, cetak profil, PDF, dan avatar kini berfokus ke bagian atas (wajah tidak terpotong); foto yang baru diunggah disimpan berformat potret 3:4 dengan potongan condong ke atas; foto lama tidak diubah'],
   ['6.73', '2026-12-06', 'Pengaturan > Tampilan & Warna: pilihan 7 template warna (bawaan Slate-Teal) dan pengaturan warna sendiri (utama, aksen, latar); tema tersimpan di cloud dan berlaku di aplikasi admin, portal anggota, kartu anggota (pratinjau, cetak, PDF), laporan cetak, PDF laporan, dan grafik dashboard; seluruh warna tema kini berbasis variabel CSS'],
   ['6.72', '2026-12-05', 'Perbaikan rumus sisa (bulan berjalan masih dihitung tagihan, tidak kurang 1); tombol Koreksi kurang 1 potongan khusus pinjaman lama (cair sebelum bulan ini); pinjaman rehab/cair bulan ini tidak diubah'],
@@ -10654,5 +10655,121 @@ pwRenderMember = function(a){
   };
 })();
 </script>
+<script>
+// ============ v6.75 : SHU STRUK (data final dari sheet STRUK Excel) ============
+(function(){
+  const KEY = 'shu_struk';
+  const H = s => String(s == null ? '' : s).toUpperCase().replace(/\s+/g, ' ').trim();
+  const num = v => typeof v === 'number' ? v : (parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')) || 0);
+  const z = s => String(s == null ? '' : s).replace(/\D/g, '').replace(/^0+/, '');
+  const COLS = {kode:'KODE', ktp:'NO E-KTP', nama:'NAMA', dept:'DEPT', tahun:'TAHUN BUKU', pokokAwal:'POKOK AWAL', pokok:'POKOK', sw:'TOTAL SW', totSimp:'TOTAL POKOK+SW', bulan:'BULAN EFEKTIF', shuSimp:'SHU SW+POKOK', pinj:'TOTAL PINJAMAN DIBAYARKAN', shuPinj:'SHU PINJAMAN', total:'TOTAL SHU', ket:'KET'};
+  const NUMF = ['pokokAwal','pokok','sw','totSimp','bulan','shuSimp','pinj','shuPinj','total'];
+  const R = n => rupiah(Math.round(n || 0));
+  const data = () => DB.get(KEY, null);
+  const canUp = () => typeof canJurnal === 'function' && canJurnal();
+
+  function peta(){
+    const A = DB.load('anggota'), byNip = new Map(), byNik = new Map();
+    A.forEach(a => { const n = z(nipOf(a)), k = z(a.nik); if (n) byNip.set(n, a); if (k) byNik.set(k, a); });
+    return r => byNip.get(z(r.kode)) || byNik.get(z(r.ktp)) || null;
+  }
+
+  // ---------- baca sheet STRUK ----------
+  function bacaStruk(wb){
+    const sn = wb.SheetNames.find(n => H(n) === 'STRUK');
+    if (!sn) throw new Error('Sheet bernama STRUK tidak ditemukan. Sheet yang ada: ' + wb.SheetNames.join(', '));
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], {header:1, defval:''});
+    const hi = rows.findIndex(r => r.some(c => H(c) === 'TOTAL SHU'));
+    if (hi < 0) throw new Error('Baris judul kolom (TOTAL SHU) tidak ditemukan di sheet STRUK.');
+    const idx = {}, head = rows[hi].map(H);
+    Object.keys(COLS).forEach(k => idx[k] = head.indexOf(COLS[k]));
+    ['kode','nama','total'].forEach(k => { if (idx[k] < 0) throw new Error('Kolom ' + COLS[k] + ' tidak ditemukan.'); });
+    const out = [];
+    rows.slice(hi + 1).forEach(r => {
+      const o = {}; Object.keys(idx).forEach(k => { const v = idx[k] < 0 ? '' : r[idx[k]]; o[k] = NUMF.includes(k) ? num(v) : String(v == null ? '' : v).trim(); });
+      if (!o.kode && !o.nama) return;          // lewati baris kosong / baris total
+      if (!o.kode) return;
+      out.push(o);
+    });
+    return out;
+  }
+
+  window.ssUpload = function(inp){
+    const f = inp.files && inp.files[0]; if (!f) return;
+    if (!canUp()){ alert('Hanya Super Admin / Bendahara yang dapat mengunggah.'); inp.value = ''; return; }
+    const fr = new FileReader();
+    fr.onload = e => {
+      try {
+        const wb = XLSX.read(e.target.result, {type:'array'}), rows = bacaStruk(wb);
+        if (!rows.length) throw new Error('Tidak ada baris data di sheet STRUK.');
+        const tot = rows.reduce((s, r) => s + r.total, 0), cari = peta(), tdk = rows.filter(r => !cari(r)).length;
+        if (!confirm('Ganti data SHU Struk dengan file ' + f.name + '?\n\nJumlah baris: ' + rows.length + '\nTotal SHU: ' + R(tot) + '\nTidak cocok dengan data anggota: ' + tdk)) return;
+        const lama = data();
+        DB.set(KEY, {tampil: lama ? !!lama.tampil : false, file: f.name, waktu: new Date().toISOString(), oleh: (currentUser && currentUser.username) || '', rows});
+        toast('Data SHU Struk tersimpan (' + rows.length + ' baris).'); ssRender();
+      } catch(err){ alert('Gagal membaca file: ' + err.message); }
+      inp.value = '';
+    };
+    fr.readAsArrayBuffer(f);
+  };
+
+  window.ssTampil = function(on){
+    const d = data(); if (!d) return;
+    if (!canUp()){ alert('Hanya Super Admin / Bendahara.'); ssRender(); return; }
+    if (on && !confirm('Tampilkan SHU ke seluruh anggota di portal mereka?')){ ssRender(); return; }
+    d.tampil = !!on; DB.set(KEY, d); toast(on ? 'SHU ditampilkan di portal anggota.' : 'SHU disembunyikan dari portal anggota.'); ssRender();
+  };
+
+  // ---------- tampilan admin ----------
+  window.ssRender = function(){
+    const el = document.getElementById('ssOut'); if (!el) return;
+    const d = data();
+    document.getElementById('ssUpWrap').style.display = canUp() ? '' : 'none';
+    if (!d || !d.rows || !d.rows.length){ el.innerHTML = '<div class="alert alert-info py-2">Belum ada data. Unggah file Excel yang memiliki sheet <b>STRUK</b>.</div>'; return; }
+    const q = H((document.getElementById('ssCari') || {}).value), cari = peta();
+    const rows = d.rows.filter(r => !q || H(r.nama + ' ' + r.kode + ' ' + r.dept).includes(q));
+    const T = k => rows.reduce((s, r) => s + r[k], 0), tdk = d.rows.filter(r => !cari(r)).length;
+    document.getElementById('ssTampil').checked = !!d.tampil;
+    el.innerHTML = '<div class="emp-meta mb-2">File: <b>' + esc(d.file) + '</b> &bull; diunggah ' + esc(new Date(d.waktu).toLocaleString('id-ID')) + ' oleh ' + esc(d.oleh) + ' &bull; ' + d.rows.length + ' baris' + (tdk ? ' &bull; <span class="text-danger">' + tdk + ' tidak cocok dengan data anggota</span>' : '') + '</div>' +
+      '<div class="table-responsive"><table class="table table-sm"><thead><tr><th>Kode</th><th>Nama</th><th>Dept</th><th class="text-end">Simpanan (Pokok+SW)</th><th class="text-end">SHU Simpanan</th><th class="text-end">Pinjaman Dibayar</th><th class="text-end">SHU Pinjaman</th><th class="text-end">Total SHU</th><th>Ket</th></tr></thead><tbody>' +
+      rows.map(r => '<tr><td>' + esc(r.kode) + '</td><td>' + esc(r.nama) + (cari(r) ? '' : ' <span class="badge bg-danger">tidak cocok</span>') + '</td><td>' + esc(r.dept) + '</td><td class="text-end">' + R(r.totSimp) + '</td><td class="text-end">' + R(r.shuSimp) + '</td><td class="text-end">' + R(r.pinj) + '</td><td class="text-end">' + R(r.shuPinj) + '</td><td class="text-end fw-bold">' + R(r.total) + '</td><td>' + esc(r.ket) + '</td></tr>').join('') +
+      '</tbody><tfoot><tr class="table-success fw-bold"><td colspan="3">Total' + (q ? ' (hasil pencarian)' : '') + '</td><td class="text-end">' + R(T('totSimp')) + '</td><td class="text-end">' + R(T('shuSimp')) + '</td><td class="text-end">' + R(T('pinj')) + '</td><td class="text-end">' + R(T('shuPinj')) + '</td><td class="text-end">' + R(T('total')) + '</td><td></td></tr></tfoot></table></div>';
+  };
+
+  // ---------- tampilan portal anggota ----------
+  window.renderMemberShu = function(){
+    const el = document.getElementById('mShuBody'); if (!el) return;
+    const a = DB.load('anggota').find(x => x.id === currentUser.anggotaId), d = data();
+    if (!a || !d || !d.tampil){ el.innerHTML = '<div class="alert alert-info mb-0">Data SHU belum dipublikasikan.</div>'; return; }
+    const r = d.rows.find(x => peta()(x) === a || (z(x.kode) && z(x.kode) === z(nipOf(a))));
+    if (!r){ el.innerHTML = '<div class="alert alert-warning mb-0">Data SHU Anda tidak ditemukan. Hubungi pengurus koperasi.</div>'; return; }
+    const row = (l, v, b) => '<tr' + (b ? ' class="fw-bold table-success"' : '') + '><td>' + l + '</td><td class="text-end">' + v + '</td></tr>';
+    el.innerHTML = '<div class="mb-2"><b>' + esc(r.nama) + '</b><div class="emp-meta">NIP/Kode: ' + esc(r.kode) + (r.dept ? ' &bull; ' + esc(r.dept) : '') + ' &bull; Tahun buku ' + esc(r.tahun || '') + '</div></div>' +
+      '<table class="table table-sm"><tbody>' + row('Simpanan Pokok + Wajib', R(r.totSimp)) + row('Bulan efektif', Math.round(r.bulan) + ' bulan') + row('SHU Simpanan (Wajib + Pokok)', R(r.shuSimp)) + row('Total pinjaman dibayarkan', R(r.pinj)) + row('SHU Pinjaman', R(r.shuPinj)) + row('TOTAL SHU', R(r.total), true) + '</tbody></table>' +
+      (r.ket ? '<div class="emp-meta">Keterangan: ' + esc(r.ket) + '</div>' : '');
+  };
+
+  // ---------- pasang menu ----------
+  const ref = document.querySelector('.nav-link-c[data-page="shu"]'), host = document.getElementById('sec-shu'); 
+  if (ref && host){
+    const a = document.createElement('a'); a.className = 'nav-link-c'; a.dataset.page = 'shustruk'; a.innerHTML = '<i class="bi bi-receipt-cutoff"></i> SHU Struk (Excel)';
+    a.addEventListener('click', () => goPage('shustruk')); ref.parentNode.insertBefore(a, ref.nextSibling); pageTitles['shustruk'] = 'SHU Struk (Excel)';
+    const d = document.createElement('div'); d.className = 'section'; d.id = 'sec-shustruk';
+    d.innerHTML = '<div class="panel"><div class="panel-body"><div class="d-flex flex-wrap gap-3 align-items-end mb-3"><div id="ssUpWrap"><label class="form-label mb-1" style="font-size:12px">Unggah Excel (sheet STRUK)</label><input type="file" class="form-control form-control-sm" accept=".xlsx,.xls" onchange="ssUpload(this)"></div><div><label class="form-label mb-1" style="font-size:12px">Cari nama / kode / dept</label><input id="ssCari" class="form-control form-control-sm" oninput="ssRender()" style="width:220px"></div><div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="ssTampil" onchange="ssTampil(this.checked)"><label class="form-check-label" for="ssTampil" style="font-size:13px">Tampilkan ke anggota di portal</label></div></div><div id="ssOut"></div></div></div>';
+    host.parentNode.appendChild(d);
+    const _g = goPage; goPage = function(p, n){ _g(p, n); if (p === 'shustruk') ssRender(); };
+  }
+  const tabs = document.querySelector('.member-tabs'), prof = document.getElementById('msec-profil');
+  if (tabs && prof){
+    const t = document.createElement('div'); t.className = 'tab'; t.dataset.mtab = 'shu'; t.setAttribute('onclick', "switchMemberTab('shu')"); t.innerHTML = '<i class="bi bi-receipt-cutoff"></i> SHU';
+    const pt = tabs.querySelector('[data-mtab="profil"]'); tabs.insertBefore(t, pt || null);
+    const s = document.createElement('div'); s.className = 'msection'; s.id = 'msec-shu'; s.style.display = 'none';
+    s.innerHTML = '<div class="panel"><div class="panel-head"><h6><i class="bi bi-receipt-cutoff me-1"></i> SHU Anda</h6></div><div class="panel-body" id="mShuBody"></div></div>';
+    prof.after(s);
+    const _s = switchMemberTab; switchMemberTab = function(tb){ _s(tb); if (tb === 'shu') renderMemberShu(); };
+  }
+})();
+</script>
+
 </body>
 </html>
