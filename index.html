@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.82', APP_BUILD = '2026-12-09';
+const APP_VERSION = '6.83', APP_BUILD = '2026-12-09';
 const APP_CHANGELOG = [
+  ['6.83', '2026-12-09', 'Portal anggota: menu Simulasi Pinjaman mengikuti konsep yang dipilih admin (INDEX PAW atau Suku Bunga/Jasa per jenis pinjaman): cicilan per bulan, total jasa, total bayar, jadwal angsuran perkiraan, perbandingan tenor, cek batas maksimal pinjaman, dan tombol Ajukan dengan Angka Ini'],
   ['6.82', '2026-12-09', 'Menu Pinjaman: Pulihkan Pinjaman Tertutup — menampilkan pinjaman lunas/direhab yang ditutup oleh sistem (rehab otomatis, import/sinkron histori, hitung ulang sisa dari tanggal, rekonsiliasi, rehab saat pencairan), menandai yang berbeda jenis dengan pinjaman baru, lalu memulihkannya menjadi aktif dengan sisa tenor yang diisi, melepas tautan rehab, dan membuka kembali tagihan histori; tombol pulihkan juga ada per baris di Riwayat Pinjaman'],
   ['6.81', '2026-12-09', 'Koreksi awal jadwal pinjaman: bulan pinjam kini dihitung sebagai angsuran ke-1 (sebelumnya sebagian pinjaman mulai bulan berikutnya sehingga sisa tenor lebih banyak satu dan satu potongan tidak tercatat). Sinkron Angsuran Terpotong mendeteksi jadwal yang mulai lebih lambat dari bulan pinjam, menggeser jadwal, mencatat potongan yang kurang (periode yang belum punya catatan), dan dapat mengubah pengaturan mulai tagihan menjadi bulan yang sama'],
   ['6.80', '2026-12-09', 'Koreksi pelunasan/rehab untuk angsuran yang sudah dipotong payroll tetapi belum tercatat: menu Pinjaman > Sinkron Angsuran Terpotong memindai angsuran lewat jatuh tempo yang masih berstatus belum (sisa tenor dan nilai pelunasan jadi terlalu besar), lalu mencatatnya terbayar per anggota; form Pelunasan memberi peringatan bila ada angsuran terlewat dan jasa pelunasan otomatis = sisa jasa terjadwal sehingga total = sisa tagihan'],
@@ -404,8 +405,8 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.82 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.82">
+<title>KOPKARIN v6.83 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.83">
 <!-- KOPKARIN v6.52 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -2098,6 +2099,7 @@ window.temaReset=function(){ temaPick('slate'); info('Pratinjau warna bawaan Sla
     <div class="tab" data-mtab="simpanan" onclick="switchMemberTab('simpanan')"><i class="bi bi-piggy-bank"></i> Simpanan</div>
     <div class="tab" data-mtab="tabungan" onclick="switchMemberTab('tabungan')"><i class="bi bi-journal-bookmark"></i> Buku Tabungan</div>
     <div class="tab" data-mtab="pinjaman" onclick="switchMemberTab('pinjaman')"><i class="bi bi-cash-coin"></i> Pinjaman</div>
+    <div class="tab" data-mtab="simulasi" onclick="switchMemberTab('simulasi')"><i class="bi bi-calculator"></i> Simulasi</div>
     <div class="tab" data-mtab="angsuran" onclick="switchMemberTab('angsuran')"><i class="bi bi-receipt"></i> Angsuran</div>
   </div>
   <div style="padding:0 14px 24px">
@@ -2173,6 +2175,21 @@ window.temaReset=function(){ temaPick('slate'); info('Pratinjau warna bawaan Sla
         <button class="btn-member mt-3" type="button" onclick="ajukanRehabAnggota()"><i class="bi bi-arrow-repeat me-1"></i> Ajukan Rehab Pinjaman</button>
       </div></div>
       <div class="panel"><div class="panel-head"><h6><i class="bi bi-cash-coin me-1"></i> Pinjaman Berjalan &amp; Status Pengajuan Saya</h6></div><div class="panel-body"><div id="mListPinjaman"></div></div></div>
+    </div>
+    <div class="msection" id="msec-simulasi" style="display:none">
+      <div class="panel"><div class="panel-head"><h6><i class="bi bi-calculator me-1"></i> Simulasi Pinjaman</h6></div><div class="panel-body">
+        <div class="alert alert-info py-2" id="smKonsep" style="font-size:12px"></div>
+        <div class="row g-3">
+          <div class="col-12"><label class="form-label">Jenis Pinjaman</label><select class="form-select" id="smJenis" onchange="smUpdate()"></select></div>
+          <div class="col-7"><label class="form-label">Jumlah Pinjaman (Rp)</label><input type="number" class="form-control" id="smJumlah" min="10000" step="100000" value="5000000" inputmode="numeric" oninput="smUpdate()"></div>
+          <div class="col-5"><label class="form-label">Tenor (bulan)</label><input type="number" class="form-control" id="smTenor" min="1" max="60" value="12" inputmode="numeric" oninput="smUpdate()"></div>
+        </div>
+        <div id="smBatas" class="mt-3"></div>
+        <div id="smHasil" class="mt-3"></div>
+        <button class="btn-member mt-3" type="button" id="smAjukanBtn" onclick="smAjukan()" style="display:none"><i class="bi bi-send me-1"></i> Ajukan dengan Angka Ini</button>
+      </div></div>
+      <div class="panel" id="smBandingPanel" style="display:none"><div class="panel-head"><h6><i class="bi bi-bar-chart me-1"></i> Perbandingan Tenor</h6></div><div class="panel-body"><div class="table-responsive"><table class="table table-sm align-middle mb-0" style="font-size:12.5px"><thead><tr><th>Tenor</th><th class="text-end">Cicilan/bln</th><th class="text-end">Total jasa</th><th class="text-end">Total bayar</th></tr></thead><tbody id="smBanding"></tbody></table></div></div></div>
+      <div class="panel" id="smJadwalPanel" style="display:none"><div class="panel-head"><h6><i class="bi bi-calendar3 me-1"></i> Perkiraan Jadwal Angsuran</h6></div><div class="panel-body"><div class="table-responsive" style="max-height:340px"><table class="table table-sm align-middle mb-0" style="font-size:12px"><thead><tr><th>Ke</th><th>Jatuh tempo</th><th class="text-end">Pokok</th><th class="text-end">Jasa</th><th class="text-end">Total</th><th class="text-end">Sisa pokok</th></tr></thead><tbody id="smJadwal"></tbody></table></div></div></div>
     </div>
     <div class="msection" id="msec-angsuran" style="display:none">
       <div class="panel"><div class="panel-head"><h6><i class="bi bi-receipt me-1"></i> Riwayat Angsuran</h6></div><div class="panel-body"><div id="mListAngsuran"></div></div></div>
@@ -5586,6 +5603,7 @@ function switchMemberTab(tab){
   if(tab==='profil')renderMemberProfil(a);
   else if(tab==='simpanan')renderMemberSimpanan(a);
   else if(tab==='pinjaman')renderMemberPinjaman(a);
+  else if(tab==='simulasi')renderMemberSimulasi(a);
   else if(tab==='angsuran')renderMemberAngsuran(a);
   else if(tab==='home')renderMemberHome(a);
 }
@@ -6431,6 +6449,53 @@ function plvTerapkan(){
   bootstrap.Modal.getInstance(document.getElementById('modalPlv')).hide();
   try { renderAngsuran(); } catch(e){} try { renderPayroll(); } catch(e){} renderPinjaman(); try { profilPiutangRender(); } catch(e){} try { loadDashboard(); } catch(e){}
   toast('✅ ' + n + ' pinjaman dipulihkan menjadi aktif');
+}
+
+// ---------- Simulasi pinjaman anggota (mengikuti konsep yang dipilih admin) ----------
+function smHitungJadwal(jumlah, tenor, jenis){
+  const metode = konsepPinjamanAktif();
+  if (metode === 'index' && !faktorIndex(tenor)) return null;
+  return generateJadwalFromPinjaman({jumlah: jumlah, tenor: tenor, jenis: jenis, metodeBunga: metode, bunga: metode === 'index' ? 0 : bungaDefault(jenis), tanggal: todayStr(), status: 'simulasi'});
+}
+function smRingkas(jd, jumlah){
+  const tot = jd.reduce((a, j) => a + (+j.total || 0), 0), jasa = tot - jumlah;
+  return {cicilan: jd.length ? (+jd[0].total || 0) : 0, tot, jasa};
+}
+function renderMemberSimulasi(a){
+  const sel = document.getElementById('smJenis');
+  if (sel && !sel.options.length) sel.innerHTML = JENIS_PINJAMAN.map(j => '<option value="'+esc(j)+'">'+esc(j)+'</option>').join('');
+  smUpdate();
+}
+function smUpdate(){
+  const a = (typeof currentUser !== 'undefined' && currentUser && currentUser.anggotaId) ? ANGF(currentUser.anggotaId) : null;
+  const metode = konsepPinjamanAktif(), jenis = $g('smJenis') || JENIS_PINJAMAN[0], jumlah = Math.round(+$g('smJumlah') || 0), tenor = Math.floor(+$g('smTenor') || 0);
+  const maxT = metode === 'index' ? 18 : 60, tn = document.getElementById('smTenor'); if (tn) tn.max = maxT;
+  document.getElementById('smKonsep').innerHTML = metode === 'index'
+    ? '<b>Konsep perhitungan: INDEX PAW.</b> Cicilan tetap per bulan = jumlah pinjaman × faktor tenor (tenor 1–18 bulan). Jasa sudah termasuk di dalam cicilan.'
+    : '<b>Konsep perhitungan: Suku Bunga/Jasa '+bungaDefault(jenis)+'% per bulan.</b> Pokok dibagi rata sesuai tenor, jasa dihitung dari pokok awal setiap bulan (flat).';
+  const hasil = document.getElementById('smHasil'), btn = document.getElementById('smAjukanBtn');
+  const hide = () => { ['smBandingPanel','smJadwalPanel'].forEach(i => { document.getElementById(i).style.display = 'none'; }); btn.style.display = 'none'; };
+  document.getElementById('smBatas').innerHTML = a ? batasNote(a.id, jenis, jumlah) : '';
+  if (!(jumlah >= 10000) || !(tenor >= 1)){ hasil.innerHTML = '<div class="text-muted small">Isi jumlah pinjaman (minimal Rp 10.000) dan tenor untuk melihat simulasi.</div>'; hide(); return; }
+  if (tenor > maxT){ hasil.innerHTML = '<div class="alert alert-warning py-2 mb-0" style="font-size:13px">Tenor maksimal untuk konsep ini adalah <b>'+maxT+' bulan</b>.</div>'; hide(); return; }
+  const jd = smHitungJadwal(jumlah, tenor, jenis); if (!jd || !jd.length){ hasil.innerHTML = '<div class="alert alert-warning py-2 mb-0" style="font-size:13px">Simulasi tidak tersedia untuk tenor ini.</div>'; hide(); return; }
+  const r = smRingkas(jd, jumlah), lastDiff = jd.length > 1 && Math.round(jd[jd.length-1].total) !== Math.round(jd[0].total);
+  hasil.innerHTML = '<div class="p-3 rounded" style="background:#f8fafc;border:1px solid #e2e8f0"><div class="small text-muted">Cicilan per bulan</div><div style="font-size:26px;font-weight:800;color:var(--navy)">'+rupiah(r.cicilan)+'</div>'
+    + (lastDiff ? '<div class="small text-muted">Cicilan terakhir '+rupiah(jd[jd.length-1].total)+' (penyesuaian pembulatan)</div>' : '')
+    + '<hr class="my-2"><div class="d-flex justify-content-between small"><span>Jumlah pinjaman</span><b>'+rupiah(jumlah)+'</b></div><div class="d-flex justify-content-between small"><span>Total jasa</span><b>'+rupiah(r.jasa)+'</b></div><div class="d-flex justify-content-between small"><span>Total yang dibayar</span><b>'+rupiah(r.tot)+'</b></div><div class="d-flex justify-content-between small"><span>Tagihan pertama</span><b>'+tgl(jd[0].tanggal)+'</b></div><div class="d-flex justify-content-between small"><span>Tagihan terakhir</span><b>'+tgl(jd[jd.length-1].tanggal)+'</b></div></div>'
+    + '<div class="text-muted mt-2" style="font-size:11.5px">Simulasi ini hanya perkiraan. Nilai final ditentukan pengurus saat persetujuan.</div>';
+  document.getElementById('smJadwal').innerHTML = jd.map(j => '<tr><td>'+j.ke+'</td><td>'+tgl(j.tanggal)+'</td><td class="text-end">'+rupiah(j.pokok)+'</td><td class="text-end">'+rupiah(j.jasa)+'</td><td class="text-end"><b>'+rupiah(j.total)+'</b></td><td class="text-end">'+rupiah(j.sisaPokok)+'</td></tr>').join('');
+  const opsi = (metode === 'index' ? [3,6,9,12,15,18] : [6,12,18,24,36,48]).filter(t => t <= maxT); if (opsi.indexOf(tenor) < 0) { opsi.push(tenor); opsi.sort((x, y) => x - y); }
+  document.getElementById('smBanding').innerHTML = opsi.map(t => { const jt = smHitungJadwal(jumlah, t, jenis); if (!jt || !jt.length) return ''; const rr = smRingkas(jt, jumlah); return '<tr'+(t === tenor ? ' class="table-primary fw-bold"' : '')+'><td>'+t+' bln</td><td class="text-end">'+rupiah(rr.cicilan)+'</td><td class="text-end">'+rupiah(rr.jasa)+'</td><td class="text-end">'+rupiah(rr.tot)+'</td></tr>'; }).join('');
+  ['smBandingPanel','smJadwalPanel'].forEach(i => { document.getElementById(i).style.display = ''; }); btn.style.display = '';
+}
+function smAjukan(){
+  const jenis = $g('smJenis'), jumlah = $g('smJumlah'), tenor = $g('smTenor');
+  switchMemberTab('pinjaman');
+  const set = (id, v) => { const e = document.getElementById(id); if (e){ e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); } };
+  set('mpJenis', jenis); set('mpJumlah', jumlah); set('mpTenor', tenor);
+  try { updateMpBatas(); } catch(e){}
+  const f = document.getElementById('memberPinjamanRegPanel'); if (f && f.scrollIntoView) f.scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 
 // ---------- Payroll: rincian per jenis potongan ----------
