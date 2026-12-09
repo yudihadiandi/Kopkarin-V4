@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.83', APP_BUILD = '2026-12-09';
+const APP_VERSION = '6.84', APP_BUILD = '2026-12-09';
 const APP_CHANGELOG = [
+  ['6.84', '2026-12-09', 'Portal anggota: pop up ucapan ulang tahun (foto anggota, nama, usia, ucapan, konfeti) tampil otomatis sekali per hari pada hari ulang tahun anggota; judul, isi, penutup, tema warna, dan tampilan foto diatur admin di menu Pengumuman > Ucapan Ulang Tahun Anggota (penanda {nama}, {namaDepan}, {umur}, {koperasi}) dengan tombol Pratinjau'],
   ['6.83', '2026-12-09', 'Portal anggota: menu Simulasi Pinjaman mengikuti konsep yang dipilih admin (INDEX PAW atau Suku Bunga/Jasa per jenis pinjaman): cicilan per bulan, total jasa, total bayar, jadwal angsuran perkiraan, perbandingan tenor, cek batas maksimal pinjaman, dan tombol Ajukan dengan Angka Ini'],
   ['6.82', '2026-12-09', 'Menu Pinjaman: Pulihkan Pinjaman Tertutup — menampilkan pinjaman lunas/direhab yang ditutup oleh sistem (rehab otomatis, import/sinkron histori, hitung ulang sisa dari tanggal, rekonsiliasi, rehab saat pencairan), menandai yang berbeda jenis dengan pinjaman baru, lalu memulihkannya menjadi aktif dengan sisa tenor yang diisi, melepas tautan rehab, dan membuka kembali tagihan histori; tombol pulihkan juga ada per baris di Riwayat Pinjaman'],
   ['6.81', '2026-12-09', 'Koreksi awal jadwal pinjaman: bulan pinjam kini dihitung sebagai angsuran ke-1 (sebelumnya sebagian pinjaman mulai bulan berikutnya sehingga sisa tenor lebih banyak satu dan satu potongan tidak tercatat). Sinkron Angsuran Terpotong mendeteksi jadwal yang mulai lebih lambat dari bulan pinjam, menggeser jadwal, mencatat potongan yang kurang (periode yang belum punya catatan), dan dapat mengubah pengaturan mulai tagihan menjadi bulan yang sama'],
@@ -405,8 +406,8 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.83 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.83">
+<title>KOPKARIN v6.84 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.84">
 <!-- KOPKARIN v6.52 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1794,6 +1795,22 @@ window.temaReset=function(){ temaPick('slate'); info('Pratinjau warna bawaan Sla
         <div class="panel-body">
           <div class="alert alert-info py-2 mb-3" style="font-size:12px"><i class="bi bi-info-circle me-1"></i> Pengumuman yang <b>aktif</b> otomatis tampil di beranda portal anggota. Dapat diedit atau dinonaktifkan kapan saja.</div>
           <div class="table-responsive"><table class="table"><thead><tr><th>Tanggal</th><th>Judul</th><th>Isi</th><th>Tipe</th><th>Aktif</th><th></th></tr></thead><tbody id="tblPengumuman"></tbody></table></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h6><i class="bi bi-cake2 me-1"></i> Ucapan Ulang Tahun Anggota</h6>
+          <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="ugAktif" checked><label class="form-check-label small" for="ugAktif">Aktif</label></div></div>
+        <div class="panel-body">
+          <div class="alert alert-info py-2 mb-3" style="font-size:12px"><i class="bi bi-info-circle me-1"></i> Pada hari ulang tahunnya, anggota otomatis melihat <b>pop up ucapan</b> berisi foto dan ucapan di bawah ini saat membuka portal anggota (sekali per hari). Gunakan penanda: <code>{nama}</code> <code>{namaDepan}</code> <code>{umur}</code> <code>{koperasi}</code>.</div>
+          <div class="row g-3">
+            <div class="col-12"><label class="form-label">Judul Ucapan</label><input class="form-control" id="ugJudul" maxlength="120"></div>
+            <div class="col-12"><label class="form-label">Isi Ucapan</label><textarea class="form-control" id="ugIsi" rows="5" maxlength="900"></textarea></div>
+            <div class="col-md-6"><label class="form-label">Pengirim / Penutup</label><input class="form-control" id="ugPengirim" maxlength="120"></div>
+            <div class="col-md-3"><label class="form-label">Tema Warna</label><select class="form-select" id="ugTema"><option value="emas">Emas</option><option value="biru">Biru</option><option value="pink">Pink</option><option value="hijau">Hijau</option><option value="ungu">Ungu</option></select></div>
+            <div class="col-md-3 d-flex align-items-end"><div class="form-check"><input class="form-check-input" type="checkbox" id="ugFoto" checked><label class="form-check-label" for="ugFoto">Tampilkan foto anggota</label></div></div>
+          </div>
+          <div class="d-flex gap-2 mt-3 flex-wrap"><button class="btn btn-sm btn-primary-c" onclick="simpanUltahCfg()"><i class="bi bi-save"></i> Simpan Ucapan</button><button class="btn btn-sm btn-outline-secondary" onclick="pratinjauUltah()"><i class="bi bi-eye"></i> Pratinjau Pop Up</button><button class="btn btn-sm btn-outline-secondary" onclick="resetUltahCfg()"><i class="bi bi-arrow-counterclockwise"></i> Kembalikan Bawaan</button></div>
+          <div class="small text-muted mt-2" id="ugHariIni"></div>
         </div>
       </div>
     </div>
@@ -5590,6 +5607,7 @@ function showMemberPortal(){
   const a = DB.load('anggota').find(x => x.id === currentUser.anggotaId);
   if (!a){ alert('Data anggota tidak ditemukan'); logout(); return; }
   renderMemberHome(a);
+  try { setTimeout(() => ultahPopupJikaHariIni(a), 600); } catch(e){}
 }
 
 function switchMemberTab(tab){
@@ -6498,6 +6516,85 @@ function smAjukan(){
   const f = document.getElementById('memberPinjamanRegPanel'); if (f && f.scrollIntoView) f.scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 
+// ---------- Ucapan ulang tahun anggota (pop up portal anggota, diatur admin di menu Pengumuman) ----------
+const ULTAH_DEF = {aktif:true, foto:true, tema:'emas', judul:'Selamat Ulang Tahun, {namaDepan}! 🎂',
+  isi:'Segenap pengurus dan keluarga besar {koperasi} mengucapkan selamat ulang tahun yang ke-{umur}.\nSemoga selalu sehat, bahagia, panjang umur, dan sukses dalam setiap langkah.\nTerima kasih atas kebersamaan Anda bersama koperasi kita. 🎉',
+  pengirim:'Pengurus {koperasi}'};
+const ULTAH_TEMA = {emas:['#f59e0b','#ef4444'], biru:['#2563eb','#06b6d4'], pink:['#ec4899','#f97316'], hijau:['#059669','#84cc16'], ungu:['#7c3aed','#ec4899']};
+function ultahCfg(){ return Object.assign({}, ULTAH_DEF, DB.get('ultahCfg', {}) || {}); }
+function renderUltahCfg(){
+  if (!document.getElementById('ugJudul')) return; const c = ultahCfg();
+  document.getElementById('ugAktif').checked = !!c.aktif; document.getElementById('ugJudul').value = c.judul; document.getElementById('ugIsi').value = c.isi;
+  document.getElementById('ugPengirim').value = c.pengirim; document.getElementById('ugTema').value = c.tema; document.getElementById('ugFoto').checked = !!c.foto;
+  const hi = ultahHariIniList(); const el = document.getElementById('ugHariIni');
+  if (el) el.innerHTML = hi.length ? '🎂 Hari ini berulang tahun: <b>' + hi.map(a => esc(a.nama)).join(', ') + '</b>' : 'Tidak ada anggota yang berulang tahun hari ini.';
+}
+function simpanUltahCfg(){
+  const c = {aktif: document.getElementById('ugAktif').checked, foto: document.getElementById('ugFoto').checked, tema: $g('ugTema') || 'emas', judul: ($g('ugJudul') || '').trim(), isi: ($g('ugIsi') || '').trim(), pengirim: ($g('ugPengirim') || '').trim()};
+  if (!c.judul || !c.isi){ alert('Judul dan isi ucapan wajib diisi.'); return; }
+  DB.set('ultahCfg', c); toast('✅ Ucapan ulang tahun tersimpan');
+}
+function resetUltahCfg(){ if (!confirm('Kembalikan ucapan ulang tahun ke teks bawaan?')) return; DB.set('ultahCfg', Object.assign({}, ULTAH_DEF)); renderUltahCfg(); toast('Ucapan dikembalikan ke bawaan'); }
+function _ultahMD(a){ const q = String(a.tglLahir || '').split('-'); if (q.length < 3) return null; let m = +q[1], d = +q[2]; const y = new Date().getFullYear(); if (m === 2 && d === 29 && !((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0)) d = 28; return {m, d}; }
+function _ultahHariIni(a){ const md = _ultahMD(a), n = new Date(); return !!md && md.m === n.getMonth() + 1 && md.d === n.getDate(); }
+function ultahHariIniList(){ return DB.load('anggota').filter(a => a.tglLahir && (a.status === undefined || a.status === 'aktif' || a.status === 'Aktif') && _ultahHariIni(a)); }
+function _ultahUmur(a){ const q = String(a.tglLahir).split('-'); return new Date().getFullYear() - (+q[0]); }
+function _ultahIsi(txt, a){
+  const st = DB.get('pengaturan', {}) || {}, kop = st.nama || 'KOPKARIN', depan = String(a.nama || '').trim().split(/\s+/)[0] || a.nama || '';
+  return String(txt || '').replace(/\{namaDepan\}/g, depan).replace(/\{nama\}/g, a.nama || '').replace(/\{umur\}/g, _ultahUmur(a)).replace(/\{koperasi\}/g, kop);
+}
+function ultahPopupJikaHariIni(a){
+  const c = ultahCfg(); if (!c.aktif || !a || !a.tglLahir || !_ultahHariIni(a)) return;
+  const key = 'kop_ultah_' + a.id; let last = ''; try { last = localStorage.getItem(key) || ''; } catch(e){}
+  if (last === todayStr()) return;
+  tampilUltahPopup(a, c); try { localStorage.setItem(key, todayStr()); } catch(e){}
+}
+function pratinjauUltah(){
+  const c = {aktif: true, foto: document.getElementById('ugFoto').checked, tema: $g('ugTema') || 'emas', judul: $g('ugJudul') || ULTAH_DEF.judul, isi: $g('ugIsi') || ULTAH_DEF.isi, pengirim: $g('ugPengirim')};
+  const l = DB.load('anggota'), a = ultahHariIniList()[0] || l.find(x => x.foto && x.tglLahir) || l.find(x => x.tglLahir) || l[0];
+  if (!a){ alert('Belum ada data anggota untuk pratinjau.'); return; }
+  tampilUltahPopup(a, c, true);
+}
+function tampilUltahPopup(a, c, preview){
+  const old = document.getElementById('ultahOverlay'); if (old) old.remove();
+  if (!document.getElementById('ultahCss')){ const st = document.createElement('style'); st.id = 'ultahCss'; st.textContent =
+    '#ultahOverlay{position:fixed;inset:0;z-index:20000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(10,20,40,.72);backdrop-filter:blur(4px);animation:ugFade .35s ease}'
+  + '#ultahOverlay .ug-card{position:relative;width:100%;max-width:400px;max-height:92vh;overflow:auto;background:#fff;border-radius:26px;box-shadow:0 25px 70px rgba(0,0,0,.45);text-align:center;animation:ugPop .55s cubic-bezier(.2,1.3,.4,1)}'
+  + '#ultahOverlay .ug-head{height:130px;border-radius:26px 26px 0 0;position:relative;overflow:hidden}'
+  + '#ultahOverlay .ug-head:before,#ultahOverlay .ug-head:after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.16)}'
+  + '#ultahOverlay .ug-head:before{width:180px;height:180px;left:-50px;top:-80px}#ultahOverlay .ug-head:after{width:140px;height:140px;right:-30px;top:-30px}'
+  + '#ultahOverlay .ug-emoji{position:absolute;top:14px;left:0;right:0;font-size:26px;letter-spacing:10px;opacity:.95}'
+  + '#ultahOverlay .ug-photo{width:128px;height:128px;border-radius:50%;margin:-64px auto 0;position:relative;padding:5px;animation:ugGlow 2.4s ease-in-out infinite}'
+  + '#ultahOverlay .ug-photo>div,#ultahOverlay .ug-photo img{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#fff;display:flex;align-items:center;justify-content:center;font-size:48px;font-weight:800;color:#fff}'
+  + '#ultahOverlay .ug-crown{position:absolute;top:-30px;left:50%;transform:translateX(-50%) rotate(-8deg);font-size:34px}'
+  + '#ultahOverlay .ug-body{padding:14px 24px 24px}#ultahOverlay h3{font-size:21px;font-weight:800;color:#0f172a;margin:10px 0 6px;line-height:1.25}'
+  + '#ultahOverlay .ug-name{font-weight:700;font-size:15px;margin-bottom:2px}#ultahOverlay .ug-age{display:inline-block;color:#fff;font-weight:700;font-size:12px;padding:3px 12px;border-radius:99px;margin:6px 0 10px}'
+  + '#ultahOverlay .ug-msg{font-size:13.5px;line-height:1.65;color:#475569;margin-bottom:12px}#ultahOverlay .ug-from{font-size:12.5px;color:#64748b;font-style:italic;margin-bottom:16px}'
+  + '#ultahOverlay .ug-btn{border:0;color:#fff;font-weight:700;padding:11px 28px;border-radius:99px;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.25)}'
+  + '#ultahOverlay .ug-x{position:absolute;top:10px;right:12px;z-index:3;border:0;width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.28);color:#fff;font-size:16px;line-height:1}'
+  + '.ug-conf{position:fixed;top:-20px;width:9px;height:14px;z-index:20001;pointer-events:none;opacity:.95;animation:ugFall linear forwards}'
+  + '@keyframes ugFade{from{opacity:0}to{opacity:1}}@keyframes ugPop{from{opacity:0;transform:scale(.7) translateY(30px)}to{opacity:1;transform:none}}'
+  + '@keyframes ugGlow{0%,100%{box-shadow:0 0 0 0 rgba(251,191,36,.55),0 8px 22px rgba(0,0,0,.25)}50%{box-shadow:0 0 0 12px rgba(251,191,36,0),0 8px 22px rgba(0,0,0,.25)}}'
+  + '@keyframes ugFall{to{transform:translateY(110vh) rotate(720deg)}}@media (prefers-reduced-motion:reduce){#ultahOverlay *,.ug-conf{animation:none!important}.ug-conf{display:none}}';
+    document.head.appendChild(st); }
+  const th = ULTAH_TEMA[c.tema] || ULTAH_TEMA.emas, grad = 'linear-gradient(135deg,' + th[0] + ',' + th[1] + ')';
+  const foto = (c.foto && a.foto) ? '<img src="' + a.foto + '" alt="">' : '<div style="background:' + grad + '">' + esc(String(a.nama || '?').charAt(0).toUpperCase()) + '</div>';
+  const pesan = esc(_ultahIsi(c.isi, a)).replace(/\n/g, '<br>'), judul = esc(_ultahIsi(c.judul, a)), kirim = esc(_ultahIsi(c.pengirim, a));
+  const ov = document.createElement('div'); ov.id = 'ultahOverlay';
+  ov.innerHTML = '<div class="ug-card" role="dialog" aria-modal="true"><button class="ug-x" type="button" aria-label="Tutup" onclick="tutupUltah()">×</button>'
+    + '<div class="ug-head" style="background:' + grad + '"><div class="ug-emoji">🎈🎁🎉🎈</div></div>'
+    + '<div class="ug-photo" style="background:' + grad + '"><span class="ug-crown">👑</span>' + foto + '</div>'
+    + '<div class="ug-body"><h3>' + judul + '</h3><div class="ug-name" style="color:' + th[0] + '">' + esc(a.nama || '') + '</div>'
+    + '<span class="ug-age" style="background:' + grad + '">🎂 Usia ke-' + _ultahUmur(a) + ' tahun</span>'
+    + '<div class="ug-msg">' + pesan + '</div>' + (kirim ? '<div class="ug-from">— ' + kirim + '</div>' : '')
+    + '<button class="ug-btn" type="button" style="background:' + grad + '" onclick="tutupUltah()">Terima Kasih 🎉</button></div></div>';
+  ov.addEventListener('click', e => { if (e.target === ov) tutupUltah(); });
+  document.body.appendChild(ov);
+  const cols = ['#f59e0b','#ef4444','#3b82f6','#10b981','#ec4899','#8b5cf6','#facc15'];
+  for (let i = 0; i < 70; i++){ const d = document.createElement('i'); d.className = 'ug-conf'; d.style.left = Math.random() * 100 + 'vw'; d.style.background = cols[i % cols.length]; d.style.animationDuration = (3 + Math.random() * 3.5) + 's'; d.style.animationDelay = (Math.random() * 1.8) + 's'; d.style.borderRadius = (i % 3 === 0 ? '50%' : '2px'); document.body.appendChild(d); setTimeout(() => d.remove(), 9000); }
+}
+function tutupUltah(){ const o = document.getElementById('ultahOverlay'); if (o) o.remove(); document.querySelectorAll('.ug-conf').forEach(x => x.remove()); }
+
 // ---------- Payroll: rincian per jenis potongan ----------
 const PJ = [['usp','Pinjaman USP','USP'],['emg','Pinjaman EMG','EMG'],['lain','Pinjaman Lain2','Lain-lain'],['kasbon','Pinjaman Kasbon','Kasbon'],['konsum','Pinjaman Barang','Konsumsi']];
 function payrollData(){
@@ -6598,7 +6695,7 @@ renderMemberHome = function(a){ _rmh(a); renderMemberPengumuman(); };
 // ---------- wiring ----------
 pageTitles.aruskas = 'Arus Kas Buku Besar'; pageTitles.pengumuman = 'Pengumuman';
 const _gp = goPage;
-goPage = function(p, n){ _gp(p, n); if (p === 'aruskas') renderArusKas(); if (p === 'pengumuman') renderPengumuman(); if (p === 'angsuran') renderAngsuran(); };
+goPage = function(p, n){ _gp(p, n); if (p === 'aruskas') renderArusKas(); if (p === 'pengumuman'){ renderPengumuman(); try { renderUltahCfg(); } catch(e){} } if (p === 'angsuran') renderAngsuran(); };
 const _ld = loadDashboard;
 loadDashboard = function(){ _ld(); renderDashDana(); };
 (function wireAddon(){
@@ -7018,7 +7115,7 @@ function refreshMemberPortal(){
 async function pollNotif(){
   if (!currentUser || currentUser.type !== 'anggota' || document.hidden) return;
   const before = notifUnreadCount();
-  await Promise.all(['notif', 'pengumuman'].map(k => SYNC.pull(k)));
+  await Promise.all(['notif', 'pengumuman', 'ultahCfg'].map(k => SYNC.pull(k)));
   if (notifUnreadCount() > before){ await Promise.all(['anggota', 'mutasi', 'pinjaman', 'angsuran'].map(k => SYNC.pull(k))); refreshMemberPortal(); }
   renderNotifBell(true);
 }
