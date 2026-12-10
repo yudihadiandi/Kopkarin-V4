@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.84', APP_BUILD = '2026-12-09';
+const APP_VERSION = '6.85', APP_BUILD = '2026-12-10';
 const APP_CHANGELOG = [
+  ['6.85', '2026-12-10', 'Portal anggota: anggota dapat mengedit profilnya sendiri (kontak, alamat, data pribadi, ahli waris, bank/NPWP/BPJS, foto) lewat tombol Edit Profil; admin mengaktifkan/menonaktifkan fitur dan memilih field yang boleh diubah di Pengaturan > Edit Profil oleh Anggota; nama, NIK, NIP, dan data kepegawaian tetap hanya bisa diubah pengurus; validasi isian, data terbaru ditarik sebelum menyimpan, dan perubahan dicatat di log'],
   ['6.84', '2026-12-09', 'Portal anggota: pop up ucapan ulang tahun (foto anggota, nama, usia, ucapan, konfeti) tampil otomatis sekali per hari pada hari ulang tahun anggota; judul, isi, penutup, tema warna, dan tampilan foto diatur admin di menu Pengumuman > Ucapan Ulang Tahun Anggota (penanda {nama}, {namaDepan}, {umur}, {koperasi}) dengan tombol Pratinjau'],
   ['6.83', '2026-12-09', 'Portal anggota: menu Simulasi Pinjaman mengikuti konsep yang dipilih admin (INDEX PAW atau Suku Bunga/Jasa per jenis pinjaman): cicilan per bulan, total jasa, total bayar, jadwal angsuran perkiraan, perbandingan tenor, cek batas maksimal pinjaman, dan tombol Ajukan dengan Angka Ini'],
   ['6.82', '2026-12-09', 'Menu Pinjaman: Pulihkan Pinjaman Tertutup — menampilkan pinjaman lunas/direhab yang ditutup oleh sistem (rehab otomatis, import/sinkron histori, hitung ulang sisa dari tanggal, rekonsiliasi, rehab saat pencairan), menandai yang berbeda jenis dengan pinjaman baru, lalu memulihkannya menjadi aktif dengan sisa tenor yang diisi, melepas tautan rehab, dan membuka kembali tagihan histori; tombol pulihkan juga ada per baris di Riwayat Pinjaman'],
@@ -406,8 +407,8 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.84 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.84">
+<title>KOPKARIN v6.85 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.85">
 <!-- KOPKARIN v6.52 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -2046,7 +2047,16 @@ window.temaReset=function(){ temaPick('slate'); info('Pratinjau warna bawaan Sla
           </div>
         </div>
       </div>
-    </div>
+          <div class="panel mt-3">
+        <div class="panel-head"><h6><i class="bi bi-person-lines-fill me-1"></i> Edit Profil oleh Anggota (Portal Anggota)</h6>
+          <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="peAktif" checked><label class="form-check-label small" for="peAktif">Aktif</label></div></div>
+        <div class="panel-body">
+          <div class="alert alert-info py-2 mb-3" style="font-size:12px"><i class="bi bi-info-circle me-1"></i> Bila <b>aktif</b>, anggota dapat mengubah sendiri data profil yang Anda centang di bawah (tombol <b>Edit Profil</b> di menu Profil portal anggota). Bila <b>nonaktif</b>, semua perubahan profil/foto oleh anggota ditutup. Nama, NIK, NIP, departemen, jabatan, status karyawan, dan tanggal masuk <b>selalu hanya bisa diubah pengurus</b>. Setiap perubahan oleh anggota dicatat di log. Klik <b>Simpan Pengaturan</b> setelah mengubah.</div>
+          <div id="peFieldList" class="row g-3"></div>
+          <div class="d-flex gap-2 mt-3 flex-wrap"><button class="btn btn-sm btn-primary-c" onclick="simpanProfilEditCfg()"><i class="bi bi-save"></i> Simpan Pengaturan</button><button class="btn btn-sm btn-outline-secondary" onclick="peCentang(true)">Centang semua</button><button class="btn btn-sm btn-outline-secondary" onclick="peCentang(false)">Kosongkan</button></div>
+        </div>
+      </div>
+</div>
 
     <!-- CHAT ANGGOTA (OPSI A) -->
     <div class="section" id="sec-chat">
@@ -2096,8 +2106,8 @@ window.temaReset=function(){ temaPick('slate'); info('Pratinjau warna bawaan Sla
     <div class="d-flex justify-content-between align-items-start">
       <div class="d-flex gap-3 align-items-center">
         <div style="position:relative;flex:none">
-          <div class="avatar" id="mAvatar" style="cursor:pointer" title="Ganti foto profil" onclick="document.getElementById('mFotoFile').click()">B</div>
-          <button type="button" class="avatar-cam" title="Ganti foto profil" onclick="document.getElementById('mFotoFile').click()"><i class="bi bi-camera-fill"></i></button>
+          <div class="avatar" id="mAvatar" style="cursor:pointer" title="Ganti foto profil" onclick="pilihFotoProfil()">B</div>
+          <button type="button" class="avatar-cam" id="mAvatarCam" title="Ganti foto profil" onclick="pilihFotoProfil()"><i class="bi bi-camera-fill"></i></button>
           <input type="file" id="mFotoFile" accept="image/*" style="display:none" onchange="gantiFotoAnggota(event)">
         </div>
         <div><h5 id="mName">Nama</h5><div class="sub" id="mDept">Dept</div><div class="member-no" id="mNo">AGT-0000</div></div>
@@ -2215,7 +2225,8 @@ window.temaReset=function(){ temaPick('slate'); info('Pratinjau warna bawaan Sla
       <div class="panel overflow-hidden">
         <div id="mProfilWrap"></div>
         <div class="d-flex gap-2 px-3 pb-3 flex-wrap">
-          <button class="btn btn-outline-secondary flex-fill" onclick="document.getElementById('mFotoFile').click()"><i class="bi bi-camera me-1"></i> Ganti Foto Profil</button>
+          <button class="btn btn-primary-c flex-fill" id="mBtnEditProfil" onclick="openEditProfilAnggota()" style="display:none"><i class="bi bi-pencil-square me-1"></i> Edit Profil</button>
+          <button class="btn btn-outline-secondary flex-fill" id="mBtnFoto" onclick="pilihFotoProfil()"><i class="bi bi-camera me-1"></i> Ganti Foto Profil</button>
           <button class="btn btn-outline-warning flex-fill" onclick="openGantiPass()"><i class="bi bi-key me-1"></i> Ganti Password</button>
           <button class="btn btn-primary-c flex-fill" onclick="cetakKartu(currentUser.anggotaId)"><i class="bi bi-person-vcard me-1"></i> Cetak Kartu Anggota</button>
           <button class="btn btn-outline-primary flex-fill" onclick="cetakProfil(currentUser.anggotaId)"><i class="bi bi-printer me-1"></i> Cetak Profil</button>
@@ -5856,6 +5867,7 @@ async function gantiFotoAnggota(e){
 }
 function renderMemberProfil(a){
   document.getElementById('mProfilWrap').innerHTML = buildProfilHTML(a);
+  try { applyProfilEditUI(); } catch(e){}
 }
 
 // ============ KOPKARIN v4.1 ADDON: laporan, import, arus kas, pengumuman ============
@@ -6595,6 +6607,83 @@ function tampilUltahPopup(a, c, preview){
 }
 function tutupUltah(){ const o = document.getElementById('ultahOverlay'); if (o) o.remove(); document.querySelectorAll('.ug-conf').forEach(x => x.remove()); }
 
+// ---------- Edit profil oleh anggota (diaktifkan/dinonaktifkan admin di Pengaturan) ----------
+const PE_GROUPS = [
+  {t:'Kontak & Alamat', f:[['hp','No. HP / WA','tel'],['email','Alamat E-mail','email'],['alamat','Alamat (KTP)','textarea'],['domisili','Domisili','textarea'],['daruratNama','Nama Kontak Darurat','text'],['daruratHp','No. HP Kontak Darurat','tel']]},
+  {t:'Data Pribadi', f:[['tempatLahir','Tempat Lahir','text'],['tglLahir','Tanggal Lahir','date'],['agama','Agama','select:angAgama'],['statusNikah','Status Pernikahan','select:angNikah'],['golDarah','Golongan Darah','select:angGolDarah'],['pendidikan','Pendidikan Terakhir','select:angPendidikan']]},
+  {t:'Bank, Pajak & BPJS', f:[['bank','Bank','text'],['rek','No. Rekening','text'],['npwp','NPWP','text'],['bpjsTk','BPJS Ketenagakerjaan','text'],['bpjsKes','BPJS Kesehatan','text']]},
+  {t:'Ahli Waris', f:[['waris','Nama Ahli Waris','text'],['warisHub','Hubungan','text'],['warisHp','No. HP Ahli Waris','tel']]}
+];
+const PE_SENSITIF = ['tglLahir','bank','rek','npwp','bpjsTk','bpjsKes'];
+const PE_DEF = {aktif:true, fields:['foto','hp','email','alamat','domisili','daruratNama','daruratHp','tempatLahir','agama','statusNikah','golDarah','pendidikan','waris','warisHub','warisHp']};
+function profilEditCfg(){ const c = DB.get('profilEditCfg', null); return {aktif: c && c.aktif !== undefined ? !!c.aktif : PE_DEF.aktif, fields: (c && Array.isArray(c.fields)) ? c.fields : PE_DEF.fields.slice()}; }
+function profilEditAllowed(k){ const c = profilEditCfg(); return !!c.aktif && c.fields.includes(k); }
+function profilEditAnyField(){ const c = profilEditCfg(); return !!c.aktif && PE_GROUPS.some(g => g.f.some(f => c.fields.includes(f[0]))); }
+function renderProfilEditCfg(){
+  const box = document.getElementById('peFieldList'); if (!box) return; const c = profilEditCfg();
+  document.getElementById('peAktif').checked = !!c.aktif;
+  const chk = (k, l) => '<div class="col-6 col-md-4"><div class="form-check"><input class="form-check-input pe-cb" type="checkbox" value="'+k+'" id="pe-'+k+'" '+(c.fields.includes(k) ? 'checked' : '')+'><label class="form-check-label small" for="pe-'+k+'">'+esc(l)+(PE_SENSITIF.includes(k) ? ' <span class="text-danger" title="Data sensitif">●</span>' : '')+'</label></div></div>';
+  box.innerHTML = '<div class="col-12"><div class="fw-semibold small mb-1">Foto</div><div class="row g-1">'+chk('foto','Foto profil')+'</div></div>'
+    + PE_GROUPS.map(g => '<div class="col-12"><div class="fw-semibold small mb-1">'+esc(g.t)+'</div><div class="row g-1">'+g.f.map(f => chk(f[0], f[1])).join('')+'</div></div>').join('')
+    + '<div class="col-12 small text-muted"><span class="text-danger">●</span> = data sensitif (memengaruhi ulang tahun, rekening/pembayaran, atau identitas pajak/BPJS) — centang hanya bila diperlukan.</div>';
+}
+function peCentang(v){ document.querySelectorAll('.pe-cb').forEach(c => { c.checked = v; }); }
+function simpanProfilEditCfg(){
+  DB.set('profilEditCfg', {aktif: document.getElementById('peAktif').checked, fields: Array.from(document.querySelectorAll('.pe-cb:checked')).map(c => c.value)});
+  toast('✅ Pengaturan edit profil anggota tersimpan');
+}
+function applyProfilEditUI(){
+  const foto = profilEditAllowed('foto'), edit = profilEditAnyField();
+  const sh = (id, on) => { const e = document.getElementById(id); if (e) e.style.display = on ? '' : 'none'; };
+  sh('mBtnEditProfil', edit); sh('mBtnFoto', foto); sh('mAvatarCam', foto);
+  const av = document.getElementById('mAvatar'); if (av){ av.style.cursor = foto ? 'pointer' : 'default'; av.title = foto ? 'Ganti foto profil' : ''; }
+}
+async function pilihFotoProfil(){
+  try { await SYNC.pull('profilEditCfg'); } catch(_){}
+  if (!profilEditAllowed('foto')){ alert('Perubahan foto profil sedang dinonaktifkan oleh pengurus.'); try { applyProfilEditUI(); } catch(_){} return; }
+  document.getElementById('mFotoFile').click();
+}
+async function openEditProfilAnggota(){
+  try { await Promise.all([SYNC.pull('profilEditCfg'), SYNC.pull('anggota')]); } catch(_){}
+  applyProfilEditUI();
+  if (!profilEditAnyField()){ alert('Edit profil sedang dinonaktifkan oleh pengurus.'); return; }
+  const a = DB.load('anggota').find(x => x.id == currentUser.anggotaId); if (!a){ alert('Data anggota tidak ditemukan.'); return; }
+  const cfg = profilEditCfg();
+  if (!document.getElementById('modalEditProfil')) document.body.insertAdjacentHTML('beforeend','<div class="modal fade" id="modalEditProfil" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h6 class="modal-title"><i class="bi bi-pencil-square me-1"></i> Edit Profil Saya</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body" id="epBody"></div><div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary-c" onclick="simpanEditProfilAnggota()"><i class="bi bi-check2"></i> Simpan Perubahan</button></div></div></div></div>');
+  const optVal = o => o.value || (o.text.indexOf('Pilih') >= 0 ? '' : o.text);
+  const inp = (f, v) => {
+    const k = f[0], t = f[2], id = 'ep-' + k;
+    if (t.indexOf('select:') === 0){ const src = document.getElementById(t.split(':')[1]); const opts = src ? Array.from(src.options) : []; return '<select class="form-select" id="'+id+'">'+opts.map(o => '<option value="'+esc(optVal(o))+'"'+(optVal(o) === (v || '') ? ' selected' : '')+'>'+esc(o.text)+'</option>').join('')+'</select>'; }
+    if (t === 'textarea') return '<textarea class="form-control" id="'+id+'" rows="2" maxlength="300">'+esc(v || '')+'</textarea>';
+    return '<input class="form-control" id="'+id+'" type="'+t+'" value="'+esc(v || '')+'" maxlength="'+(t === 'date' ? 10 : 120)+'"'+(t === 'tel' ? ' inputmode="tel"' : '')+'>';
+  };
+  document.getElementById('epBody').innerHTML = '<div class="alert alert-info py-2" style="font-size:12px">Anda hanya dapat mengubah data yang diizinkan pengurus. Nama, NIK, NIP, jabatan, dan data kepegawaian diubah oleh pengurus.</div>'
+    + PE_GROUPS.map(g => { const fs = g.f.filter(f => cfg.fields.includes(f[0])); return fs.length ? '<div class="fw-semibold small text-uppercase text-muted mt-2 mb-1">'+esc(g.t)+'</div>' + fs.map(f => '<div class="mb-2"><label class="form-label small mb-1">'+esc(f[1])+'</label>'+inp(f, a[f[0]])+'</div>').join('') : ''; }).join('');
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEditProfil')).show();
+}
+async function simpanEditProfilAnggota(){
+  try { await Promise.all([SYNC.pull('profilEditCfg'), SYNC.pull('anggota')]); } catch(_){}
+  if (!profilEditAnyField()){ alert('Edit profil baru saja dinonaktifkan oleh pengurus.'); try { bootstrap.Modal.getInstance(document.getElementById('modalEditProfil')).hide(); } catch(_){} applyProfilEditUI(); return; }
+  const list = DB.load('anggota'), a = list.find(x => x.id == currentUser.anggotaId); if (!a){ alert('Data anggota tidak ditemukan.'); return; }
+  const cfg = profilEditCfg(), baru = {}, label = {};
+  PE_GROUPS.forEach(g => g.f.forEach(f => { if (cfg.fields.includes(f[0])){ const e = document.getElementById('ep-' + f[0]); if (e){ baru[f[0]] = (e.value || '').trim().replace(/\s+/g, ' '); label[f[0]] = f[1]; } } }));
+  const telOk = v => !v || (/^[+0-9][0-9 ()\-]{6,19}$/.test(v) && v.replace(/\D/g, '').length >= 8 && v.replace(/\D/g, '').length <= 15);
+  if ('email' in baru && baru.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(baru.email)){ alert('Format Alamat E-mail tidak valid.'); return; }
+  for (const k of ['hp','daruratHp','warisHp']){ if (k in baru && !telOk(baru[k])){ alert('Nomor telepon pada "' + label[k] + '" tidak valid (8–15 digit).'); return; } }
+  if ('tglLahir' in baru && baru.tglLahir && (baru.tglLahir > todayStr() || baru.tglLahir < '1900-01-01')){ alert('Tanggal lahir tidak valid.'); return; }
+  if ('tglLahir' in baru && baru.tglLahir && a.tglMasuk && a.tglMasuk < baru.tglLahir){ alert('Tanggal lahir tidak boleh setelah tanggal masuk kerja.'); return; }
+  for (const k of ['rek','npwp','bpjsTk','bpjsKes']){ if (k in baru && baru[k] && !/^[0-9A-Za-z .\-\/]{4,40}$/.test(baru[k])){ alert('Isian "' + label[k] + '" tidak valid.'); return; } }
+  const ubah = Object.keys(baru).filter(k => (a[k] || '') !== baru[k]);
+  if (!ubah.length){ bootstrap.Modal.getInstance(document.getElementById('modalEditProfil')).hide(); toast('Tidak ada perubahan.'); return; }
+  const rinci = ubah.map(k => PE_SENSITIF.includes(k) ? label[k] : label[k] + ': "' + (a[k] || '') + '" → "' + baru[k] + '"');
+  ubah.forEach(k => { a[k] = baru[k]; }); a.profilDiubahAnggota = todayStr();
+  try { DB.save('anggota', list); } catch(err){ alert('Perubahan gagal disimpan. Coba lagi.'); return; }
+  try { const lg = DB.load('logs') || []; lg.push({id: uid(), tanggal: todayStr(), user: currentUser.username, aksi: 'EDIT PROFIL OLEH ANGGOTA', detail: (a.nama || '') + ' • ' + rinci.join('; ')}); DB.save('logs', lg); } catch(e){}
+  bootstrap.Modal.getInstance(document.getElementById('modalEditProfil')).hide();
+  renderMemberHome(a); renderMemberProfil(a); toast('✅ Profil berhasil diperbarui.');
+}
+const _lpPE = loadPengaturan; loadPengaturan = function(){ _lpPE.apply(this, arguments); try { renderProfilEditCfg(); } catch(e){} };
+
 // ---------- Payroll: rincian per jenis potongan ----------
 const PJ = [['usp','Pinjaman USP','USP'],['emg','Pinjaman EMG','EMG'],['lain','Pinjaman Lain2','Lain-lain'],['kasbon','Pinjaman Kasbon','Kasbon'],['konsum','Pinjaman Barang','Konsumsi']];
 function payrollData(){
@@ -7111,11 +7200,12 @@ function refreshMemberPortal(){
   const a = DB.load('anggota').find(x => x.id === currentUser.anggotaId); if (!a) return;
   renderMemberHome(a); renderMemberProfil(a); renderMemberSimpanan(a); renderMemberPinjaman(a); renderMemberAngsuran(a);
   if (typeof renderMemberPengumuman === 'function') renderMemberPengumuman();
+  try { applyProfilEditUI(); } catch(e){}
 }
 async function pollNotif(){
   if (!currentUser || currentUser.type !== 'anggota' || document.hidden) return;
   const before = notifUnreadCount();
-  await Promise.all(['notif', 'pengumuman', 'ultahCfg'].map(k => SYNC.pull(k)));
+  await Promise.all(['notif', 'pengumuman', 'ultahCfg', 'profilEditCfg'].map(k => SYNC.pull(k)));
   if (notifUnreadCount() > before){ await Promise.all(['anggota', 'mutasi', 'pinjaman', 'angsuran'].map(k => SYNC.pull(k))); refreshMemberPortal(); }
   renderNotifBell(true);
 }
@@ -7620,6 +7710,8 @@ async function gantiFotoAnggota(e){
   if (!file) return;
   if (!/^image\//.test(file.type)){ alert('File harus berupa gambar (JPG/PNG).'); return; }
   if (file.size > 25 * 1024 * 1024){ alert('Ukuran foto maksimal 25 MB.'); return; }
+  try { await SYNC.pull('profilEditCfg'); } catch(_){}
+  if (!profilEditAllowed('foto')){ alert('Perubahan foto profil sedang dinonaktifkan oleh pengurus.'); try { applyProfilEditUI(); } catch(_){} return; }
   let data; try { data = await fotoKompres(file); } catch(err){ alert(err.message); return; }
   try { await SYNC.pull('anggota'); } catch(_){}
   const list = DB.load('anggota'), a = list.find(x => x.id == currentUser.anggotaId);   // == : id bisa angka/teks
