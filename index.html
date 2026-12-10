@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.85', APP_BUILD = '2026-12-10';
+const APP_VERSION = '6.86', APP_BUILD = '2026-12-10';
 const APP_CHANGELOG = [
+  ['6.86', '2026-12-10', 'Foto profil lebih jelas: resolusi simpan naik ke 360x480 (pas foto 3:4), tampilan foto di portal anggota dan profil diperbesar; panduan upload (pas foto latar satu warna biru) di portal anggota dan form admin; klik foto anggota di menu admin/profil/portal membuka tampilan besar dengan zoom (+/−, klik, Ctrl+scroll, unduh)'],
   ['6.85', '2026-12-10', 'Portal anggota: anggota dapat mengedit profilnya sendiri (kontak, alamat, data pribadi, ahli waris, bank/NPWP/BPJS, foto) lewat tombol Edit Profil; admin mengaktifkan/menonaktifkan fitur dan memilih field yang boleh diubah di Pengaturan > Edit Profil oleh Anggota; nama, NIK, NIP, dan data kepegawaian tetap hanya bisa diubah pengurus; validasi isian, data terbaru ditarik sebelum menyimpan, dan perubahan dicatat di log'],
   ['6.84', '2026-12-09', 'Portal anggota: pop up ucapan ulang tahun (foto anggota, nama, usia, ucapan, konfeti) tampil otomatis sekali per hari pada hari ulang tahun anggota; judul, isi, penutup, tema warna, dan tampilan foto diatur admin di menu Pengumuman > Ucapan Ulang Tahun Anggota (penanda {nama}, {namaDepan}, {umur}, {koperasi}) dengan tombol Pratinjau'],
   ['6.83', '2026-12-09', 'Portal anggota: menu Simulasi Pinjaman mengikuti konsep yang dipilih admin (INDEX PAW atau Suku Bunga/Jasa per jenis pinjaman): cicilan per bulan, total jasa, total bayar, jadwal angsuran perkiraan, perbandingan tenor, cek batas maksimal pinjaman, dan tombol Ajukan dengan Angka Ini'],
@@ -407,8 +408,8 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.85 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.85">
+<title>KOPKARIN v6.86 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.86">
 <!-- KOPKARIN v6.52 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1061,6 +1062,16 @@ window.temaReset=function(){ temaPick('slate'); info('Pratinjau warna bawaan Sla
 })();
 
 </script>
+<style id="fotoCss">
+.member-hero .avatar{width:124px!important;height:124px!important;font-size:50px!important}
+@media(min-width:768px){.member-hero .avatar{width:148px!important;height:148px!important}}
+.emp-hero .ph{width:96px;height:128px;border-radius:16px;font-size:38px}
+@media(max-width:575px){.emp-hero .ph{width:80px;height:107px;font-size:30px}}
+.emp-hero .ph img{object-position:center top}
+table .avatar-sm{width:44px;height:44px}
+#previewFoto{width:120px!important;height:160px!important;border-radius:14px!important;margin:0 auto}
+#previewFoto img{border-radius:14px!important;object-position:center top!important}
+</style>
 </head>
 <body>
 
@@ -2106,7 +2117,7 @@ window.temaReset=function(){ temaPick('slate'); info('Pratinjau warna bawaan Sla
     <div class="d-flex justify-content-between align-items-start">
       <div class="d-flex gap-3 align-items-center">
         <div style="position:relative;flex:none">
-          <div class="avatar" id="mAvatar" style="cursor:pointer" title="Ganti foto profil" onclick="pilihFotoProfil()">B</div>
+          <div class="avatar" id="mAvatar" style="cursor:pointer" title="Klik untuk memperbesar foto" onclick="avatarKlik()">B</div>
           <button type="button" class="avatar-cam" id="mAvatarCam" title="Ganti foto profil" onclick="pilihFotoProfil()"><i class="bi bi-camera-fill"></i></button>
           <input type="file" id="mFotoFile" accept="image/*" style="display:none" onchange="gantiFotoAnggota(event)">
         </div>
@@ -2224,6 +2235,7 @@ window.temaReset=function(){ temaPick('slate'); info('Pratinjau warna bawaan Sla
     <div class="msection" id="msec-profil" style="display:none">
       <div class="panel overflow-hidden">
         <div id="mProfilWrap"></div>
+        <div class="px-3 pb-2 small" id="mFotoHint" style="color:#1d4ed8"><i class="bi bi-info-circle me-1"></i> <b>Foto profil:</b> unggah <b>pas foto</b> dengan <b>latar satu warna biru</b>, wajah menghadap depan, kepala sampai bahu terlihat jelas. Klik foto untuk memperbesar.</div>
         <div class="d-flex gap-2 px-3 pb-3 flex-wrap">
           <button class="btn btn-primary-c flex-fill" id="mBtnEditProfil" onclick="openEditProfilAnggota()" style="display:none"><i class="bi bi-pencil-square me-1"></i> Edit Profil</button>
           <button class="btn btn-outline-secondary flex-fill" id="mBtnFoto" onclick="pilihFotoProfil()"><i class="bi bi-camera me-1"></i> Ganti Foto Profil</button>
@@ -2285,6 +2297,7 @@ window.temaReset=function(){ temaPick('slate'); info('Pratinjau warna bawaan Sla
           <div class="photo-upload-box" onclick="document.getElementById('angFotoFile').click()">
             <div id="previewFotoWrap"><div class="avatar-lg" id="previewFoto">?</div></div>
             <small class="text-muted mt-2 d-block"><i class="bi bi-camera"></i> Klik untuk upload foto</small>
+            <small class="d-block mt-1" style="color:#1d4ed8;font-size:11.5px"><i class="bi bi-info-circle"></i> Gunakan <b>pas foto (3:4)</b> dengan <b>latar satu warna biru</b>, wajah menghadap depan, kepala sampai bahu terlihat jelas.</small>
             <input type="file" id="angFotoFile" accept="image/*" style="display:none" onchange="previewFotoAnggota(event)">
           </div>
           <div class="alert alert-light border mt-3 mb-0 d-none d-lg-block" style="font-size:11.5px"><i class="bi bi-info-circle me-1"></i> Kolom bertanda <b class="text-danger">*</b> wajib diisi. Lengkapi data di setiap tab.</div>
@@ -2873,7 +2886,7 @@ function masaKerjaBulan(d){
 }
 function tglMasukOf(a){ return a.tglMasuk || a.tgl || ''; }
 function statusKarClass(s){ s = (s || '').toLowerCase(); return s.startsWith('tetap') ? 'tetap' : (s.startsWith('kontrak') ? 'kontrak' : 'lain'); }
-function avatarHTML(a, cls){ cls = cls || 'avatar-sm'; return '<div class="'+cls+'">' + (a.foto ? '<img src="'+a.foto+'" alt="">' : esc((a.nama || '?').charAt(0).toUpperCase())) + '</div>'; }
+function avatarHTML(a, cls){ cls = cls || 'avatar-sm'; const z = a.foto ? ' style="cursor:zoom-in" title="Klik untuk memperbesar foto" onclick="event.stopPropagation();zoomFotoAnggota(\''+String(a.id).replace(/[^0-9A-Za-z_-]/g,'')+'\')"' : ''; return '<div class="'+cls+'"'+z+'>' + (a.foto ? '<img src="'+a.foto+'" alt="">' : esc((a.nama || '?').charAt(0).toUpperCase())) + '</div>'; }
 // Format tanggal regional Indonesia: dd/mm/yyyy (ekspor) — impor menerima dd/mm/yyyy, dd-mm-yyyy, dd.mm.yyyy, yyyy-mm-dd, tanggal Excel
 function tglID(v){ const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : (v || ''); }
 function normDate(v){
@@ -3769,7 +3782,7 @@ function buildProfilHTML(a){
   const mk = tglMasukOf(a);
   const tags = [noAng(a) ? 'NIP ' + noAng(a) : '', a.statusKaryawan, a.status === 'aktif' ? 'Anggota Aktif' : 'Status: ' + a.status].filter(Boolean);
   const hu = hariMenujuUltah(a.tglLahir);
-  let h = '<div class="emp-hero"><div class="ph">' + (a.foto ? '<img src="'+a.foto+'" alt="">' : esc(a.nama.charAt(0).toUpperCase())) + '</div>'
+  let h = '<div class="emp-hero"><div class="ph"' + (a.foto ? ' style="cursor:zoom-in" title="Klik untuk memperbesar foto" onclick="zoomFotoAnggota(\''+String(a.id).replace(/[^0-9A-Za-z_-]/g,'')+'\')"' : '') + '>' + (a.foto ? '<img src="'+a.foto+'" alt="">' : esc(a.nama.charAt(0).toUpperCase())) + '</div>'
     + '<div style="position:relative;z-index:1;min-width:0"><h5>' + esc(a.nama) + '</h5><div class="role">' + esc([a.jabatan, a.dept].filter(Boolean).join(' • ') || '-') + '</div>'
     + '<div class="tags">' + tags.map(t => '<span>' + esc(t) + '</span>').join('') + '</div></div></div>';
   h += '<div class="emp-quick">'
@@ -6635,14 +6648,44 @@ function simpanProfilEditCfg(){
 function applyProfilEditUI(){
   const foto = profilEditAllowed('foto'), edit = profilEditAnyField();
   const sh = (id, on) => { const e = document.getElementById(id); if (e) e.style.display = on ? '' : 'none'; };
-  sh('mBtnEditProfil', edit); sh('mBtnFoto', foto); sh('mAvatarCam', foto);
+  sh('mBtnEditProfil', edit); sh('mBtnFoto', foto); sh('mAvatarCam', foto); sh('mFotoHint', foto);
   const av = document.getElementById('mAvatar'); if (av){ av.style.cursor = foto ? 'pointer' : 'default'; av.title = foto ? 'Ganti foto profil' : ''; }
 }
 async function pilihFotoProfil(){
   try { await SYNC.pull('profilEditCfg'); } catch(_){}
   if (!profilEditAllowed('foto')){ alert('Perubahan foto profil sedang dinonaktifkan oleh pengurus.'); try { applyProfilEditUI(); } catch(_){} return; }
-  document.getElementById('mFotoFile').click();
+  tampilPanduanFoto();
 }
+function avatarKlik(){
+  const a = DB.load('anggota').find(x => x.id == currentUser.anggotaId);
+  if (a && a.foto) zoomFotoAnggota(String(a.id)); else pilihFotoProfil();
+}
+function tampilPanduanFoto(){
+  if (!document.getElementById('modalFotoGuide')) document.body.insertAdjacentHTML('beforeend','<div class="modal fade" id="modalFotoGuide" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h6 class="modal-title"><i class="bi bi-camera me-1"></i> Panduan Foto Profil</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="d-flex gap-3 align-items-center mb-3"><div style="flex:0 0 96px;height:128px;border-radius:10px;background:linear-gradient(180deg,#1e5bd8,#1747ad);position:relative;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,.2)"><div style="position:absolute;left:50%;top:26px;transform:translateX(-50%);width:38px;height:46px;border-radius:50%;background:#f1c9a5"></div><div style="position:absolute;left:50%;bottom:-18px;transform:translateX(-50%);width:84px;height:62px;border-radius:42px 42px 0 0;background:#1f2937"></div><div style="position:absolute;left:0;right:0;bottom:3px;text-align:center;color:#fff;font-size:9px;opacity:.9">contoh</div></div><div class="small fw-semibold" style="color:#1d4ed8">Pas foto 3:4 dengan latar belakang <u>satu warna biru</u> polos.</div></div><ul class="small mb-0 ps-3"><li>Wajah menghadap lurus ke depan, kepala sampai bahu terlihat jelas dan berada di tengah.</li><li>Pencahayaan cukup, tidak buram, tanpa filter/efek.</li><li>Berpakaian rapi; tanpa kacamata hitam, topi, atau masker.</li><li>Foto sendiri saja (tidak bersama orang lain).</li><li>Format JPG/PNG. Foto akan dipotong otomatis ke rasio 3:4.</li></ul></div><div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary-c" onclick="bootstrap.Modal.getInstance(document.getElementById(\'modalFotoGuide\')).hide();document.getElementById(\'mFotoFile\').click()"><i class="bi bi-image me-1"></i> Pilih Foto</button></div></div></div></div>');
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalFotoGuide')).show();
+}
+// ---------- Zoom foto anggota (lightbox) ----------
+function zoomFotoAnggota(id){
+  const a = DB.load('anggota').find(x => String(x.id) === String(id)); if (!a || !a.foto) return;
+  zoomFoto(a.foto, (a.nama || '') + (noAng(a) ? ' • NIP ' + noAng(a) : ''));
+}
+function zoomFoto(src, caption){
+  const old = document.getElementById('fotoZoomOv'); if (old) old.remove();
+  const ov = document.createElement('div'); ov.id = 'fotoZoomOv';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:30000;background:rgba(8,15,30,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px';
+  ov.innerHTML = '<div style="color:#fff;font-weight:700;font-size:14px;margin-bottom:8px;text-align:center;max-width:90vw">'+esc(caption || '')+'</div>'
+    + '<div id="fzBox" style="overflow:auto;max-width:94vw;max-height:76vh;border-radius:12px;background:#0b1220;display:flex"><img id="fzImg" src="'+src+'" alt="" style="margin:auto;display:block;height:72vh;width:auto;max-width:none;cursor:zoom-in;transition:height .15s"></div>'
+    + '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;justify-content:center"><button type="button" class="btn btn-light btn-sm" onclick="fzStep(-1)"><i class="bi bi-zoom-out"></i></button><button type="button" class="btn btn-light btn-sm" id="fzLbl" onclick="fzSet(1)">100%</button><button type="button" class="btn btn-light btn-sm" onclick="fzStep(1)"><i class="bi bi-zoom-in"></i></button><a class="btn btn-outline-light btn-sm" href="'+src+'" download="foto-profil.jpg"><i class="bi bi-download"></i> Unduh</a><button type="button" class="btn btn-warning btn-sm fw-bold" onclick="fzClose()">Tutup ✕</button></div>';
+  ov.addEventListener('click', e => { if (e.target === ov) fzClose(); });
+  document.body.appendChild(ov); window._fz = 1;
+  document.getElementById('fzImg').addEventListener('click', () => fzSet(window._fz >= 2 ? 1 : 2.5));
+  document.getElementById('fzBox').addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey){ e.preventDefault(); fzStep(e.deltaY < 0 ? 1 : -1); } }, {passive: false});
+  document.addEventListener('keydown', fzKey);
+}
+function fzKey(e){ if (e.key === 'Escape') fzClose(); else if (e.key === '+' || e.key === '=') fzStep(1); else if (e.key === '-') fzStep(-1); }
+function fzSet(z){ window._fz = Math.max(1, Math.min(4, z)); const i = document.getElementById('fzImg'); if (!i) return; i.style.height = (72 * window._fz) + 'vh'; i.style.cursor = window._fz >= 2 ? 'zoom-out' : 'zoom-in'; const l = document.getElementById('fzLbl'); if (l) l.textContent = Math.round(window._fz * 100) + '%'; }
+function fzStep(d){ fzSet((window._fz || 1) + d * 0.5); }
+function fzClose(){ const o = document.getElementById('fotoZoomOv'); if (o) o.remove(); document.removeEventListener('keydown', fzKey); }
 async function openEditProfilAnggota(){
   try { await Promise.all([SYNC.pull('profilEditCfg'), SYNC.pull('anggota')]); } catch(_){}
   applyProfilEditUI();
@@ -7682,15 +7725,19 @@ function renderDashDana(){
 // FOTO PROFIL: kompres otomatis + penyimpanan aman
 // ============================================================
 function fotoKompres(src, S){
-  S = S || 320;
+  S = S || 480;   // pas foto 3:4 => 360x480 px (lebih tajam dari sebelumnya 240x320)
   return new Promise((ok, no) => {
     const go = url => { const img = new Image(); img.onerror = () => no(new Error('Gambar tidak dapat dibaca')); img.onload = () => {
-      const port = (typeof src !== 'string');
-      const cw = port ? Math.round(S * 0.75) : S, ch = S;
+      const fromFile = (typeof src !== 'string');
+      let cw, ch, sx = 0, sy = 0, sw = img.width, sh = img.height;
+      if (fromFile){
+        cw = Math.round(S * 0.75); ch = S; const ar = cw / ch;
+        if (sw / sh > ar){ sw = sh * ar; sx = (img.width - sw) / 2; } else { sh = sw / ar; sy = (img.height - sh) * .18; }
+      } else {   // foto yang sudah tersimpan: pertahankan rasio, hanya perkecil bila terlalu besar
+        const k = Math.min(1, S / img.height); cw = Math.round(img.width * k); ch = Math.round(img.height * k);
+      }
       const c = document.createElement('canvas'); c.width = cw; c.height = ch;
-      const ar = cw / ch; let sw = img.width, sh = img.height, sx = 0, sy = 0;
-      if (sw / sh > ar){ sw = sh * ar; sx = (img.width - sw) / 2; } else { sh = sw / ar; sy = (img.height - sh) * (port ? .18 : .5); }
-      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cw, ch); x.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch); ok(c.toDataURL('image/jpeg', 0.85)); }; img.src = url; };
+      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, cw, ch); x.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch); ok(c.toDataURL('image/jpeg', 0.84)); }; img.src = url; };
     if (typeof src === 'string') return go(src);
     const rd = new FileReader(); rd.onerror = () => no(new Error('Gagal membaca file')); rd.onload = ev => go(ev.target.result); rd.readAsDataURL(src);
   });
@@ -7724,7 +7771,7 @@ async function gantiFotoAnggota(e){
 async function fotoCompactAll(){
   const list = DB.load('anggota'); let n = 0;
   for (const a of list){
-    if (a.foto && a.foto.length > 90000){ try { a.foto = await fotoKompres(a.foto); n++; } catch(_){} }
+    if (a.foto && a.foto.length > 150000){ try { a.foto = await fotoKompres(a.foto, 480); n++; } catch(_){} }
   }
   if (n){ try { DB.save('anggota', list); console.log('Foto dikompres:', n); } catch(_){} }
 }
