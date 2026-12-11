@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.89', APP_BUILD = '2026-12-11';
+const APP_VERSION = '6.90', APP_BUILD = '2026-12-11';
 const APP_CHANGELOG = [
+['6.90', '2026-12-11', 'Log Aktivitas Login: tampil foto profil dan departemen; pamflet calon: foto diperkecil agar wajah tidak tertutup tulisan Coblos'],
 ['6.89', '2026-12-11', 'Pemilihan: jadwal dipisah menjadi masa kampanye dan pemungutan suara; perbaikan tombol lihat profil/pamflet calon, edit/hapus calon, dan kirim suara; surat suara tanpa cap waktu'],
   ['6.88', '2026-12-11', 'Pemilihan: tampilan profil calon di portal anggota berbentuk poster (foto besar, Coblos No., banner calon dan periode, kartu Visi, daftar Misi bernomor dengan ikon, slogan); visi/misi tetap diatur admin (format misi: Judul; uraian), ditambah isian periode jabatan, nama koperasi, dan slogan per pemilihan, serta tombol pratinjau tampilan calon di menu admin'],
   ['6.87', '2026-12-11', 'Pemilihan online Pengurus/Badan Pengawas: admin membuat pemilihan, mengatur calon (profil, visi, misi), jadwal, jumlah pilihan, membuka/menutup pemilihan dan mempublikasikan hasil (menu Pemilihan); anggota melihat profil calon dan memilih di tab Pemilihan portal anggota, satu kali dan tidak dapat dikoreksi, suara rahasia (catatan pemilih dipisah dari kotak suara); hasil tampil ke anggota setelah dipublikasikan'],
@@ -411,8 +412,8 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.89 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.89">
+<title>KOPKARIN v6.90 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.90">
 <!-- KOPKARIN v6.52 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1781,9 +1782,9 @@ table .avatar-sm{width:44px;height:44px}
             <div class="col-6 col-md-2"><label class="form-label">Sampai Tanggal</label><input type="date" class="form-control form-control-sm" id="rps-logs" onchange="renderLogs()"></div>
             <div class="col-6 col-md-2"><label class="form-label">Status</label><select class="form-select form-select-sm" id="rx-logs" onchange="renderLogs()"><option value="">Semua</option><option value="berhasil">Login berhasil</option><option value="gagal">Login gagal</option><option value="logout">Logout</option><option value="ubah-password">Ganti password</option></select></div>
             <div class="col-6 col-md-2"><label class="form-label">Jenis Pengguna</label><select class="form-select form-select-sm" id="lgTipe" onchange="renderLogs()"><option value="">Semua</option><option value="admin">Petugas</option><option value="anggota">Anggota</option></select></div>
-            <div class="col-12 col-md-4"><label class="form-label">Cari</label><input class="form-control form-control-sm" id="lgCari" oninput="renderLogs()" placeholder="Nama / username / role"></div>
+            <div class="col-12 col-md-4"><label class="form-label">Cari</label><input class="form-control form-control-sm" id="lgCari" oninput="renderLogs()" placeholder="Nama / username / role / departemen"></div>
           </div>
-          <div class="table-responsive"><table class="table table-hover-soft" style="min-width:820px"><thead><tr><th>Waktu</th><th>Username</th><th>Nama</th><th>Role</th><th>Status</th><th>Perangkat</th><th>Keterangan</th></tr></thead><tbody id="tblLogs"></tbody></table></div>
+          <div class="table-responsive"><table class="table table-hover-soft" style="min-width:980px"><thead><tr><th>Waktu</th><th>Username</th><th>Nama</th><th>Departemen</th><th>Role</th><th>Status</th><th>Perangkat</th><th>Keterangan</th></tr></thead><tbody id="tblLogs"></tbody></table></div>
           <div class="emp-meta" id="lgInfo"></div>
         </div>
       </div>
@@ -6979,7 +6980,7 @@ function pmPoster(eid, kid){
 #pmPosterOv .pmx{position:fixed;top:12px;right:14px;z-index:2;border:0;width:38px;height:38px;border-radius:50%;background:#fff;color:#0a2a6b;font-size:22px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .pmp{width:100%;max-width:440px;margin:0 auto;border-radius:22px;overflow:hidden;color:#0a2a6b;font-family:'Segoe UI',Roboto,Arial,sans-serif;background:linear-gradient(165deg,#0a3fb0 0%,#1b6dff 38%,#0b3a9e 72%,#082a73 100%);box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .pmp-photo{position:relative;height:410px;background:radial-gradient(circle at 38% 30%,#6db6ff 0%,#2a79ff 38%,transparent 70%)}
-.pmp-photo img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:center top;-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)}
+.pmp-photo img{position:absolute;left:8px;bottom:0;width:calc(100% - 176px);height:90%;border-radius:18px 18px 0 0;object-fit:cover;object-position:center top;-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)}
 .pmp-ph0{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:800;color:rgba(255,255,255,.55)}
 .pmp-name{position:absolute;left:14px;bottom:26px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6);max-width:55%}
 .pmp-name b{display:block;font-size:17px;line-height:1.2}.pmp-name small{font-size:11.5px;opacity:.92}
@@ -7001,7 +7002,7 @@ function pmPoster(eid, kid){
 .pmp-mi .pmp-ico{flex:0 0 44px;font-size:28px;padding-right:10px;border-right-width:2px}
 .pmp-mi b{display:block;font-size:13.5px;line-height:1.3}.pmp-mi span{display:block;font-size:12px;line-height:1.4;font-weight:500;margin-top:2px}
 .pmp-foot{padding:16px 16px 20px;text-align:center;color:#fff;font-family:'Brush Script MT','Segoe Script','Snell Roundhand',cursive;font-style:italic;font-weight:700;font-size:24px;line-height:1.25;background:linear-gradient(180deg,#0d3b95,#071f5c);border-top:4px solid #f5b800}
-@media(max-width:400px){.pmp-photo{height:360px}.pmp-coblos{width:130px;top:64px}.pmp-cs{font-size:36px}.pmp-num{font-size:54px}.pmp-banner .t1{font-size:21px}}`; document.head.appendChild(c); }
+@media(max-width:400px){.pmp-photo{height:360px}.pmp-photo img{width:calc(100% - 152px)}.pmp-coblos{width:130px;top:64px}.pmp-cs{font-size:36px}.pmp-num{font-size:54px}.pmp-banner .t1{font-size:21px}}`; document.head.appendChild(c); }
   const old = document.getElementById('pmPosterOv'); if (old) old.remove();
   const num = String(k.no).padStart(2, '0'), jenisU = String(e.jenis || '').replace(/ Koperasi$/i, '').toUpperCase(), lembaga = e.lembaga || st.nama || '', slogan = e.slogan || 'Bersama Kita Wujudkan Koperasi yang Lebih Baik';
   const misi = pmMisiItems(k.misi);
@@ -7595,19 +7596,27 @@ const LOG_LBL = {berhasil:'Login berhasil', gagal:'Login gagal', logout:'Logout'
 const LOG_CLS = {berhasil:'active', gagal:'inactive', logout:'info', 'ubah-password':'pending'};
 const _localDay = iso => { const t = new Date(iso); return t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate()); };
 const _fmtDT = iso => new Date(iso).toLocaleString('id-ID', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false});
+function logInfoMap(){
+  const A = DB.load('anggota') || [], byId = new Map(A.map(a => [String(a.id), a])), byNip = new Map(A.map(a => [String(noAng(a) || '').toLowerCase(), a]));
+  const U = new Map((DB.load('users') || []).map(u => [String(u.username || '').toLowerCase(), u]));
+  return l => { const k = String(l.username || '').toLowerCase(), u = U.get(k); return (u && u.anggotaId && byId.get(String(u.anggotaId))) || ((!u || u.type === 'anggota') && byNip.get(k)) || {}; };
+}
 function logRows(d, s){
   const st = $g('rx-logs'), tp = $g('lgTipe'), q = ($g('lgCari') || '').toLowerCase().trim();
-  return DB.load('log_login').filter(l => inP(_localDay(l.tgl), d, s) && (!st || l.status === st) && (!tp || l.type === tp) && (!q || [l.username, l.nama, l.role].join(' ').toLowerCase().includes(q))).sort((a,b) => b.tgl.localeCompare(a.tgl));
+  const info = logInfoMap();
+  return DB.load('log_login').filter(l => inP(_localDay(l.tgl), d, s) && (!st || l.status === st) && (!tp || l.type === tp) && (!q || [l.username, l.nama, l.role, info(l).dept].join(' ').toLowerCase().includes(q))).sort((a,b) => b.tgl.localeCompare(a.tgl));
 }
-REP.logs = (d, s) => ({title:'Laporan Log Aktivitas Login', file:'log-login', head:['Waktu','Username','Nama','Role','Status','Perangkat','Keterangan'],
-  rows: logRows(d, s).map(l => [_fmtDT(l.tgl), l.username, l.nama || '-', l.role || '-', LOG_LBL[l.status] || l.status, l.perangkat || '-', l.alasan || ''])});
+REP.logs = (d, s) => ({title:'Laporan Log Aktivitas Login', file:'log-login', head:['Waktu','Username','Nama','Departemen','Role','Status','Perangkat','Keterangan'],
+  rows: logRows(d, s).map((l, i, arr) => [_fmtDT(l.tgl), l.username, l.nama || '-', (arr.info || (arr.info = logInfoMap()))(l).dept || '-', l.role || '-', LOG_LBL[l.status] || l.status, l.perangkat || '-', l.alasan || ''])});
 function renderLogs(){
   const tb = document.getElementById('tblLogs'); if (!tb) return;
   const all = DB.load('log_login'), today = _localDay(new Date().toISOString()), tl = all.filter(l => _localDay(l.tgl) === today);
   const box = (c, i, n, t) => '<div class="col-6 col-md-3"><div class="stat-card ' + c + '"><div class="ico-float"><i class="bi ' + i + '"></i></div><div class="lbl">' + t + '</div><div class="val">' + n + '</div></div></div>';
   document.getElementById('lgStats').innerHTML = box('green', 'bi-box-arrow-in-right', tl.filter(l => l.status === 'berhasil').length, 'Login berhasil hari ini') + box('violet', 'bi-people', new Set(tl.filter(l => l.status === 'berhasil').map(l => l.username)).size, 'Pengguna aktif hari ini') + box('red', 'bi-shield-exclamation', tl.filter(l => l.status === 'gagal').length, 'Login gagal hari ini') + box('teal', 'bi-journal-text', all.length, 'Total catatan log');
-  const rows = logRows($g('rpd-logs'), $g('rps-logs')), shown = rows.slice(0, 500);
-  tb.innerHTML = shown.length ? shown.map(l => '<tr><td style="white-space:nowrap">' + _fmtDT(l.tgl) + '</td><td><code style="font-size:12px">' + esc(l.username) + '</code></td><td class="fw-semibold">' + esc(l.nama || '-') + '</td><td>' + esc(l.role || '-') + '<div class="emp-meta">' + (l.type === 'anggota' ? 'Anggota' : (l.type === 'admin' ? 'Petugas' : '-')) + '</div></td><td><span class="badge-soft ' + (LOG_CLS[l.status] || 'info') + '">' + esc(LOG_LBL[l.status] || l.status) + '</span></td><td>' + esc(l.perangkat || '-') + '</td><td>' + esc(l.alasan || '') + '</td></tr>').join('') : '<tr><td colspan="7" class="text-center text-muted py-4">Belum ada catatan log</td></tr>';
+  const rows = logRows($g('rpd-logs'), $g('rps-logs')), shown = rows.slice(0, 500), info = logInfoMap();
+  const foto = l => { const a = info(l), st = 'width:38px;height:38px;border-radius:50%;flex:0 0 38px;';
+    return a.foto ? '<img src="' + a.foto + '" alt="" loading="lazy" onclick="zoomFotoAnggota(\'' + String(a.id).replace(/[^0-9A-Za-z_-]/g,'') + '\')" style="' + st + 'object-fit:cover;object-position:center top;cursor:zoom-in">' : '<span style="' + st + 'display:inline-flex;align-items:center;justify-content:center;background:#e2e8f0;color:#64748b;font-weight:700">' + esc(String(l.nama || l.username || '?').charAt(0).toUpperCase()) + '</span>'; };
+  tb.innerHTML = shown.length ? shown.map(l => '<tr><td style="white-space:nowrap">' + _fmtDT(l.tgl) + '</td><td><code style="font-size:12px">' + esc(l.username) + '</code></td><td class="fw-semibold"><div class="d-flex align-items-center gap-2">' + foto(l) + '<span>' + esc(l.nama || '-') + '</span></div></td><td>' + esc(info(l).dept || '-') + '</td><td>' + esc(l.role || '-') + '<div class="emp-meta">' + (l.type === 'anggota' ? 'Anggota' : (l.type === 'admin' ? 'Petugas' : '-')) + '</div></td><td><span class="badge-soft ' + (LOG_CLS[l.status] || 'info') + '">' + esc(LOG_LBL[l.status] || l.status) + '</span></td><td>' + esc(l.perangkat || '-') + '</td><td>' + esc(l.alasan || '') + '</td></tr>').join('') : '<tr><td colspan="8" class="text-center text-muted py-4">Belum ada catatan log</td></tr>';
   document.getElementById('lgInfo').textContent = rows.length > 500 ? 'Menampilkan 500 terbaru dari ' + rows.length + ' catatan (gunakan filter / ekspor untuk data lengkap).' : rows.length + ' catatan.';
   const bc = document.getElementById('btnClearLog'); if (bc) bc.style.display = isSuperAdmin() ? '' : 'none';
 }
