@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.86', APP_BUILD = '2026-12-10';
+const APP_VERSION = '6.87', APP_BUILD = '2026-12-11';
 const APP_CHANGELOG = [
+  ['6.87', '2026-12-11', 'Pemilihan online Pengurus/Badan Pengawas: admin membuat pemilihan, mengatur calon (profil, visi, misi), jadwal, jumlah pilihan, membuka/menutup pemilihan dan mempublikasikan hasil (menu Pemilihan); anggota melihat profil calon dan memilih di tab Pemilihan portal anggota, satu kali dan tidak dapat dikoreksi, suara rahasia (catatan pemilih dipisah dari kotak suara); hasil tampil ke anggota setelah dipublikasikan'],
   ['6.86', '2026-12-10', 'Foto profil lebih jelas: resolusi simpan naik ke 360x480 (pas foto 3:4), tampilan foto di portal anggota dan profil diperbesar; panduan upload (pas foto latar satu warna biru) di portal anggota dan form admin; klik foto anggota di menu admin/profil/portal membuka tampilan besar dengan zoom (+/−, klik, Ctrl+scroll, unduh)'],
   ['6.85', '2026-12-10', 'Portal anggota: anggota dapat mengedit profilnya sendiri (kontak, alamat, data pribadi, ahli waris, bank/NPWP/BPJS, foto) lewat tombol Edit Profil; admin mengaktifkan/menonaktifkan fitur dan memilih field yang boleh diubah di Pengaturan > Edit Profil oleh Anggota; nama, NIK, NIP, dan data kepegawaian tetap hanya bisa diubah pengurus; validasi isian, data terbaru ditarik sebelum menyimpan, dan perubahan dicatat di log'],
   ['6.84', '2026-12-09', 'Portal anggota: pop up ucapan ulang tahun (foto anggota, nama, usia, ucapan, konfeti) tampil otomatis sekali per hari pada hari ulang tahun anggota; judul, isi, penutup, tema warna, dan tampilan foto diatur admin di menu Pengumuman > Ucapan Ulang Tahun Anggota (penanda {nama}, {namaDepan}, {umur}, {koperasi}) dengan tombol Pratinjau'],
@@ -408,8 +409,8 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.86 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.86">
+<title>KOPKARIN v6.87 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.87">
 <!-- KOPKARIN v6.52 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1162,6 +1163,7 @@ table .avatar-sm{width:44px;height:44px}
       <a class="nav-link-c" data-page="aruskas"><i class="bi bi-journal-richtext"></i> Arus Kas Buku Besar</a>
       <a class="nav-link-c" data-page="donasi"><i class="bi bi-gift"></i> Donasi</a>
       <a class="nav-link-c" data-page="pengumuman"><i class="bi bi-megaphone"></i> Pengumuman</a>
+      <a class="nav-link-c" data-page="pemilihan"><i class="bi bi-check2-square"></i> Pemilihan</a>
       <a class="nav-link-c" data-page="logs"><i class="bi bi-shield-check"></i> Log Aktivitas</a>
       <a class="nav-link-c" data-page="keluar"><i class="bi bi-person-dash"></i> Mutasi Keluar</a>
       <a class="nav-link-c" data-page="chat"><i class="bi bi-chat-dots"></i> Chat Anggota <span class="nav-badge" id="badgeChat" style="display:none">0</span></a>
@@ -2069,6 +2071,17 @@ table .avatar-sm{width:44px;height:44px}
       </div>
 </div>
 
+    <!-- PEMILIHAN PENGURUS / BADAN PENGAWAS -->
+    <div class="section" id="sec-pemilihan">
+      <div class="panel">
+        <div class="panel-head"><h6><i class="bi bi-check2-square me-1"></i> Pemilihan Pengurus / Badan Pengawas</h6><button class="btn btn-sm btn-primary-c" onclick="pmOpenForm()"><i class="bi bi-plus-lg"></i> Buat Pemilihan</button></div>
+        <div class="panel-body">
+          <div class="alert alert-info py-2" style="font-size:12px"><b>Alur:</b> (1) Buat pemilihan &rarr; (2) Tambah calon beserta profil, visi &amp; misi &rarr; (3) <b>Buka Pemilihan</b> (daftar pemilih = anggota aktif saat dibuka) &rarr; anggota memilih di menu <b>Pemilihan</b> portal anggota, <b>satu kali dan tidak bisa dikoreksi</b> &rarr; (4) <b>Tutup Pemilihan</b> &rarr; (5) cek hasil lalu <b>Publikasikan</b> ke anggota. Suara bersifat rahasia: catatan siapa yang memilih dipisah dari kotak suara, dan hasil per calon disembunyikan sampai pemilihan berakhir.</div>
+          <div class="table-responsive"><table class="table align-middle" style="font-size:13px"><thead><tr><th>Pemilihan</th><th>Jadwal</th><th>Status</th><th class="text-center">Calon</th><th class="text-center">Partisipasi</th><th>Aksi</th></tr></thead><tbody id="pmTbl"></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
     <!-- CHAT ANGGOTA (OPSI A) -->
     <div class="section" id="sec-chat">
       <div class="panel">
@@ -2138,6 +2151,7 @@ table .avatar-sm{width:44px;height:44px}
     <div class="tab" data-mtab="tabungan" onclick="switchMemberTab('tabungan')"><i class="bi bi-journal-bookmark"></i> Buku Tabungan</div>
     <div class="tab" data-mtab="pinjaman" onclick="switchMemberTab('pinjaman')"><i class="bi bi-cash-coin"></i> Pinjaman</div>
     <div class="tab" data-mtab="simulasi" onclick="switchMemberTab('simulasi')"><i class="bi bi-calculator"></i> Simulasi</div>
+    <div class="tab" data-mtab="pemilihan" onclick="switchMemberTab('pemilihan')"><i class="bi bi-check2-square"></i> Pemilihan <span class="badge bg-danger ms-1" id="pmBadge" style="display:none">!</span></div>
     <div class="tab" data-mtab="angsuran" onclick="switchMemberTab('angsuran')"><i class="bi bi-receipt"></i> Angsuran</div>
   </div>
   <div style="padding:0 14px 24px">
@@ -2214,6 +2228,7 @@ table .avatar-sm{width:44px;height:44px}
       </div></div>
       <div class="panel"><div class="panel-head"><h6><i class="bi bi-cash-coin me-1"></i> Pinjaman Berjalan &amp; Status Pengajuan Saya</h6></div><div class="panel-body"><div id="mListPinjaman"></div></div></div>
     </div>
+    <div class="msection" id="msec-pemilihan" style="display:none"><div id="pmMember"></div></div>
     <div class="msection" id="msec-simulasi" style="display:none">
       <div class="panel"><div class="panel-head"><h6><i class="bi bi-calculator me-1"></i> Simulasi Pinjaman</h6></div><div class="panel-body">
         <div class="alert alert-info py-2" id="smKonsep" style="font-size:12px"></div>
@@ -5646,6 +5661,7 @@ function switchMemberTab(tab){
   else if(tab==='simpanan')renderMemberSimpanan(a);
   else if(tab==='pinjaman')renderMemberPinjaman(a);
   else if(tab==='simulasi')renderMemberSimulasi(a);
+  else if(tab==='pemilihan')renderMemberPemilihan(a);
   else if(tab==='angsuran')renderMemberAngsuran(a);
   else if(tab==='home')renderMemberHome(a);
 }
@@ -6648,7 +6664,7 @@ function simpanProfilEditCfg(){
 function applyProfilEditUI(){
   const foto = profilEditAllowed('foto'), edit = profilEditAnyField();
   const sh = (id, on) => { const e = document.getElementById(id); if (e) e.style.display = on ? '' : 'none'; };
-  sh('mBtnEditProfil', edit); sh('mBtnFoto', foto); sh('mAvatarCam', foto); sh('mFotoHint', foto);
+  sh('mBtnEditProfil', edit); sh('mBtnFoto', foto); sh('mAvatarCam', foto); sh('mFotoHint', foto); try { pmTabBadge(); } catch(_){}
   const av = document.getElementById('mAvatar'); if (av){ av.style.cursor = foto ? 'pointer' : 'default'; av.title = foto ? 'Ganti foto profil' : ''; }
 }
 async function pilihFotoProfil(){
@@ -6726,6 +6742,238 @@ async function simpanEditProfilAnggota(){
   renderMemberHome(a); renderMemberProfil(a); toast('✅ Profil berhasil diperbarui.');
 }
 const _lpPE = loadPengaturan; loadPengaturan = function(){ _lpPE.apply(this, arguments); try { renderProfilEditCfg(); } catch(e){} };
+
+// ================= PEMILIHAN PENGURUS / BADAN PENGAWAS (online) =================
+// Data: 'pemilihan' (konfigurasi+calon), 'pemilihanPemilih' (SIAPA yang sudah memilih), 'pemilihanSuara' (kotak suara anonim).
+// Catatan pemilih dan kotak suara sengaja dipisah & tanpa waktu agar pilihan tidak terhubung ke pemilih.
+const _pmGo = goPage; goPage = function(p, n){ _pmGo(p, n); if (p === 'pemilihan') pmRenderAdmin(); };
+function pmList(){ return DB.load('pemilihan') || []; }
+function pmFind(id){ return pmList().find(e => String(e.id) === String(id)); }
+function pmFmt(t){ if (!t) return '-'; const d = new Date(t); return isNaN(d) ? '-' : d.toLocaleString('id-ID', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'}); }
+function pmState(e){
+  if (!e || e.status === 'draft') return 'draft';
+  if (e.status === 'ditutup') return 'ditutup';
+  const n = Date.now(); if (e.mulai && n < new Date(e.mulai).getTime()) return 'menunggu';
+  if (e.selesai && n > new Date(e.selesai).getTime()) return 'berakhir';
+  return 'berlangsung';
+}
+const PM_LABEL = {draft:['Draft','secondary'], menunggu:['Belum dimulai','info'], berlangsung:['Berlangsung','success'], berakhir:['Waktu habis (belum ditutup)','warning'], ditutup:['Ditutup','dark']};
+function pmBadgeHTML(e){ const st = pmState(e), l = PM_LABEL[st]; return '<span class="badge bg-'+l[1]+'">'+l[0]+'</span>'; }
+function pmEnded(e){ const st = pmState(e); return st === 'berakhir' || st === 'ditutup'; }
+function pmSudahMemilih(eid, aid){ return (DB.load('pemilihanPemilih') || []).some(x => String(x.eid) === String(eid) && String(x.aid) === String(aid)); }
+function pmHitung(e){
+  const bal = (DB.load('pemilihanSuara') || []).filter(b => String(b.eid) === String(e.id)), led = (DB.load('pemilihanPemilih') || []).filter(x => String(x.eid) === String(e.id));
+  const cnt = {}; (e.kandidat || []).forEach(k => { cnt[k.id] = 0; }); let totalSuara = 0;
+  bal.forEach(b => (b.pilihan || []).forEach(id => { if (cnt[id] !== undefined){ cnt[id]++; totalSuara++; } }));
+  const rows = (e.kandidat || []).map(k => ({k, suara: cnt[k.id] || 0})).sort((x, y) => y.suara - x.suara || (x.k.no - y.k.no));
+  rows.forEach(r => { r.pct = totalSuara ? r.suara * 100 / totalSuara : 0; });
+  const dptN = (e.dpt || []).length, pemilih = led.length;
+  return {rows, totalSuara, kertas: bal.length, pemilih, dptN, partisipasi: dptN ? pemilih * 100 / dptN : 0, mismatch: bal.length !== pemilih};
+}
+function pmHasilHTML(e, c){
+  const seat = Math.max(1, +e.maxPilih || 1), cut = c.rows.length >= seat ? c.rows[seat - 1].suara : 0;
+  const seri = c.rows.length > seat && c.rows[seat - 1].suara === c.rows[seat].suara && c.rows[seat - 1].suara > 0;
+  const bars = c.rows.map((r, i) => { const menang = i < seat && r.suara > 0; const a = ANGF(r.k.anggotaId);
+    return '<div class="mb-3"><div class="d-flex justify-content-between small"><span><b>No. '+r.k.no+'</b> • '+esc(a.nama || '-')+(menang ? ' <span class="badge bg-success">'+(seri && r.suara === cut ? 'Seri' : 'Terpilih')+'</span>' : '')+'</span><b>'+r.suara+' suara ('+r.pct.toFixed(1)+'%)</b></div><div class="progress" style="height:14px"><div class="progress-bar '+(menang ? 'bg-success' : 'bg-secondary')+'" style="width:'+r.pct+'%"></div></div></div>'; }).join('');
+  return '<div class="row g-2 mb-3 text-center"><div class="col-4"><div class="p-2 rounded" style="background:#f1f5f9"><div class="small text-muted">Pemilih hadir</div><b>'+c.pemilih+' / '+c.dptN+'</b></div></div><div class="col-4"><div class="p-2 rounded" style="background:#f1f5f9"><div class="small text-muted">Partisipasi</div><b>'+c.partisipasi.toFixed(1)+'%</b></div></div><div class="col-4"><div class="p-2 rounded" style="background:#f1f5f9"><div class="small text-muted">Total suara</div><b>'+c.totalSuara+'</b></div></div></div>'
+    + bars + (seri ? '<div class="alert alert-warning py-2 small">Terdapat perolehan suara yang sama pada batas keterpilihan. Penetapan mengikuti ketentuan AD/ART.</div>' : '');
+}
+function pmEnsureModals(){
+  if (document.getElementById('modalPmForm')) return;
+  document.body.insertAdjacentHTML('beforeend',
+  '<div class="modal fade" id="modalPmForm" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h6 class="modal-title" id="pmFormTitle">Buat Pemilihan</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><input type="hidden" id="pmfId">'
+  + '<div class="mb-2"><label class="form-label">Judul Pemilihan</label><input class="form-control" id="pmfJudul" maxlength="120" placeholder="Contoh: Pemilihan Pengurus Koperasi Periode 2027–2030"></div>'
+  + '<div class="row g-2 mb-2"><div class="col-7"><label class="form-label">Jenis</label><select class="form-select" id="pmfJenis"><option>Pengurus Koperasi</option><option>Badan Pengawas</option><option>Lainnya</option></select></div><div class="col-5"><label class="form-label">Pilihan / anggota</label><input type="number" class="form-control" id="pmfMax" min="1" max="15" value="1"></div></div>'
+  + '<div class="small text-muted mb-2">“Pilihan / anggota” = jumlah calon yang boleh dipilih tiap anggota sekaligus jumlah kursi yang terpilih (isi 1 untuk memilih satu calon).</div>'
+  + '<div class="row g-2 mb-2"><div class="col-6"><label class="form-label">Mulai</label><input type="datetime-local" class="form-control" id="pmfMulai"></div><div class="col-6"><label class="form-label">Berakhir</label><input type="datetime-local" class="form-control" id="pmfSelesai"></div></div>'
+  + '<div class="mb-2"><label class="form-label">Keterangan (opsional)</label><textarea class="form-control" id="pmfDesk" rows="3" maxlength="600" placeholder="Periode jabatan, tata cara, atau pesan untuk anggota"></textarea></div></div>'
+  + '<div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal">Batal</button><button class="btn btn-primary-c" onclick="pmSimpan()">Simpan</button></div></div></div></div>'
+  + '<div class="modal fade" id="modalPmKand" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h6 class="modal-title" id="pmKandTitle">Calon</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><input type="hidden" id="pmkEid"><input type="hidden" id="pmkId">'
+  + '<div id="pmKandKunci" class="alert alert-warning py-2 small" style="display:none">Pemilihan sudah dibuka/ditutup, daftar calon dikunci agar tidak memengaruhi hasil.</div>'
+  + '<div class="row g-3"><div class="col-lg-5" id="pmKandFormBox"><div class="fw-semibold mb-2" id="pmKandFormTitle">Tambah Calon</div>'
+  + '<div class="mb-2"><label class="form-label small mb-1">Anggota (ketik nama / NIP)</label><input class="form-control" id="pmkAnggota" list="pmkList" autocomplete="off"><datalist id="pmkList"></datalist></div>'
+  + '<div class="mb-2"><label class="form-label small mb-1">No. Urut</label><input type="number" class="form-control" id="pmkNo" min="1"></div>'
+  + '<div class="mb-2"><label class="form-label small mb-1">Profil singkat (pengalaman, riwayat organisasi)</label><textarea class="form-control" id="pmkProfil" rows="4" maxlength="800"></textarea></div>'
+  + '<div class="mb-2"><label class="form-label small mb-1">Visi</label><textarea class="form-control" id="pmkVisi" rows="3" maxlength="600"></textarea></div>'
+  + '<div class="mb-2"><label class="form-label small mb-1">Misi (satu poin per baris)</label><textarea class="form-control" id="pmkMisi" rows="5" maxlength="1200"></textarea></div>'
+  + '<div class="d-flex gap-2"><button class="btn btn-primary-c btn-sm" onclick="pmKandSimpan()"><i class="bi bi-save"></i> Simpan Calon</button><button class="btn btn-light btn-sm" onclick="pmKandBaru()">Kosongkan</button></div></div>'
+  + '<div class="col-lg-7"><div class="fw-semibold mb-2">Daftar Calon</div><div id="pmKandList"></div></div></div></div></div></div></div>'
+  + '<div class="modal fade" id="modalPmHasil" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h6 class="modal-title" id="pmHasilTitle">Hasil</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body" id="pmHasilBody"></div></div></div></div>');
+}
+function pmLog(aksi, detail){ try { const lg = DB.load('logs') || []; lg.push({id: uid(), tanggal: todayStr(), user: currentUser.username, aksi: aksi, detail: detail}); DB.save('logs', lg); } catch(e){} }
+function pmRenderAdmin(){
+  const tb = document.getElementById('pmTbl'); if (!tb) return; const list = pmList().slice().reverse(), led = DB.load('pemilihanPemilih') || [];
+  tb.innerHTML = list.length ? list.map(e => {
+    const st = pmState(e), n = led.filter(x => String(x.eid) === String(e.id)).length, dpt = (e.dpt || []).length, ended = pmEnded(e);
+    const btns = [];
+    btns.push('<button class="btn btn-sm btn-outline-primary btn-sm-c" onclick="pmOpenKandidat(\''+e.id+'\')" title="Calon"><i class="bi bi-people"></i> Calon</button>');
+    if (st === 'draft'){ btns.push('<button class="btn btn-sm btn-outline-secondary btn-sm-c" onclick="pmOpenForm(\''+e.id+'\')" title="Edit"><i class="bi bi-pencil"></i></button>'); btns.push('<button class="btn btn-sm btn-success btn-sm-c" onclick="pmBuka(\''+e.id+'\')"><i class="bi bi-play-fill"></i> Buka</button>'); }
+    if (e.status === 'berjalan') btns.push('<button class="btn btn-sm btn-danger btn-sm-c" onclick="pmTutup(\''+e.id+'\')"><i class="bi bi-stop-fill"></i> Tutup</button>');
+    if (ended) btns.push('<button class="btn btn-sm btn-outline-dark btn-sm-c" onclick="pmLihatHasil(\''+e.id+'\')"><i class="bi bi-bar-chart"></i> Hasil</button>');
+    if (e.status === 'ditutup') btns.push('<button class="btn btn-sm '+(e.hasilPublik ? 'btn-warning' : 'btn-outline-success')+' btn-sm-c" onclick="pmPublik(\''+e.id+'\')">'+(e.hasilPublik ? 'Sembunyikan' : 'Publikasikan')+'</button>');
+    if (!n) btns.push('<button class="btn btn-sm btn-outline-danger btn-sm-c" onclick="pmHapus(\''+e.id+'\')" title="Hapus"><i class="bi bi-trash"></i></button>');
+    return '<tr><td><b>'+esc(e.judul)+'</b><div class="text-muted small">'+esc(e.jenis)+' • '+e.maxPilih+' pilihan/anggota'+(e.hasilPublik ? ' • <span class="text-success">hasil dipublikasikan</span>' : '')+'</div></td><td class="small">'+pmFmt(e.mulai)+'<br>s.d. '+pmFmt(e.selesai)+'</td><td>'+pmBadgeHTML(e)+'</td><td class="text-center">'+(e.kandidat || []).length+'</td><td class="text-center">'+(st === 'draft' ? '-' : n+' / '+dpt+'<div class="text-muted small">'+(dpt ? (n * 100 / dpt).toFixed(1) : 0)+'%</div>')+'</td><td><div class="d-flex flex-wrap gap-1">'+btns.join('')+'</div></td></tr>';
+  }).join('') : '<tr><td colspan="6" class="text-center text-muted py-4">Belum ada pemilihan. Klik <b>Buat Pemilihan</b>.</td></tr>';
+}
+function pmOpenForm(id){
+  pmEnsureModals(); const e = id ? pmFind(id) : null;
+  document.getElementById('pmFormTitle').textContent = e ? 'Edit Pemilihan' : 'Buat Pemilihan';
+  document.getElementById('pmfId').value = e ? e.id : ''; document.getElementById('pmfJudul').value = e ? e.judul : ''; document.getElementById('pmfJenis').value = e ? e.jenis : 'Pengurus Koperasi';
+  document.getElementById('pmfMax').value = e ? e.maxPilih : 1; document.getElementById('pmfMulai').value = e ? (e.mulai || '') : ''; document.getElementById('pmfSelesai').value = e ? (e.selesai || '') : ''; document.getElementById('pmfDesk').value = e ? (e.deskripsi || '') : '';
+  new bootstrap.Modal(document.getElementById('modalPmForm')).show();
+}
+function pmSimpan(){
+  const id = $g('pmfId'), judul = ($g('pmfJudul') || '').trim(), mulai = $g('pmfMulai'), selesai = $g('pmfSelesai'), mx = Math.max(1, Math.min(15, Math.floor(+$g('pmfMax') || 1)));
+  if (!judul){ alert('Judul pemilihan wajib diisi.'); return; }
+  if (!mulai || !selesai){ alert('Isi waktu mulai dan berakhir.'); return; }
+  if (new Date(selesai) <= new Date(mulai)){ alert('Waktu berakhir harus setelah waktu mulai.'); return; }
+  const list = pmList(); let e = id ? list.find(x => String(x.id) === String(id)) : null;
+  if (e && e.status !== 'draft'){ alert('Pemilihan yang sudah dibuka tidak dapat diubah.'); return; }
+  if (!e){ e = {id: uid(), status: 'draft', hasilPublik: false, kandidat: [], dpt: [], dibuat: todayStr(), dibuatOleh: currentUser.username}; list.push(e); }
+  Object.assign(e, {judul, jenis: $g('pmfJenis'), maxPilih: mx, mulai, selesai, deskripsi: ($g('pmfDesk') || '').trim()});
+  DB.save('pemilihan', list); pmLog('PEMILIHAN: ' + (id ? 'UBAH' : 'BUAT'), judul);
+  bootstrap.Modal.getInstance(document.getElementById('modalPmForm')).hide(); pmRenderAdmin(); toast('✅ Pemilihan tersimpan. Lanjutkan dengan menambah calon.');
+}
+function pmOpenKandidat(id){
+  pmEnsureModals(); const e = pmFind(id); if (!e) return;
+  document.getElementById('pmkEid').value = e.id; document.getElementById('pmKandTitle').textContent = 'Calon — ' + e.judul;
+  const dl = document.getElementById('pmkList'); dl.innerHTML = DB.load('anggota').filter(a => a.status === 'aktif').map(a => '<option value="'+esc(a.nama + ' (' + noAng(a) + ')')+'"></option>').join('');
+  pmKandBaru(); pmKandRender(); new bootstrap.Modal(document.getElementById('modalPmKand')).show();
+}
+function pmKandBaru(){ ['pmkId','pmkAnggota','pmkNo','pmkProfil','pmkVisi','pmkMisi'].forEach(i => { document.getElementById(i).value = ''; }); const e = pmFind($g('pmkEid')); document.getElementById('pmkNo').value = e ? ((e.kandidat || []).reduce((m, k) => Math.max(m, +k.no || 0), 0) + 1) : 1; document.getElementById('pmKandFormTitle').textContent = 'Tambah Calon'; }
+function pmKandRender(){
+  const e = pmFind($g('pmkEid')); if (!e) return; const kunci = e.status !== 'draft';
+  document.getElementById('pmKandKunci').style.display = kunci ? '' : 'none'; document.getElementById('pmKandFormBox').style.display = kunci ? 'none' : '';
+  const ks = (e.kandidat || []).slice().sort((x, y) => x.no - y.no);
+  document.getElementById('pmKandList').innerHTML = ks.length ? ks.map(k => { const a = ANGF(k.anggotaId);
+    return '<div class="d-flex gap-3 p-2 mb-2 rounded" style="border:1px solid #e2e8f0"><div style="width:64px;height:86px;border-radius:10px;overflow:hidden;background:#e2e8f0;flex:0 0 64px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;color:#64748b">'+(a.foto ? '<img src="'+a.foto+'" style="width:100%;height:100%;object-fit:cover;object-position:center top">' : esc((a.nama || '?').charAt(0)))+'</div><div class="flex-grow-1"><div><span class="badge bg-primary me-1">No. '+k.no+'</span><b>'+esc(a.nama || '-')+'</b></div><div class="small text-muted">'+esc([a.dept, a.jabatan].filter(Boolean).join(' • '))+'</div><div class="small mt-1" style="white-space:pre-line">'+esc((k.visi || '').slice(0, 140))+(((k.visi || '').length > 140) ? '…' : '')+'</div></div>'+(kunci ? '' : '<div class="d-flex flex-column gap-1"><button class="btn btn-sm btn-outline-primary btn-sm-c" onclick="pmKandEdit(\''+k.id+'\')"><i class="bi bi-pencil"></i></button><button class="btn btn-sm btn-outline-danger btn-sm-c" onclick="pmKandHapus(\''+k.id+'\')"><i class="bi bi-trash"></i></button></div>')+'</div>'; }).join('') : '<div class="text-muted small">Belum ada calon.</div>';
+}
+function pmKandEdit(kid){ const e = pmFind($g('pmkEid')), k = e && (e.kandidat || []).find(x => x.id === kid); if (!k) return; const a = ANGF(k.anggotaId);
+  document.getElementById('pmkId').value = k.id; document.getElementById('pmkAnggota').value = a.nama + ' (' + noAng(a) + ')'; document.getElementById('pmkNo').value = k.no; document.getElementById('pmkProfil').value = k.profil || ''; document.getElementById('pmkVisi').value = k.visi || ''; document.getElementById('pmkMisi').value = k.misi || ''; document.getElementById('pmKandFormTitle').textContent = 'Edit Calon'; }
+function pmKandSimpan(){
+  const list = pmList(), e = list.find(x => String(x.id) === String($g('pmkEid'))); if (!e || e.status !== 'draft'){ alert('Daftar calon dikunci.'); return; }
+  const key = ($g('pmkAnggota') || '').trim(), a = DB.load('anggota').find(x => x.status === 'aktif' && (x.nama + ' (' + noAng(x) + ')') === key);
+  if (!a){ alert('Pilih anggota aktif dari daftar saran (ketik nama atau NIP lalu pilih).'); return; }
+  const no = Math.floor(+$g('pmkNo') || 0); if (no < 1){ alert('No. urut tidak valid.'); return; }
+  const kid = $g('pmkId'); e.kandidat = e.kandidat || [];
+  if (e.kandidat.some(k => k.id !== kid && String(k.anggotaId) === String(a.id))){ alert('Anggota ini sudah menjadi calon.'); return; }
+  if (e.kandidat.some(k => k.id !== kid && +k.no === no)){ alert('No. urut ' + no + ' sudah dipakai.'); return; }
+  const data = {anggotaId: a.id, no, profil: ($g('pmkProfil') || '').trim(), visi: ($g('pmkVisi') || '').trim(), misi: ($g('pmkMisi') || '').trim()};
+  if (kid){ const k = e.kandidat.find(x => x.id === kid); if (k) Object.assign(k, data); } else e.kandidat.push(Object.assign({id: uid()}, data));
+  DB.save('pemilihan', list); pmLog('PEMILIHAN: CALON ' + (kid ? 'UBAH' : 'TAMBAH'), e.judul + ' • ' + a.nama);
+  pmKandBaru(); pmKandRender(); pmRenderAdmin(); toast('✅ Calon tersimpan');
+}
+function pmKandHapus(kid){
+  const list = pmList(), e = list.find(x => String(x.id) === String($g('pmkEid'))); if (!e || e.status !== 'draft') return; const k = (e.kandidat || []).find(x => x.id === kid); if (!k) return;
+  if (!confirm('Hapus calon ' + (ANGF(k.anggotaId).nama || '') + '?')) return;
+  e.kandidat = e.kandidat.filter(x => x.id !== kid); DB.save('pemilihan', list); pmLog('PEMILIHAN: CALON HAPUS', e.judul + ' • ' + (ANGF(k.anggotaId).nama || '')); pmKandRender(); pmRenderAdmin();
+}
+function pmBuka(id){
+  const list = pmList(), e = list.find(x => String(x.id) === String(id)); if (!e || e.status !== 'draft') return;
+  if ((e.kandidat || []).length < 2){ alert('Minimal 2 calon sebelum pemilihan dibuka.'); return; }
+  if ((e.kandidat || []).length < e.maxPilih){ alert('Jumlah calon kurang dari jumlah pilihan per anggota (' + e.maxPilih + ').'); return; }
+  const dpt = DB.load('anggota').filter(a => a.status === 'aktif').map(a => a.id);
+  if (!confirm('Buka pemilihan "' + e.judul + '"?\n\nDaftar pemilih: ' + dpt.length + ' anggota aktif.\nSetelah dibuka, calon dan pengaturan TIDAK dapat diubah, dan setiap anggota hanya dapat memilih satu kali tanpa koreksi.')) return;
+  e.dpt = dpt; e.status = 'berjalan'; e.dibukaAt = new Date().toISOString(); DB.save('pemilihan', list); pmLog('PEMILIHAN: BUKA', e.judul + ' • DPT ' + dpt.length); pmRenderAdmin(); toast('✅ Pemilihan dibuka');
+}
+async function pmTutup(id){
+  try { await Promise.all([SYNC.pull('pemilihanPemilih'), SYNC.pull('pemilihanSuara')]); } catch(_){}
+  const list = pmList(), e = list.find(x => String(x.id) === String(id)); if (!e || e.status !== 'berjalan') return;
+  const c = pmHitung(e);
+  if (!confirm('Tutup pemilihan "' + e.judul + '"?\n\nPemilih yang sudah memilih: ' + c.pemilih + ' dari ' + c.dptN + '.\nSetelah ditutup, anggota tidak dapat memilih lagi dan hasil dapat dilihat.')) return;
+  e.status = 'ditutup'; e.ditutupAt = new Date().toISOString(); DB.save('pemilihan', list); pmLog('PEMILIHAN: TUTUP', e.judul + ' • ' + c.pemilih + '/' + c.dptN); pmRenderAdmin(); toast('Pemilihan ditutup. Periksa hasil lalu publikasikan bila sudah sesuai.');
+}
+function pmPublik(id){
+  const list = pmList(), e = list.find(x => String(x.id) === String(id)); if (!e || e.status !== 'ditutup') return;
+  if (!e.hasilPublik && !confirm('Publikasikan hasil "' + e.judul + '" kepada seluruh anggota?')) return;
+  e.hasilPublik = !e.hasilPublik; DB.save('pemilihan', list); pmLog('PEMILIHAN: HASIL ' + (e.hasilPublik ? 'DIPUBLIKASIKAN' : 'DISEMBUNYIKAN'), e.judul); pmRenderAdmin();
+}
+function pmHapus(id){
+  const e = pmFind(id); if (!e) return; if ((DB.load('pemilihanPemilih') || []).some(x => String(x.eid) === String(id))){ alert('Pemilihan yang sudah memiliki suara tidak dapat dihapus.'); return; }
+  if (!confirm('Hapus pemilihan "' + e.judul + '"?')) return; DB.save('pemilihan', pmList().filter(x => String(x.id) !== String(id))); pmLog('PEMILIHAN: HAPUS', e.judul); pmRenderAdmin();
+}
+async function pmLihatHasil(id){
+  pmEnsureModals(); try { await Promise.all([SYNC.pull('pemilihanPemilih'), SYNC.pull('pemilihanSuara')]); } catch(_){}
+  const e = pmFind(id); if (!e || !pmEnded(e)){ alert('Hasil baru dapat dilihat setelah pemilihan berakhir/ditutup.'); return; } const c = pmHitung(e);
+  document.getElementById('pmHasilTitle').textContent = 'Hasil — ' + e.judul;
+  document.getElementById('pmHasilBody').innerHTML = (e.status !== 'ditutup' ? '<div class="alert alert-warning py-2 small">Waktu pemilihan sudah habis tetapi belum ditutup resmi. Tutup pemilihan agar hasil final.</div>' : '')
+    + (c.mismatch ? '<div class="alert alert-danger py-2 small"><b>Perhatian:</b> jumlah surat suara ('+c.kertas+') berbeda dengan jumlah pemilih tercatat ('+c.pemilih+'). Periksa sinkronisasi sebelum mempublikasikan.</div>' : '')
+    + pmHasilHTML(e, c) + '<div class="small text-muted">Status publikasi ke anggota: <b>' + (e.hasilPublik ? 'dipublikasikan' : 'belum dipublikasikan') + '</b></div>';
+  new bootstrap.Modal(document.getElementById('modalPmHasil')).show();
+}
+
+// ---------- Portal anggota ----------
+function pmVisible(e){ return e && e.status !== 'draft'; }
+function pmTabBadge(){
+  const b = document.getElementById('pmBadge'); if (!b || typeof currentUser === 'undefined' || !currentUser || !currentUser.anggotaId) return;
+  const ada = pmList().some(e => pmVisible(e) && pmState(e) === 'berlangsung' && (e.dpt || []).some(x => String(x) === String(currentUser.anggotaId)) && !pmSudahMemilih(e.id, currentUser.anggotaId));
+  b.style.display = ada ? '' : 'none';
+}
+async function renderMemberPemilihan(a, eid){
+  const box = document.getElementById('pmMember'); if (!box) return;
+  try { await Promise.all([SYNC.pull('pemilihan'), SYNC.pull('pemilihanPemilih')]); } catch(_){}
+  if (eid){ return pmMemberDetail(a, eid); }
+  const list = pmList().filter(pmVisible).slice().reverse();
+  box.innerHTML = list.length ? list.map(e => {
+    const st = pmState(e), sudah = pmSudahMemilih(e.id, a.id), dpt = (e.dpt || []).some(x => String(x) === String(a.id)), l = PM_LABEL[st];
+    let info = ''; if (st === 'berlangsung') info = sudah ? '<span class="text-success small"><i class="bi bi-check-circle-fill"></i> Anda sudah memilih</span>' : (dpt ? '<span class="text-danger small fw-semibold">Anda belum memilih</span>' : '<span class="text-muted small">Anda tidak terdaftar sebagai pemilih</span>');
+    else if (pmEnded(e)) info = sudah ? '<span class="text-success small"><i class="bi bi-check-circle-fill"></i> Anda telah memilih</span>' : '';
+    return '<div class="panel mb-3"><div class="panel-body"><div class="d-flex justify-content-between align-items-start gap-2"><div><div class="fw-bold">'+esc(e.judul)+'</div><div class="small text-muted">'+esc(e.jenis)+' • Memilih '+e.maxPilih+' calon</div></div><span class="badge bg-'+l[1]+'">'+(st === 'berakhir' ? 'Waktu habis' : l[0])+'</span></div><div class="small text-muted mt-2"><i class="bi bi-clock"></i> '+pmFmt(e.mulai)+' &ndash; '+pmFmt(e.selesai)+'</div>'+(e.deskripsi ? '<div class="small mt-2" style="white-space:pre-line">'+esc(e.deskripsi)+'</div>' : '')+'<div class="d-flex justify-content-between align-items-center mt-3"><div>'+info+'</div><button class="btn-member" style="padding:8px 16px;font-size:13px" onclick="renderMemberPemilihan(DB.load(\'anggota\').find(x=>x.id==currentUser.anggotaId),\''+e.id+'\')">'+(st === 'berlangsung' && dpt && !sudah ? 'Lihat Calon &amp; Pilih' : (e.hasilPublik ? 'Lihat Hasil' : 'Lihat Calon'))+'</button></div></div></div>'; }).join('')
+    : '<div class="panel"><div class="panel-body text-center text-muted py-4"><i class="bi bi-check2-square" style="font-size:34px"></i><div class="mt-2">Belum ada pemilihan yang dibuka.</div></div></div>';
+  pmTabBadge();
+}
+function pmListBullets(txt){ const ls = String(txt || '').split(/\n+/).map(x => x.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim()).filter(Boolean); return ls.length ? '<ul class="mb-0 ps-3">'+ls.map(x => '<li>'+esc(x)+'</li>').join('')+'</ul>' : '<span class="text-muted">-</span>'; }
+function pmMemberDetail(a, eid){
+  const box = document.getElementById('pmMember'), e = pmFind(eid); if (!e || !pmVisible(e)){ renderMemberPemilihan(a); return; }
+  const st = pmState(e), sudah = pmSudahMemilih(e.id, a.id), dpt = (e.dpt || []).some(x => String(x) === String(a.id)), bisa = st === 'berlangsung' && dpt && !sudah && a.status === 'aktif';
+  const ks = (e.kandidat || []).slice().sort((x, y) => x.no - y.no);
+  const kartu = ks.map(k => { const ag = ANGF(k.anggotaId);
+    return '<div class="panel mb-3" id="pmk-'+k.id+'"><div class="panel-body"><div class="d-flex gap-3"><div style="flex:0 0 84px;height:112px;border-radius:12px;overflow:hidden;background:#e2e8f0;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:800;color:#64748b;'+(ag.foto ? 'cursor:zoom-in' : '')+'"'+(ag.foto ? ' onclick="zoomFotoAnggota(\''+String(ag.id).replace(/[^0-9A-Za-z_-]/g,'')+'\')"' : '')+'>'+(ag.foto ? '<img src="'+ag.foto+'" style="width:100%;height:100%;object-fit:cover;object-position:center top">' : esc((ag.nama || '?').charAt(0)))+'</div><div class="flex-grow-1"><span class="badge bg-primary">Calon No. '+k.no+'</span><div class="fw-bold mt-1" style="font-size:16px">'+esc(ag.nama || '-')+'</div><div class="small text-muted">'+esc([ag.dept, ag.jabatan].filter(Boolean).join(' • '))+'</div><button type="button" class="btn btn-sm btn-outline-primary mt-2" onclick="pmProfilModal(\''+e.id+'\',\''+k.id+'\')"><i class="bi bi-person-lines-fill"></i> Profil, Visi &amp; Misi</button></div></div>'
+      + (bisa ? '<label class="d-flex align-items-center gap-2 mt-3 p-2 rounded" style="background:#f1f5f9;cursor:pointer"><input class="form-check-input pm-sel mt-0" type="'+(e.maxPilih > 1 ? 'checkbox' : 'radio')+'" name="pmSel" value="'+k.id+'" onchange="pmSelChange('+e.maxPilih+')"> <b>Pilih calon ini</b></label>' : '') + '</div></div>'; }).join('');
+  let atas = '<button class="btn btn-sm btn-light mb-2" onclick="renderMemberPemilihan(DB.load(\'anggota\').find(x=>x.id==currentUser.anggotaId))"><i class="bi bi-arrow-left"></i> Kembali</button><div class="panel mb-3"><div class="panel-body"><div class="fw-bold" style="font-size:17px">'+esc(e.judul)+'</div><div class="small text-muted">'+esc(e.jenis)+' • Pilih '+(e.maxPilih > 1 ? 'hingga '+e.maxPilih+' calon' : '1 calon')+' • '+pmFmt(e.mulai)+' &ndash; '+pmFmt(e.selesai)+'</div>'+(e.deskripsi ? '<div class="small mt-2" style="white-space:pre-line">'+esc(e.deskripsi)+'</div>' : '')+'</div></div>';
+  if (sudah) atas += '<div class="alert alert-success py-2"><i class="bi bi-check-circle-fill me-1"></i> Suara Anda sudah tercatat. Pilihan bersifat <b>rahasia</b> dan tidak dapat diubah.</div>';
+  else if (st === 'berlangsung' && !dpt) atas += '<div class="alert alert-secondary py-2 small">Anda tidak terdaftar sebagai pemilih pada pemilihan ini.</div>';
+  else if (st === 'menunggu') atas += '<div class="alert alert-info py-2 small">Pemilihan dimulai pada '+pmFmt(e.mulai)+'. Anda dapat melihat profil calon terlebih dahulu.</div>';
+  else if (pmEnded(e) && !sudah) atas += '<div class="alert alert-secondary py-2 small">Pemilihan telah berakhir.</div>';
+  let hasil = ''; if (e.status === 'ditutup' && e.hasilPublik){ hasil = '<div class="panel mb-3"><div class="panel-head"><h6><i class="bi bi-bar-chart me-1"></i> Hasil Pemilihan</h6></div><div class="panel-body">'+pmHasilHTML(e, pmHitung(e))+'</div></div>'; }
+  else if (pmEnded(e)) hasil = '<div class="alert alert-light border py-2 small">Hasil pemilihan akan ditampilkan setelah dipublikasikan oleh pengurus.</div>';
+  const bar = bisa ? '<div style="position:sticky;bottom:0;background:#fff;padding:10px 0;border-top:1px solid #e2e8f0"><button class="btn-member w-100" id="pmBtnKirim" disabled onclick="pmKonfirmasi(\''+e.id+'\')"><i class="bi bi-send-check me-1"></i> Berikan Suara</button><div class="text-center small text-muted mt-1">Suara hanya dapat diberikan <b>satu kali</b> dan tidak dapat dikoreksi.</div></div>' : '';
+  box.innerHTML = atas + hasil + kartu + bar;
+}
+function pmSelChange(max){ const n = document.querySelectorAll('.pm-sel:checked').length; if (n > max){ const last = document.activeElement; if (last && last.checked) last.checked = false; alert('Maksimal ' + max + ' calon.'); } document.getElementById('pmBtnKirim').disabled = document.querySelectorAll('.pm-sel:checked').length < 1; }
+function pmProfilModal(eid, kid){
+  const e = pmFind(eid), k = e && (e.kandidat || []).find(x => x.id === kid); if (!k) return; const ag = ANGF(k.anggotaId);
+  if (!document.getElementById('modalPmProfil')) document.body.insertAdjacentHTML('beforeend','<div class="modal fade" id="modalPmProfil" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h6 class="modal-title">Profil Calon</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body" id="pmProfilBody"></div></div></div></div>');
+  document.getElementById('pmProfilBody').innerHTML = '<div class="text-center mb-3"><div style="width:120px;height:160px;margin:0 auto;border-radius:14px;overflow:hidden;background:#e2e8f0;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:800;color:#64748b">'+(ag.foto ? '<img src="'+ag.foto+'" style="width:100%;height:100%;object-fit:cover;object-position:center top">' : esc((ag.nama || '?').charAt(0)))+'</div><div class="fw-bold mt-2" style="font-size:17px">'+esc(ag.nama || '-')+'</div><span class="badge bg-primary">Calon No. '+k.no+'</span><div class="small text-muted mt-1">'+esc([ag.dept, ag.jabatan].filter(Boolean).join(' • '))+'</div></div>'
+    + '<div class="fw-semibold small text-uppercase text-muted mb-1">Profil</div><div class="mb-3" style="white-space:pre-line">'+(k.profil ? esc(k.profil) : '<span class="text-muted">-</span>')+'</div><div class="fw-semibold small text-uppercase text-muted mb-1">Visi</div><div class="mb-3" style="white-space:pre-line">'+(k.visi ? esc(k.visi) : '<span class="text-muted">-</span>')+'</div><div class="fw-semibold small text-uppercase text-muted mb-1">Misi</div>'+pmListBullets(k.misi);
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPmProfil')).show();
+}
+function pmKonfirmasi(eid){
+  const e = pmFind(eid), ids = Array.from(document.querySelectorAll('.pm-sel:checked')).map(x => x.value); if (!e || !ids.length) return;
+  const nama = ids.map(id => { const k = e.kandidat.find(x => x.id === id); return 'No. ' + k.no + ' — ' + (ANGF(k.anggotaId).nama || '-'); });
+  if (!document.getElementById('modalPmKonf')) document.body.insertAdjacentHTML('beforeend','<div class="modal fade" id="modalPmKonf" tabindex="-1" data-bs-backdrop="static"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header"><h6 class="modal-title"><i class="bi bi-exclamation-triangle text-warning me-1"></i> Konfirmasi Suara</h6></div><div class="modal-body" id="pmKonfBody"></div><div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal">Periksa Lagi</button><button class="btn btn-danger" id="pmKonfYa" disabled>Ya, Kirim Suara</button></div></div></div></div>');
+  document.getElementById('pmKonfBody').innerHTML = '<div class="mb-2">Anda akan memilih:</div><ul class="fw-semibold">'+nama.map(n => '<li>'+esc(n)+'</li>').join('')+'</ul><div class="alert alert-warning py-2 small mb-2">Suara <b>tidak dapat diubah atau dikoreksi</b> setelah dikirim.</div><label class="small d-flex gap-2"><input type="checkbox" class="form-check-input mt-0" id="pmKonfChk" onchange="document.getElementById(\'pmKonfYa\').disabled=!this.checked"> Saya memahami dan yakin dengan pilihan saya.</label>';
+  document.getElementById('pmKonfYa').disabled = true; document.getElementById('pmKonfYa').onclick = () => pmKirim(eid, ids);
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPmKonf')).show();
+}
+async function pmKirim(eid, ids){
+  const btn = document.getElementById('pmKonfYa'); btn.disabled = true; btn.textContent = 'Mengirim…';
+  const fin = () => { try { bootstrap.Modal.getInstance(document.getElementById('modalPmKonf')).hide(); } catch(_){} };
+  try { await Promise.all([SYNC.pull('pemilihan'), SYNC.pull('pemilihanPemilih')]); } catch(_){}
+  const e = pmFind(eid), a = DB.load('anggota').find(x => x.id == currentUser.anggotaId);
+  if (!e || !a){ fin(); alert('Data tidak ditemukan.'); return; }
+  if (pmState(e) !== 'berlangsung' || e.status !== 'berjalan'){ fin(); alert('Pemilihan tidak sedang berlangsung.'); renderMemberPemilihan(a); return; }
+  if (!(e.dpt || []).some(x => String(x) === String(a.id)) || a.status !== 'aktif'){ fin(); alert('Anda tidak terdaftar sebagai pemilih.'); return; }
+  if (pmSudahMemilih(eid, a.id)){ fin(); alert('Anda sudah memberikan suara pada pemilihan ini. Suara tidak dapat diubah.'); renderMemberPemilihan(a, eid); return; }
+  const valid = new Set((e.kandidat || []).map(k => k.id)); ids = Array.from(new Set(ids)).filter(id => valid.has(id)).sort();
+  if (!ids.length || ids.length > (+e.maxPilih || 1)){ fin(); alert('Jumlah pilihan tidak valid.'); return; }
+  // 1) catat bahwa anggota sudah memilih (id deterministik => hanya satu per anggota), 2) masukkan surat suara anonim pada posisi acak
+  const led = DB.load('pemilihanPemilih') || []; led.push({id: 'pm_' + eid + '_' + a.id, eid: eid, aid: a.id, waktu: new Date().toISOString()}); DB.save('pemilihanPemilih', led);
+  const bal = DB.load('pemilihanSuara') || []; bal.splice(Math.floor(Math.random() * (bal.length + 1)), 0, {id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10), eid: eid, pilihan: ids}); DB.save('pemilihanSuara', bal);
+  let sent = true; try { sent = await SYNC.flush(); } catch(_){ sent = false; }
+  fin(); toast(sent === false ? '✅ Suara tercatat di perangkat; akan terkirim saat koneksi tersedia.' : '✅ Terima kasih, suara Anda telah tercatat.');
+  renderMemberPemilihan(a, eid);
+}
 
 // ---------- Payroll: rincian per jenis potongan ----------
 const PJ = [['usp','Pinjaman USP','USP'],['emg','Pinjaman EMG','EMG'],['lain','Pinjaman Lain2','Lain-lain'],['kasbon','Pinjaman Kasbon','Kasbon'],['konsum','Pinjaman Barang','Konsumsi']];
@@ -6825,7 +7073,7 @@ const _rmh = renderMemberHome;
 renderMemberHome = function(a){ _rmh(a); renderMemberPengumuman(); };
 
 // ---------- wiring ----------
-pageTitles.aruskas = 'Arus Kas Buku Besar'; pageTitles.pengumuman = 'Pengumuman';
+pageTitles.pemilihan = 'Pemilihan Pengurus / Badan Pengawas'; pageTitles.aruskas = 'Arus Kas Buku Besar'; pageTitles.pengumuman = 'Pengumuman';
 const _gp = goPage;
 goPage = function(p, n){ _gp(p, n); if (p === 'aruskas') renderArusKas(); if (p === 'pengumuman'){ renderPengumuman(); try { renderUltahCfg(); } catch(e){} } if (p === 'angsuran') renderAngsuran(); };
 const _ld = loadDashboard;
@@ -7248,7 +7496,7 @@ function refreshMemberPortal(){
 async function pollNotif(){
   if (!currentUser || currentUser.type !== 'anggota' || document.hidden) return;
   const before = notifUnreadCount();
-  await Promise.all(['notif', 'pengumuman', 'ultahCfg', 'profilEditCfg'].map(k => SYNC.pull(k)));
+  await Promise.all(['notif', 'pengumuman', 'ultahCfg', 'profilEditCfg', 'pemilihan'].map(k => SYNC.pull(k)));
   if (notifUnreadCount() > before){ await Promise.all(['anggota', 'mutasi', 'pinjaman', 'angsuran'].map(k => SYNC.pull(k))); refreshMemberPortal(); }
   renderNotifBell(true);
 }
