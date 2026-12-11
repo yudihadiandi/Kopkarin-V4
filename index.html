@@ -16,8 +16,10 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.91', APP_BUILD = '2026-12-11';
+const APP_VERSION = '6.93', APP_BUILD = '2026-12-11';
 const APP_CHANGELOG = [
+['6.93', '2026-12-11', 'Anggota Pasif: akun login otomatis saat impor (username dan password awal = NIK), portal baca-saja berisi total wajib, dibayar, dan sisa; pengingat ganti password'],
+['6.92', '2026-12-11', 'Menu Mutasi Anggota Keluar: impor, daftar, dan ekspor Anggota Pasif (total simpanan wajib, dibayar, sisa tertahan)'],
 ['6.91', '2026-12-11', 'Pamflet calon: foto kembali ukuran penuh, tulisan Coblos No. diperkecil dan diturunkan; perbaikan pamflet visi misi yang tidak bisa digulir'],
 ['6.90', '2026-12-11', 'Log Aktivitas Login: tampil foto profil dan departemen; pamflet calon: foto diperkecil agar wajah tidak tertutup tulisan Coblos'],
 ['6.89', '2026-12-11', 'Pemilihan: jadwal dipisah menjadi masa kampanye dan pemungutan suara; perbaikan tombol lihat profil/pamflet calon, edit/hapus calon, dan kirim suara; surat suara tanpa cap waktu'],
@@ -413,8 +415,8 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.91 - Sistem Informasi Koperasi Karyawan</title>
-<meta name="app-version" content="6.91">
+<title>KOPKARIN v6.93 - Sistem Informasi Koperasi Karyawan</title>
+<meta name="app-version" content="6.93">
 <!-- KOPKARIN v6.52 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1836,6 +1838,15 @@ table .avatar-sm{width:44px;height:44px}
     <!-- MUTASI KELUAR -->
     <div class="section" id="sec-keluar">
       <div class="panel">
+        <div class="panel-head"><h6><i class="bi bi-people me-1"></i> Anggota Pasif (Pengembalian Simpanan Wajib)</h6>
+          <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-sm btn-outline-secondary" onclick="templatePasif()">Template</button>
+            <label class="btn btn-sm btn-success mb-0">Impor Anggota Pasif<input type="file" accept=".xlsx,.xls" class="d-none" onchange="importPasif(event)"></label>
+            <button class="btn btn-sm btn-outline-success" onclick="exportPasif()">XLS</button>
+          </div></div>
+        <div class="panel-body"><div class="small text-muted mb-2">Akun login dibuat otomatis: username dan password awal = NIK (16 digit). Di Excel, format kolom NIK sebagai <b>Teks</b> agar angkanya tidak berubah.</div><div id="pasifOut"></div></div>
+      </div>
+      <div class="panel">
         <div class="panel-head"><h6><i class="bi bi-person-dash me-1"></i> Mutasi Anggota Keluar</h6></div>
         <div class="panel-body">
           <div class="alert alert-info py-2 mb-3" style="font-size:12px">
@@ -3181,7 +3192,7 @@ function migrateData(){
   });
   const anggota = DB.load('anggota');
   anggota.forEach(a => {
-    if (nipOf(a) && !users.find(u => u.type === 'anggota' && (u.anggotaId == a.id || u.username === usernameOf(a)))){
+    if (nipOf(a) && !a.pasif && !users.find(u => u.type === 'anggota' && (u.anggotaId == a.id || u.username === usernameOf(a)))){
       users.push({id: uid(), username: usernameOf(a), password: 'password123', nama: a.nama, role: 'Anggota', type: 'anggota', anggotaId: a.id, active: 1, lastLogin: null});
       changed = true;
     }
@@ -5284,7 +5295,73 @@ function renderJadwalAngsuran(){
 }
 
 // ============ MUTASI KELUAR ============
-function renderMutasiKeluar(){ onPilihKeluarAnggota(); }
+function renderMutasiKeluar(){ onPilihKeluarAnggota(); renderPasif(); }
+
+// ============ ANGGOTA PASIF (disimpan di data anggota; tidak masuk kas, simpanan aktif, SHU, payroll) ============
+const PASIF_PERSEN = 32.49, PASIF_KOLOM = ['NIP','NIK','Nama','Departemen','Tanggal_Keluar','Total_Simpanan_Wajib','Jumlah_Dibayar','Tanggal_Bayar','No_Referensi'];
+function pasifRows(){
+  return DB.load('anggota').filter(a => a.pasif).map(a => { const p = a.pasif, sisa = p.totalWajib - p.dibayar;
+    return {NIP:noAng(a), NIK:a.nik || '', Nama:a.nama, Departemen:a.dept || '', Tanggal_Keluar:a.tglKeluar || '', Total_Simpanan_Wajib:p.totalWajib, Jumlah_Dibayar:p.dibayar, Tanggal_Bayar:p.tglBayar || '', No_Referensi:p.ref || '', Sisa:sisa,
+      Status: sisa <= 0 ? 'Lunas' : 'Tertahan - kasus'}; }).sort((x,y) => String(x.Nama).localeCompare(String(y.Nama), 'id'));
+}
+function renderPasif(){
+  const el = document.getElementById('pasifOut'); if (!el) return;
+  const r = pasifRows(), jml = k => r.reduce((z,x) => z + x[k], 0);
+  if (!r.length){ el.innerHTML = '<p class="text-muted small mb-0">Belum ada data. Unduh <b>Template</b>, isi, lalu impor.</p>'; return; }
+  el.innerHTML = '<div class="small mb-2"><b>' + r.length + ' orang</b> &bull; Total hak ' + rupiah(jml('Total_Simpanan_Wajib')) + ' &bull; Dibayar ' + rupiah(jml('Jumlah_Dibayar')) + ' &bull; <b>Sisa ' + rupiah(jml('Sisa')) + '</b></div>'
+    + '<div style="max-height:360px;overflow:auto" data-lenis-prevent><table class="table table-sm small" style="min-width:640px"><thead><tr><th>NIP</th><th>Nama</th><th class="text-end">Total Wajib</th><th class="text-end">Dibayar</th><th class="text-end">Sisa</th><th>Status</th></tr></thead><tbody>'
+    + r.map(x => '<tr><td>' + esc(x.NIP) + '</td><td>' + esc(x.Nama) + '</td><td class="text-end">' + rupiah(x.Total_Simpanan_Wajib) + '</td><td class="text-end">' + rupiah(x.Jumlah_Dibayar) + '</td><td class="text-end">' + rupiah(x.Sisa) + '</td><td>' + x.Status + '</td></tr>').join('') + '</tbody></table></div>';
+}
+function pasifSheet(rows, name){ const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows, rows.length ? undefined : {header:PASIF_KOLOM}), 'Anggota Pasif'); writeXLS(wb, name); }
+function templatePasif(){ pasifSheet([{NIP:'KRY-0001', NIK:'3273011205900001', Nama:'Contoh Nama (hapus baris ini)', Departemen:'', Tanggal_Keluar:'2024-01-31', Total_Simpanan_Wajib:10000000, Jumlah_Dibayar:'', Tanggal_Bayar:'2024-02-28', No_Referensi:''}], 'template-anggota-pasif.xlsx'); }
+function exportPasif(){ const r = pasifRows(); if (!r.length){ alert('Belum ada data anggota pasif.'); return; } pasifSheet(r, 'anggota-pasif-kopkarin.xlsx'); }
+function pasifAngka(v){ if (typeof v === 'number') return Math.round(v); const t = String(v || '').trim().replace(/^Rp\.?\s*/i, '').replace(/,\d{1,2}$/, ''); if (!t) return null; return /^\d{1,3}(\.\d{3})*$|^\d+$/.test(t) ? +t.replace(/\./g, '') : NaN; }
+function pasifNik(v){ return String(v == null ? '' : v).replace(/\D/g, ''); }
+function pasifProses(rows){
+  const data = DB.load('anggota'), users = DB.load('users'), err = [], warn = [], seen = new Set(); let baru = 0, ubah = 0, total = 0, bayar = 0, akun = 0;
+  rows.forEach((r, i) => {
+    const nip = String(r.NIP || '').trim(), nama = String(r.Nama || '').trim(), no = 'Baris ' + (i+2) + ': ';
+    if (!nip && !nama) return;
+    const T = pasifAngka(r.Total_Simpanan_Wajib); let B = pasifAngka(r.Jumlah_Dibayar);
+    if (!nip || !nama) return err.push(no + 'NIP/Nama kosong');
+    if (seen.has(nip)) return err.push(no + 'NIP ganda ' + nip);
+    if (!(T > 0)) return err.push(no + 'total simpanan wajib tidak valid');
+    if (B === null) B = Math.round(T * PASIF_PERSEN / 100);
+    if (!(B >= 0 && B <= T)) return err.push(no + 'jumlah dibayar tidak valid');
+    const lama = data.find(a => noAng(a) === nip);
+    if (lama && !lama.pasif) return err.push(no + 'NIP ' + nip + ' sudah ada di data anggota (' + lama.nama + ')');
+    seen.add(nip);
+    const nik = pasifNik(r.NIK);
+    const isi = {nik, nama, dept:String(r.Departemen || '').trim(), tglKeluar:toISO(r.Tanggal_Keluar), status:'keluar',
+      pasif:{totalWajib:T, dibayar:B, tglBayar:toISO(r.Tanggal_Bayar), ref:String(r.No_Referensi || '').trim()}};
+    let ag = lama;
+    if (lama){ Object.assign(lama, isi); ubah++; } else {
+      let id = nikId(nik) ?? uid(); if (data.some(a => String(a.id) === String(id))) id = uid();
+      ag = Object.assign({id, nomor:nip, noKaryawan:nip, tgl:'', foto:''}, isi); data.push(ag); baru++;
+    }
+    total += T; bayar += B;
+    if (nik.length !== 16) return warn.push(no + nama + ': NIK harus 16 digit, akun login tidak dibuat');
+    if (users.some(u => String(u.anggotaId) === String(ag.id) && u.type === 'anggota')) return;
+    if (users.some(u => u.username === nik)) return warn.push(no + nama + ': username (NIK) sudah dipakai akun lain, akun tidak dibuat');
+    users.push({id: uid(), username: nik, password: nik, nama, role: 'Anggota', type: 'anggota', anggotaId: ag.id, active: 1, lastLogin: null, pasif: true, wajibGanti: true}); akun++;
+  });
+  return {data, users, err, warn, baru, ubah, total, bayar, akun};
+}
+function importPasif(ev){
+  const f = ev.target.files[0]; if (!f) return;
+  const rd = new FileReader();
+  rd.onload = e => {
+    try {
+      const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array', cellDates:true});
+      const h = pasifProses(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:''}));
+      const lewat = (h.err.length ? '\n\n' + h.err.length + ' baris dilewati:\n' + h.err.slice(0, 12).join('\n') : '') + (h.warn.length ? '\n\nPeringatan (' + h.warn.length + '):\n' + h.warn.slice(0, 8).join('\n') : '');
+      if (!h.baru && !h.ubah){ alert('Tidak ada data valid.' + lewat); return; }
+      if (!confirm('Impor anggota pasif?\nBaru: ' + h.baru + ', diperbarui: ' + h.ubah + '\nTotal wajib: ' + rupiah(h.total) + '\nDibayar: ' + rupiah(h.bayar) + '\nSisa: ' + rupiah(h.total - h.bayar) + '\nAkun login baru: ' + h.akun + lewat)) return;
+      DB.save('anggota', h.data); if (h.akun) DB.save('users', h.users); renderPasif(); renderAnggota(); loadDashboard(); toast('✅ Data anggota pasif tersimpan');
+    } catch (x){ alert('File tidak dapat dibaca: ' + x.message); }
+  };
+  rd.readAsArrayBuffer(f); ev.target.value = '';
+}
 function onPilihKeluarAnggota(){
   const id = +document.getElementById('keluarAnggota').value;
   if (!id){ document.getElementById('infoKeluar').innerHTML = '<p class="text-muted">Pilih anggota.</p>'; return; }
@@ -5649,8 +5726,26 @@ function showMemberPortal(){
   document.getElementById('memberShell').style.display = 'block';
   const a = DB.load('anggota').find(x => x.id === currentUser.anggotaId);
   if (!a){ alert('Data anggota tidak ditemukan'); logout(); return; }
+  if (a.pasif){ showPasifPortal(a); return; }
   renderMemberHome(a);
   try { setTimeout(() => ultahPopupJikaHariIni(a), 600); } catch(e){}
+}
+function showPasifPortal(a){
+  const p = a.pasif || {}, sisa = (p.totalWajib || 0) - (p.dibayar || 0), sh = id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; };
+  document.getElementById('mName').textContent = a.nama; document.getElementById('mDept').textContent = a.dept || '-'; document.getElementById('mNo').textContent = noAng(a);
+  document.getElementById('mAvatar').innerHTML = a.foto ? '<img src="' + a.foto + '" alt="">' : esc(a.nama.charAt(0)); document.getElementById('mAvatar').onclick = null;
+  ['mAvatarCam','notifBtn'].forEach(sh);
+  const tabs = document.querySelector('#memberShell .member-tabs'); tabs.style.display = 'none';
+  document.querySelectorAll('#memberShell .msection').forEach(x => { x.style.display = 'none'; x.classList.remove('active'); });
+  let el = document.getElementById('pasifPortal');
+  if (!el){ el = document.createElement('div'); el.id = 'pasifPortal'; el.style.cssText = 'padding:12px 14px 28px;max-width:640px;margin:0 auto'; tabs.parentNode.insertBefore(el, tabs); }
+  const baris = (k, v, b) => '<div class="d-flex justify-content-between py-2 border-bottom small"><span class="text-muted">' + k + '</span><span class="' + (b ? 'fw-bold' : '') + '">' + v + '</span></div>';
+  el.innerHTML = '<div class="member-card navy mb-3"><div class="small opacity-75">Sisa simpanan wajib belum dibayarkan</div><div style="font-size:26px;font-weight:800">' + rupiah(sisa) + '</div><div class="small opacity-75 mt-1">' + (sisa > 0 ? 'Status: belum dibayarkan' : 'Status: lunas') + '</div></div>'
+    + '<div class="card border-0 shadow-sm"><div class="card-body">' + baris('Status keanggotaan', 'Keluar') + baris('Tanggal keluar', a.tglKeluar ? tgl(a.tglKeluar) : '-')
+    + baris('Total simpanan wajib', rupiah(p.totalWajib || 0)) + baris('Sudah dibayarkan', rupiah(p.dibayar || 0)) + baris('Tanggal pembayaran', p.tglBayar ? tgl(p.tglBayar) : '-') + baris('Sisa belum dibayarkan', rupiah(sisa), true)
+    + '<div class="small text-muted mt-3">Untuk informasi lebih lanjut, silakan hubungi pengurus KOPKARIN.</div>'
+    + '<button class="btn btn-outline-warning btn-sm mt-3" onclick="openGantiPass()"><i class="bi bi-key me-1"></i> Ganti Password</button></div></div>';
+  if (currentUser && currentUser.wajibGanti){ toast('🔐 Demi keamanan, silakan ganti password Anda.'); setTimeout(openGantiPass, 500); }
 }
 
 function switchMemberTab(tab){
@@ -7638,7 +7733,7 @@ async function simpanGantiPass(){
   if (baru.length < 6){ alert('Password baru minimal 6 karakter.'); return; }
   if (baru === lama){ alert('Password baru harus berbeda dari password lama.'); return; }
   if (baru !== kf){ alert('Konfirmasi password tidak sama.'); return; }
-  u.password = baru; DB.save('users', users); currentUser = u; sessionStorage.setItem('kopkarin_user', JSON.stringify(u));
+  u.password = baru; delete u.wajibGanti; DB.save('users', users); currentUser = u; sessionStorage.setItem('kopkarin_user', JSON.stringify(u));
   bootstrap.Modal.getOrCreateInstance(document.getElementById('modalGantiPass')).hide();
   logLogin('ubah-password', u, 'Mengganti password sendiri'); toast('✅ Password berhasil diganti.');
 }
