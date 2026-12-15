@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.94', APP_BUILD = '2026-12-13';
+const APP_VERSION = '6.95', APP_BUILD = '2026-12-15';
 const APP_CHANGELOG = [
+['6.95', '2026-12-15', 'Password awal login anggota = NIK (KTP) menggantikan password123 (anggota baru, impor, dan akun lama yang belum pernah ganti password); keterangan Login Anggota diperbarui; Kartu Anggota: tombol Simpan Gambar (PNG) dan Bagikan'],
 ['6.94', '2026-12-13', 'Kartu Anggota desain baru (potret, foto bulat, nama otomatis disingkat, QR); menu Kartu Anggota: pengaturan QR dan warna, cetak massal per departemen atau daftar NIP'],
 ['6.93', '2026-12-11', 'Anggota Pasif: akun login otomatis saat impor (username dan password awal = NIK), portal baca-saja berisi total wajib, dibayar, dan sisa; pengingat ganti password'],
 ['6.92', '2026-12-11', 'Menu Mutasi Anggota Keluar: impor, daftar, dan ekspor Anggota Pasif (total simpanan wajib, dibayar, sisa tertahan)'],
@@ -1125,7 +1126,7 @@ table .avatar-sm{width:44px;height:44px}
       </div>
       <div class="demo-box mt-3 d-none" id="demoBoxMember" style="background:#e0f2fe;border-color:#7dd3fc;color:#075985">
         <b>Login Anggota:</b><br>
-        Gunakan <b>NIP Karyawan</b> Cth:(8888-8888) sebagai username.<br>Password awal: password123. Password diganti sendiri, Lupa password hanya dapat dilakukan oleh Admin.
+        Gunakan <b>NIP Karyawan</b> Cth:(8888-8888) sebagai username.<br>Password login: <b>NIK (KTP)</b>. Password pengganti dapat diubah sendiri setelah login. Lupa password hanya dapat direset oleh Admin.
       </div>
       <div class="text-center mt-3" style="font-size:12px;color:#6b7280">KOPKARIN <b>v<span class="app-ver"></span></b> • build <span class="app-build"></span></div>
     </div>
@@ -2489,6 +2490,8 @@ table .avatar-sm{width:44px;height:44px}
     <div class="modal-body p-0" style="background:#e9edf3"><iframe id="kartuPrevFrame" style="width:100%;height:340px;border:0" title="Kartu Anggota"></iframe></div>
     <div class="modal-footer flex-wrap gap-2">
       <button class="btn btn-outline-primary" onclick="kartuPrevPdf()"><i class="bi bi-download me-1"></i> Unduh PDF</button>
+      <button class="btn btn-outline-success" onclick="kartuPrevGambar(false)"><i class="bi bi-image me-1"></i> Simpan Gambar</button>
+      <button class="btn btn-outline-success" onclick="kartuPrevGambar(true)"><i class="bi bi-share me-1"></i> Bagikan</button>
       <button class="btn btn-primary-c" onclick="kartuPrevPrint()"><i class="bi bi-printer me-1"></i> Cetak</button>
     </div>
   </div></div>
@@ -3155,6 +3158,10 @@ function repairLegacyIndexSchedule(p){
   return changed;
 }
 
+function pwAwalAnggota(a){
+  const n = String(a && a.nik != null ? a.nik : '').replace(/\D/g, '') || String(a && a.nik != null ? a.nik : '').trim();
+  return n || 'password123';
+}
 function ensureSuperAdmin(){
   const us = DB.load('users'); let sa = us.find(u => u.type === 'admin' && u.role === 'Super Admin');
   if (!sa){
@@ -3186,6 +3193,11 @@ function migrateData(){
   const adminUsernames = ['superadmin','admin','bendahara','kasir'];
   users.forEach(u => {
     if (!u.type){ u.type = (adminUsernames.includes(u.username) || u.role !== 'Anggota') ? 'admin' : 'anggota'; changed = true; }
+    if (u.type === 'anggota' && u.password === 'password123' && !u.wajibGanti){
+      const agm = DB.load('anggota').find(a => (u.anggotaId && a.id == u.anggotaId) || usernameOf(a) === u.username);
+      const pw = agm ? pwAwalAnggota(agm) : '';
+      if (pw && pw !== 'password123'){ u.password = pw; changed = true; }
+    }
     if (u.type === 'anggota' && !u.anggotaId){
       const ag = DB.load('anggota').find(a => a.nomor === u.username || usernameOf(a) === u.username || a.nama === u.nama);
       if (ag) { u.anggotaId = ag.id; changed = true; }
@@ -3194,7 +3206,7 @@ function migrateData(){
   const anggota = DB.load('anggota');
   anggota.forEach(a => {
     if (nipOf(a) && !a.pasif && !users.find(u => u.type === 'anggota' && (u.anggotaId == a.id || u.username === usernameOf(a)))){
-      users.push({id: uid(), username: usernameOf(a), password: 'password123', nama: a.nama, role: 'Anggota', type: 'anggota', anggotaId: a.id, active: 1, lastLogin: null});
+      users.push({id: uid(), username: usernameOf(a), password: pwAwalAnggota(a), nama: a.nama, role: 'Anggota', type: 'anggota', anggotaId: a.id, active: 1, lastLogin: null});
       changed = true;
     }
   });
@@ -3777,9 +3789,10 @@ function simpanAnggota(){
     if (data.some(x => String(x.id) === String(newId))){ showAngTab('tabPribadi'); alert('NIK ' + nik + ' sudah terdaftar.'); return; }
     data.push({ id: newId, nomor: num, status: 'aktif', ...payload });
     const users = DB.load('users');
-    users.push({id: uid(), username: nip, password: 'password123', nama, role: 'Anggota', type: 'anggota', anggotaId: newId, active: 1, lastLogin: null});
+    const pwNik = pwAwalAnggota({nik});
+    users.push({id: uid(), username: nip, password: pwNik, nama, role: 'Anggota', type: 'anggota', anggotaId: newId, active: 1, lastLogin: null});
     DB.save('users', users);
-    alert('✅ Anggota ditambahkan.\nLogin portal:\nUsername (NIP): ' + nip + '\nPassword: password123');
+    alert('✅ Anggota ditambahkan.\nLogin portal:\nUsername (NIP): ' + nip + '\nPassword: ' + pwNik + ' (NIK)');
   }
   DB.save('anggota', data);
   bootstrap.Modal.getInstance(document.getElementById('modalAnggota')).hide();
@@ -4084,12 +4097,12 @@ function prosesImport(){
       waris: s(['Ahli_Waris','waris']), warisHub: s(['Hubungan_Waris','hubungan']), warisHp: s(['HP_Ahli_Waris']),
       status: 'aktif', foto: ''
     });
-    users.push({id: uid(), username: nip, password: 'password123', nama, role: 'Anggota', type: 'anggota', anggotaId: newId, active: 1, lastLogin: null});
+    users.push({id: uid(), username: nip, password: pwAwalAnggota({nik}), nama, role: 'Anggota', type: 'anggota', anggotaId: newId, active: 1, lastLogin: null});
     success++;
   });
   DB.save('anggota', anggota);
   DB.save('users', users);
-  alert('✅ Import selesai!\nBerhasil: '+success+'\nDilewati: '+skip+' (Nama/NIK/NIP kosong, atau NIK/NIP sudah terdaftar)\nUsername login anggota = NIP');
+  alert('✅ Import selesai!\nBerhasil: '+success+'\nDilewati: '+skip+' (Nama/NIK/NIP kosong, atau NIK/NIP sudah terdaftar)\nUsername login anggota = NIP, password awal = NIK');
   bootstrap.Modal.getInstance(document.getElementById('modalImport')).hide();
   initKaryawanUI(); renderAnggota(); fillAnggotaDropdowns(); loadDashboard();
 }
@@ -7624,7 +7637,7 @@ async function simpanGantiPass(){
 function gantiPassUser(id){
   if (!isSuperAdmin()){ alert('Hanya Super Admin yang dapat mengganti password user.'); return; }
   const users = DB.load('users'), u = users.find(x => x.id === id); if (!u) return;
-  const np = prompt('Password baru untuk ' + u.nama + ' (' + u.username + ')\nMinimal 6 karakter:', 'password123'); if (np === null) return;
+  const np = prompt('Password baru untuk ' + u.nama + ' (' + u.username + ')\nMinimal 6 karakter:', (u.type === 'anggota' ? pwAwalAnggota(DB.load('anggota').find(a => a.id == u.anggotaId) || {}) : 'password123')); if (np === null) return;
   if (np.length < 6){ alert('Password minimal 6 karakter.'); return; }
   u.password = np; DB.save('users', users); renderUsers(); logLogin('ubah-password', u, 'Diganti oleh ' + currentUser.username); toast('✅ Password ' + esc(u.username) + ' diganti.');
 }
@@ -11950,6 +11963,26 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     const d = new window.jspdf.jsPDF({unit:'mm', format:[MM_W, MM_H]});
     d.addImage((await gambarKartu(a)).toDataURL('image/jpeg', .93), 'JPEG', 0, 0, MM_W, MM_H);
     d.save(namaFile(a) + '.pdf');
+  };
+
+  window.kartuPrevGambar = async function(bagikan){
+    const a = cariAnggota(_kartuId); if (!a) return;
+    try {
+      const cv = await gambarKartu(a, 1011);
+      const blob = await new Promise((ok, gagal) => cv.toBlob(b => b ? ok(b) : gagal(new Error('Gambar gagal dibuat')), 'image/png'));
+      const nama = namaFile(a) + '.png';
+      if (bagikan && navigator.share){
+        const f = new File([blob], nama, {type: 'image/png'});
+        if (!navigator.canShare || navigator.canShare({files: [f]})){
+          try { await navigator.share({files: [f], title: 'Kartu Anggota - ' + a.nama}); return; }
+          catch(e){ if (e && e.name === 'AbortError') return; }
+        }
+      }
+      const u = URL.createObjectURL(blob), l = document.createElement('a');
+      l.href = u; l.download = nama; document.body.appendChild(l); l.click(); l.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 4000);
+      toast(bagikan ? 'Perangkat ini belum mendukung berbagi, gambar disimpan.' : 'Gambar kartu disimpan (' + nama + ').');
+    } catch(e){ console.error(e); alert('Gagal membuat gambar kartu: ' + (e && e.message || e)); }
   };
 
   // ---------- halaman admin ----------
