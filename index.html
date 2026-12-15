@@ -18,7 +18,7 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
 const APP_VERSION = '6.96', APP_BUILD = '2026-12-15';
 const APP_CHANGELOG = [
-['6.96', '2026-12-15', 'Menu Koreksi Selisih Pinjaman (jadwal cicilan lunas tetapi piutang masih tercatat): pindai, pratinjau, dan koreksi massal tanpa mengubah kas; Koreksi Angsuran kini ikut menyamakan sisa pokok dan status pinjaman'],
+['6.96', '2026-12-15', 'Koreksi Selisih Pinjaman: pindai jadwal lunas vs piutang, tombol Koreksi Semua (tanpa batas baris), koreksi otomatis saat periode berganti (dapat dimatikan), tanpa mengubah kas; Koreksi Angsuran kini ikut menyamakan sisa pokok dan status pinjaman'],
 ['6.95', '2026-12-15', 'Password awal login anggota = NIK (KTP) menggantikan password123 (anggota baru, impor, dan akun lama yang belum pernah ganti password); keterangan Login Anggota diperbarui; Kartu Anggota: tombol Simpan Gambar (PNG) dan Bagikan'],
 ['6.94', '2026-12-13', 'Kartu Anggota desain baru (potret, foto bulat, nama otomatis disingkat, QR); menu Kartu Anggota: pengaturan QR dan warna, cetak massal per departemen atau daftar NIP'],
 ['6.93', '2026-12-11', 'Anggota Pasif: akun login otomatis saat impor (username dan password awal = NIK), portal baca-saja berisi total wajib, dibayar, dan sisa; pengingat ganti password'],
@@ -12120,7 +12120,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   const LBL = {A:'Jadwal lunas semua, piutang masih tercatat', B:'Status Lunas, sisa pokok masih ada', D:'Sisa pokok ≠ pokok jadwal belum lunas'};
 
   function kslScan(){
-    const out = [];
+    const out = []; let cnt = null;
+    const nAngOf = id => { if (!cnt){ cnt = new Map(); (DB.load('angsuran') || []).forEach(g => { const k = String(g.pinjamanId); cnt.set(k, (cnt.get(k) || 0) + 1); }); } return cnt.get(String(id)) || 0; };
     (DB.load('pinjaman') || []).forEach(p => {
       const jd = Array.isArray(p.jadwal) ? p.jadwal : []; if (!jd.length) return;
       const sp = Math.max(0, num(p.sisaPokok)), bel = belumRows(p), sb = Math.round(sumBelum(p));
@@ -12131,7 +12132,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       } else if (p.status === 'lunas' && sp > 0){ k = 'B'; baru = 0; }
       if (!k) return;
       const lastRow = jd.slice().sort((x,y) => (+x.ke||0)-(+y.ke||0)).pop();
-      out.push({p, a: ANGF(p.anggotaId), k, sp, baru, lastDue: lastRow ? lastRow.tanggal : '', nBel: bel.length, nAng: (DB.load('angsuran') || []).filter(g => String(g.pinjamanId) === String(p.id)).length});
+      out.push({p, a: ANGF(p.anggotaId), k, sp, baru, lastDue: lastRow ? lastRow.tanggal : '', nBel: bel.length, nAng: nAngOf(p.id)});
     });
     return out.sort((x,y) => String(x.a.nama||'').localeCompare(String(y.a.nama||'')));
   }
@@ -12145,9 +12146,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       '<div class="d-flex flex-wrap gap-2 align-items-center mb-2"><input id="kslCari" class="form-control form-control-sm" style="max-width:260px" placeholder="Cari nama / NIP / no. pinjaman">' +
       '<select id="kslKat" class="form-select form-select-sm" style="max-width:300px"><option value="">Semua kasus</option><option value="A">' + LBL.A + '</option><option value="B">' + LBL.B + '</option><option value="D">' + LBL.D + '</option></select>' +
       '<label class="small ms-2"><input type="checkbox" class="form-check-input me-1" id="kslAll"> Pilih semua tampil</label><span class="small text-muted ms-auto" id="kslNote"></span></div>' +
+      '<div class="form-check form-switch small mb-2"><input class="form-check-input" type="checkbox" id="kslAutoCb"><label class="form-check-label" for="kslAutoCb">Koreksi otomatis setiap periode berganti (hanya kasus jadwal lunas / status lunas; dicatat di log)</label></div>' +
       '<div class="table-responsive"><table class="table table-sm align-middle" style="font-size:12px"><thead><tr><th></th><th>Anggota</th><th>Pinjaman</th><th>Kondisi</th><th class="text-end">Sisa Pokok Kini</th><th class="text-end">Menjadi</th></tr></thead><tbody id="kslBody"></tbody></table></div></div>' +
-      '<div class="modal-footer"><span class="me-auto small fw-semibold" id="kslTotal"></span><button class="btn btn-light" data-bs-dismiss="modal">Tutup</button><button class="btn btn-danger" onclick="kslTerapkan()"><i class="bi bi-check2-circle me-1"></i> Terapkan Koreksi</button></div>' +
+      '<div class="modal-footer"><span class="me-auto small fw-semibold" id="kslTotal"></span><button class="btn btn-light" data-bs-dismiss="modal">Tutup</button><button class="btn btn-outline-danger" id="kslSemua" onclick="kslTerapkanSemua()">Koreksi Semua</button><button class="btn btn-danger" onclick="kslTerapkan()"><i class="bi bi-check2-circle me-1"></i> Terapkan yang Dicentang</button></div>' +
       '</div></div></div>');
+    document.getElementById('kslAutoCb').checked = cfgAuto().aktif;
+    document.getElementById('kslAutoCb').addEventListener('change', function(){ if (ro()){ this.checked = !this.checked; alert('Akun ini hanya dapat melihat.'); return; } DB.set('kslAuto', Object.assign(cfgAuto(), {aktif: this.checked})); toast(this.checked ? 'Koreksi otomatis diaktifkan.' : 'Koreksi otomatis dimatikan.'); });
     document.getElementById('kslCari').addEventListener('input', kslRender);
     document.getElementById('kslKat').addEventListener('change', kslRender);
     document.getElementById('kslAll').addEventListener('change', function(){ document.querySelectorAll('.ksl-cb').forEach(c => { c.checked = this.checked; }); kslHitung(); });
@@ -12158,7 +12162,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     let rows = kslScan(); const total = rows.length;
     if (kat) rows = rows.filter(r => r.k === kat);
     if (q) rows = rows.filter(r => [r.a.nama, noAng(r.a), r.a.noKaryawan, r.p.no].join(' ').toLowerCase().includes(q));
-    const shown = rows.slice(0, 300);
+    const shown = rows.slice(0, 300), semua = rows.filter(r => kat ? true : r.k !== 'D');
+    const bs = document.getElementById('kslSemua'); if (bs){ bs.textContent = 'Koreksi Semua (' + semua.length + ')'; bs.disabled = !semua.length; }
     document.getElementById('kslBody').innerHTML = shown.length ? shown.map(r => {
       const det = r.k === 'A' ? 'Jadwal ' + (r.p.jadwal||[]).length + '/' + (r.p.jadwal||[]).length + ' lunas, jatuh tempo terakhir <b>' + bl(r.lastDue) + '</b>'
         : r.k === 'B' ? 'Status Lunas' + (r.p.tanggalLunas ? ' (' + tgl(r.p.tanggalLunas) + ')' : '')
@@ -12181,19 +12186,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     kslRender(); bootstrap.Modal.getOrCreateInstance(document.getElementById('modalKsl')).show();
   };
 
-  window.kslTerapkan = function(){
-    if (ro()){ alert('Akun ini hanya dapat melihat.'); return; }
-    const ids = Array.from(document.querySelectorAll('.ksl-cb:checked')).map(c => c.value);
-    if (!ids.length){ alert('Centang minimal satu pinjaman.'); return; }
-    const info = new Map(kslScan().map(r => [String(r.p.id), r]));
-    const daftar = ids.map(id => info.get(String(id))).filter(Boolean);
-    if (!daftar.length){ alert('Data sudah berubah. Silakan muat ulang daftar.'); kslRender(); return; }
-    if (!confirm('Terapkan koreksi untuk ' + daftar.length + ' pinjaman?\n\n' + daftar.slice(0,10).map(r => (r.a.nama||'-') + ' • ' + r.p.no + ' • ' + rupiah(r.sp) + ' → ' + rupiah(r.baru)).join('\n') + (daftar.length > 10 ? '\n…' : '') + '\n\nSaldo kas tidak diubah.')) return;
-    const pins = DB.load('pinjaman'), today = todayStr(), who = (typeof currentUser !== 'undefined' && currentUser && currentUser.username) || 'admin', lg = DB.load('koreksi_log') || [], det = [];
+  // Inti koreksi: dipakai tombol manual dan proses otomatis. daftar = hasil kslScan().
+  function kslProses(daftar, oleh){
+    const pins = DB.load('pinjaman'), today = todayStr(), who = oleh || (typeof currentUser !== 'undefined' && currentUser && currentUser.username) || 'admin', lg = DB.load('koreksi_log') || [], det = [];
     try { localStorage.setItem('kop_backup_pinjaman_selisih_' + Date.now(), JSON.stringify(pins)); } catch(e){}
-    let n = 0;
+    const byId = new Map(pins.map(x => [String(x.id), x])); let n = 0;
     daftar.forEach(r => {
-      const p = pins.find(x => String(x.id) === String(r.p.id)); if (!p) return;
+      const p = byId.get(String(r.p.id)); if (!p) return;
       const sebelum = {status: p.status, sisaPokok: num(p.sisaPokok), legacySisaJasa: p.legacySisaJasa, legacySisaTenor: p.legacySisaTenor};
       if (r.k === 'D'){ p.sisaPokok = r.baru; }
       else {
@@ -12205,12 +12204,68 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       lg.push({tgl: new Date().toISOString(), user: who, jenis: 'koreksi-selisih-pinjaman', pinjaman: p.no, kasus: r.k, sebelum: sebelum, sesudah: {status: p.status, sisaPokok: p.sisaPokok}, catatan: 'Disamakan dengan jadwal; kas tidak diubah (dipotong lewat payroll)'});
       det.push(p.no + ' • ' + (r.a.nama || '-') + ' • ' + rupiah(r.sp) + ' → ' + rupiah(p.sisaPokok)); n++;
     });
+    if (!n) return 0;
     window._auditReason = 'Koreksi selisih jadwal vs piutang pinjaman';
     try { DB.save('pinjaman', pins); DB.save('koreksi_log', lg); } finally { window._auditReason = ''; }
-    try { const lgs = DB.load('logs') || []; lgs.push({id: uid(), tanggal: today, user: who, aksi: 'KOREKSI SELISIH PINJAMAN', detail: n + ' pinjaman • non-kas | ' + det.slice(0,20).join('; ')}); DB.save('logs', lgs); } catch(e){}
+    try { const lgs = DB.load('logs') || []; lgs.push({id: uid(), tanggal: today, user: who, aksi: 'KOREKSI SELISIH PINJAMAN', detail: n + ' pinjaman • non-kas | ' + det.slice(0,20).join('; ') + (det.length > 20 ? ' …' : '')}); DB.save('logs', lgs); } catch(e){}
     ['renderPinjaman','renderAngsuran','renderPayroll','profilPiutangRender','loadDashboard'].forEach(f => { try { if (typeof window[f] === 'function') window[f](); } catch(e){} });
-    kslRender(); toast('✅ ' + n + ' pinjaman dikoreksi. Kas tidak berubah.');
+    return n;
+  }
+  function kslKonfirmasi(daftar, judul){
+    return confirm(judul + ' ' + daftar.length + ' pinjaman?\n\n' + daftar.slice(0,10).map(r => (r.a.nama||'-') + ' • ' + r.p.no + ' • ' + rupiah(r.sp) + ' → ' + rupiah(r.baru)).join('\n') + (daftar.length > 10 ? '\n… dan ' + (daftar.length - 10) + ' lainnya' : '') + '\n\nSaldo kas tidak diubah.');
+  }
+  window.kslTerapkan = function(){
+    if (ro()){ alert('Akun ini hanya dapat melihat.'); return; }
+    const ids = Array.from(document.querySelectorAll('.ksl-cb:checked')).map(c => String(c.value));
+    if (!ids.length){ alert('Centang minimal satu pinjaman.'); return; }
+    const info = new Map(kslScan().map(r => [String(r.p.id), r]));
+    const daftar = ids.map(id => info.get(id)).filter(Boolean);
+    if (!daftar.length){ alert('Data sudah berubah. Silakan muat ulang daftar.'); kslRender(); return; }
+    if (!kslKonfirmasi(daftar, 'Terapkan koreksi untuk')) return;
+    const n = kslProses(daftar); kslRender(); toast('✅ ' + n + ' pinjaman dikoreksi. Kas tidak berubah.');
   };
+  // Koreksi Semua: seluruh hasil pindai sesuai filter, tanpa batas 300 baris. Filter "Semua kasus" tidak menyertakan kasus D.
+  window.kslTerapkanSemua = function(){
+    if (ro()){ alert('Akun ini hanya dapat melihat.'); return; }
+    const q = (document.getElementById('kslCari').value || '').trim().toLowerCase(), kat = document.getElementById('kslKat').value;
+    let rows = kslScan(); rows = kat ? rows.filter(r => r.k === kat) : rows.filter(r => r.k !== 'D');
+    if (q) rows = rows.filter(r => [r.a.nama, noAng(r.a), r.a.noKaryawan, r.p.no].join(' ').toLowerCase().includes(q));
+    if (!rows.length){ alert('Tidak ada pinjaman yang cocok.'); return; }
+    if (!kslKonfirmasi(rows, 'KOREKSI SEMUA:')) return;
+    const n = kslProses(rows); kslRender(); toast('✅ ' + n + ' pinjaman dikoreksi. Kas tidak berubah.');
+  };
+
+  // ----- Koreksi otomatis saat periode berganti -----
+  function cfgAuto(){ return Object.assign({aktif: true, last: '', total: 0}, DB.get('kslAuto', {}) || {}); }
+  function kslAuto(alasan){
+    try {
+      if (typeof currentUser === 'undefined' || !currentUser || currentUser.type !== 'admin' || ro()) return false;
+      const c = cfgAuto(); if (!c.aktif) return false;
+      const per = curPeriode(); if (alasan === 'jalan' && c.last === per) return false;
+      const rows = kslScan().filter(r => r.k !== 'D');          // hanya kasus aman (A dan B)
+      const n = rows.length ? kslProses(rows, 'otomatis (' + currentUser.username + ')') : 0;
+      DB.set('kslAuto', Object.assign(c, {last: per, total: num(c.total) + n, terakhir: new Date().toISOString(), terakhirJumlah: n}));
+      if (n) toast('🔧 Koreksi otomatis: ' + n + ' pinjaman disamakan (jadwal lunas, periode ' + periodeLabel(per) + ').');
+      return true;
+    } catch(e){ console.warn('Koreksi otomatis gagal:', e); return false; }
+  }
+  window.kslAuto = kslAuto;
+  // Jalan sekali per periode setelah data selesai dimuat/sinkron; juga saat bulan berganti ketika aplikasi terbuka.
+  (function(){
+    let siapSejak = 0;
+    setInterval(() => {
+      try {
+        if (typeof currentUser === 'undefined' || !currentUser || currentUser.type !== 'admin') { siapSejak = 0; return; }
+        if (cfgAuto().last === curPeriode()) return;
+        if (!(DB.load('pinjaman') || []).length) return;
+        if (!siapSejak) siapSejak = Date.now();
+        if (Date.now() - siapSejak < 8000) return;           // beri waktu sinkron dari server
+        if (kslAuto('jalan')) siapSejak = 0;
+      } catch(e){}
+    }, 4000);
+  })();
+  // Saat periode payroll diganti di halaman Potongan Payroll (mis. ke 07/2026), cek selisih lebih dulu.
+  document.addEventListener('change', e => { if (e.target && e.target.id === 'prPeriode') { if (kslAuto('periode-payroll')) { try { renderPayroll(); } catch(_){} } } });
 
   // ----- Perbaikan akar masalah: Koreksi Angsuran harus ikut menyamakan sisa pokok & status pinjaman -----
   function selaraskanPinjaman(pid){
