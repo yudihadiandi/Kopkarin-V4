@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.95', APP_BUILD = '2026-12-15';
+const APP_VERSION = '6.96', APP_BUILD = '2026-12-15';
 const APP_CHANGELOG = [
+['6.96', '2026-12-15', 'Menu Koreksi Selisih Pinjaman (jadwal cicilan lunas tetapi piutang masih tercatat): pindai, pratinjau, dan koreksi massal tanpa mengubah kas; Koreksi Angsuran kini ikut menyamakan sisa pokok dan status pinjaman'],
 ['6.95', '2026-12-15', 'Password awal login anggota = NIK (KTP) menggantikan password123 (anggota baru, impor, dan akun lama yang belum pernah ganti password); keterangan Login Anggota diperbarui; Kartu Anggota: tombol Simpan Gambar (PNG) dan Bagikan'],
 ['6.94', '2026-12-13', 'Kartu Anggota desain baru (potret, foto bulat, nama otomatis disingkat, QR); menu Kartu Anggota: pengaturan QR dan warna, cetak massal per departemen atau daftar NIP'],
 ['6.93', '2026-12-11', 'Anggota Pasif: akun login otomatis saat impor (username dan password awal = NIK), portal baca-saja berisi total wajib, dibayar, dan sisa; pengingat ganti password'],
@@ -1463,6 +1464,7 @@ table .avatar-sm{width:44px;height:44px}
           <div class="d-flex gap-2">
             <button class="btn btn-sm btn-outline-success" onclick="exportPinjamanXLS()" style="font-size:12px"><i class="bi bi-file-excel"></i> XLS</button>
             <button class="btn btn-sm btn-outline-danger" onclick="openSinkronTerpotong()" style="font-size:12px"><i class="bi bi-arrow-repeat"></i> Sinkron Angsuran Terpotong</button>
+            <button class="btn btn-sm btn-outline-primary" onclick="openKoreksiSelisih()" style="font-size:12px"><i class="bi bi-clipboard2-check"></i> Koreksi Selisih Pinjaman</button>
             <button class="btn btn-sm btn-outline-dark" onclick="openPulihkan()" style="font-size:12px"><i class="bi bi-arrow-counterclockwise"></i> Pulihkan Pinjaman Tertutup</button>
             <button class="btn btn-sm btn-warning fw-bold" onclick="openPelunasan()" style="font-size:12px"><i class="bi bi-check2-all"></i> Pelunasan Pinjaman</button>
             <button class="btn btn-sm btn-primary-c" onclick="openPinjamanModal()" style="font-size:12px"><i class="bi bi-plus-lg"></i> Ajukan Pinjaman</button>
@@ -12101,6 +12103,136 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     if (typeof pageTitles !== 'undefined' && typeof goPage === 'function' && document.getElementById('sec-laporan')){ try { pasang(); } catch(e){ console.error('Kartu:', e); } return; }
     if (++coba < 150) setTimeout(tunggu, 200);
   })();
+})();
+</script>
+
+<script>
+// ============ v6.96 : KOREKSI SELISIH PINJAMAN (jadwal lunas vs piutang) ============
+// Masalah: jadwal cicilan (jadwal[].status) dan piutang (sisaPokok/status) disimpan terpisah, sehingga bisa tidak sinkron
+// (mis. setelah Koreksi Angsuran, Hitung Sisa dari Tanggal, atau potongan payroll yang tidak tercatat utuh).
+// Menu ini memindai selisih, lalu menyamakan. Kas TIDAK diubah (pembayaran sudah dipotong lewat payroll).
+(function(){
+  const num = v => +v || 0;
+  const ro = () => { try { return typeof isReadOnly === 'function' && isReadOnly(); } catch(e){ return false; } };
+  const belumRows = p => (p.jadwal || []).filter(j => j.status !== 'lunas');
+  const sumBelum = p => belumRows(p).reduce((s,j) => s + num(j.pokok), 0);
+  const bl = d => { const s = String(d||'').slice(0,7); return s ? s.slice(5,7) + '/' + s.slice(0,4) : '-'; };
+  const LBL = {A:'Jadwal lunas semua, piutang masih tercatat', B:'Status Lunas, sisa pokok masih ada', D:'Sisa pokok ≠ pokok jadwal belum lunas'};
+
+  function kslScan(){
+    const out = [];
+    (DB.load('pinjaman') || []).forEach(p => {
+      const jd = Array.isArray(p.jadwal) ? p.jadwal : []; if (!jd.length) return;
+      const sp = Math.max(0, num(p.sisaPokok)), bel = belumRows(p), sb = Math.round(sumBelum(p));
+      let k = '', baru = 0;
+      if (p.status === 'cair'){
+        if (!bel.length){ k = 'A'; baru = 0; }
+        else if (Math.abs(sp - sb) > 1){ k = 'D'; baru = sb; }
+      } else if (p.status === 'lunas' && sp > 0){ k = 'B'; baru = 0; }
+      if (!k) return;
+      const lastRow = jd.slice().sort((x,y) => (+x.ke||0)-(+y.ke||0)).pop();
+      out.push({p, a: ANGF(p.anggotaId), k, sp, baru, lastDue: lastRow ? lastRow.tanggal : '', nBel: bel.length, nAng: (DB.load('angsuran') || []).filter(g => String(g.pinjamanId) === String(p.id)).length});
+    });
+    return out.sort((x,y) => String(x.a.nama||'').localeCompare(String(y.a.nama||'')));
+  }
+
+  function kslEnsureModal(){
+    if (document.getElementById('modalKsl')) return;
+    document.body.insertAdjacentHTML('beforeend',
+      '<div class="modal fade" id="modalKsl" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">' +
+      '<div class="modal-header"><h6 class="modal-title"><i class="bi bi-clipboard2-check me-1"></i> Koreksi Selisih Pinjaman (Jadwal vs Piutang)</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>' +
+      '<div class="modal-body"><div class="alert alert-info py-2" style="font-size:12px">Memindai pinjaman yang <b>jadwal cicilannya sudah lunas tetapi piutang (sisa pokok) masih tercatat</b>, status Lunas tetapi sisa pokok masih ada, atau sisa pokok tidak sama dengan jumlah pokok jadwal yang belum lunas. Koreksi menyamakan data pinjaman saja; <b>saldo kas tidak berubah</b> karena pembayaran sudah dipotong lewat payroll. Cadangan data disimpan otomatis dan setiap koreksi dicatat di log.</div>' +
+      '<div class="d-flex flex-wrap gap-2 align-items-center mb-2"><input id="kslCari" class="form-control form-control-sm" style="max-width:260px" placeholder="Cari nama / NIP / no. pinjaman">' +
+      '<select id="kslKat" class="form-select form-select-sm" style="max-width:300px"><option value="">Semua kasus</option><option value="A">' + LBL.A + '</option><option value="B">' + LBL.B + '</option><option value="D">' + LBL.D + '</option></select>' +
+      '<label class="small ms-2"><input type="checkbox" class="form-check-input me-1" id="kslAll"> Pilih semua tampil</label><span class="small text-muted ms-auto" id="kslNote"></span></div>' +
+      '<div class="table-responsive"><table class="table table-sm align-middle" style="font-size:12px"><thead><tr><th></th><th>Anggota</th><th>Pinjaman</th><th>Kondisi</th><th class="text-end">Sisa Pokok Kini</th><th class="text-end">Menjadi</th></tr></thead><tbody id="kslBody"></tbody></table></div></div>' +
+      '<div class="modal-footer"><span class="me-auto small fw-semibold" id="kslTotal"></span><button class="btn btn-light" data-bs-dismiss="modal">Tutup</button><button class="btn btn-danger" onclick="kslTerapkan()"><i class="bi bi-check2-circle me-1"></i> Terapkan Koreksi</button></div>' +
+      '</div></div></div>');
+    document.getElementById('kslCari').addEventListener('input', kslRender);
+    document.getElementById('kslKat').addEventListener('change', kslRender);
+    document.getElementById('kslAll').addEventListener('change', function(){ document.querySelectorAll('.ksl-cb').forEach(c => { c.checked = this.checked; }); kslHitung(); });
+  }
+
+  function kslRender(){
+    const q = (document.getElementById('kslCari').value || '').trim().toLowerCase(), kat = document.getElementById('kslKat').value;
+    let rows = kslScan(); const total = rows.length;
+    if (kat) rows = rows.filter(r => r.k === kat);
+    if (q) rows = rows.filter(r => [r.a.nama, noAng(r.a), r.a.noKaryawan, r.p.no].join(' ').toLowerCase().includes(q));
+    const shown = rows.slice(0, 300);
+    document.getElementById('kslBody').innerHTML = shown.length ? shown.map(r => {
+      const det = r.k === 'A' ? 'Jadwal ' + (r.p.jadwal||[]).length + '/' + (r.p.jadwal||[]).length + ' lunas, jatuh tempo terakhir <b>' + bl(r.lastDue) + '</b>'
+        : r.k === 'B' ? 'Status Lunas' + (r.p.tanggalLunas ? ' (' + tgl(r.p.tanggalLunas) + ')' : '')
+        : r.nBel + ' angsuran belum lunas, pokok jadwal ' + rupiah(r.baru);
+      const aksi = r.k === 'D' ? 'Samakan = ' + rupiah(r.baru) : 'Lunas, sisa pokok Rp 0';
+      return '<tr><td><input type="checkbox" class="form-check-input ksl-cb" value="' + r.p.id + '" data-sp="' + r.sp + '" ' + (r.k !== 'D' ? 'checked' : '') + ' onchange="kslHitung()"></td>' +
+        '<td><b>' + esc(r.a.nama || '-') + '</b><div class="text-muted">' + esc(noAng(r.a)) + '</div></td>' +
+        '<td>' + esc(r.p.no || '-') + '<div class="text-muted">' + esc(jenisOf(r.p)) + ' • tenor ' + esc(r.p.tenor) + ' • ' + r.nAng + ' transaksi angsuran</div></td>' +
+        '<td><span class="badge text-bg-' + (r.k === 'D' ? 'secondary' : 'danger') + '">' + LBL[r.k] + '</span><div class="text-muted mt-1">' + det + '</div></td>' +
+        '<td class="text-end fw-bold">' + rupiah(r.sp) + '</td><td class="text-end">' + aksi + '</td></tr>';
+    }).join('') : '<tr><td colspan="6" class="text-center text-muted py-4">Tidak ada selisih yang perlu dikoreksi. 👍</td></tr>';
+    document.getElementById('kslNote').textContent = total + ' selisih ditemukan' + (rows.length > shown.length ? ' • menampilkan 300 pertama' : '');
+    document.getElementById('kslAll').checked = false; kslHitung();
+  }
+  window.kslHitung = function(){ let n = 0, t = 0; document.querySelectorAll('.ksl-cb:checked').forEach(c => { n++; t += +c.dataset.sp || 0; }); document.getElementById('kslTotal').textContent = n ? n + ' pinjaman dipilih • sisa pokok kini ' + rupiah(t) : ''; };
+
+  window.openKoreksiSelisih = function(cari){
+    kslEnsureModal();
+    document.getElementById('kslCari').value = cari || ''; document.getElementById('kslKat').value = '';
+    kslRender(); bootstrap.Modal.getOrCreateInstance(document.getElementById('modalKsl')).show();
+  };
+
+  window.kslTerapkan = function(){
+    if (ro()){ alert('Akun ini hanya dapat melihat.'); return; }
+    const ids = Array.from(document.querySelectorAll('.ksl-cb:checked')).map(c => c.value);
+    if (!ids.length){ alert('Centang minimal satu pinjaman.'); return; }
+    const info = new Map(kslScan().map(r => [String(r.p.id), r]));
+    const daftar = ids.map(id => info.get(String(id))).filter(Boolean);
+    if (!daftar.length){ alert('Data sudah berubah. Silakan muat ulang daftar.'); kslRender(); return; }
+    if (!confirm('Terapkan koreksi untuk ' + daftar.length + ' pinjaman?\n\n' + daftar.slice(0,10).map(r => (r.a.nama||'-') + ' • ' + r.p.no + ' • ' + rupiah(r.sp) + ' → ' + rupiah(r.baru)).join('\n') + (daftar.length > 10 ? '\n…' : '') + '\n\nSaldo kas tidak diubah.')) return;
+    const pins = DB.load('pinjaman'), today = todayStr(), who = (typeof currentUser !== 'undefined' && currentUser && currentUser.username) || 'admin', lg = DB.load('koreksi_log') || [], det = [];
+    try { localStorage.setItem('kop_backup_pinjaman_selisih_' + Date.now(), JSON.stringify(pins)); } catch(e){}
+    let n = 0;
+    daftar.forEach(r => {
+      const p = pins.find(x => String(x.id) === String(r.p.id)); if (!p) return;
+      const sebelum = {status: p.status, sisaPokok: num(p.sisaPokok), legacySisaJasa: p.legacySisaJasa, legacySisaTenor: p.legacySisaTenor};
+      if (r.k === 'D'){ p.sisaPokok = r.baru; }
+      else {
+        p.sisaPokok = 0; p.status = 'lunas'; p.tanggalLunas = p.tanggalLunas || today;
+        if (p.legacySisaJasa !== undefined) p.legacySisaJasa = 0;
+        if (p.legacySisaTenor !== undefined) p.legacySisaTenor = 0;
+      }
+      p.koreksiSelisih = {tgl: today, oleh: who, kasus: r.k, sebelum: sebelum};
+      lg.push({tgl: new Date().toISOString(), user: who, jenis: 'koreksi-selisih-pinjaman', pinjaman: p.no, kasus: r.k, sebelum: sebelum, sesudah: {status: p.status, sisaPokok: p.sisaPokok}, catatan: 'Disamakan dengan jadwal; kas tidak diubah (dipotong lewat payroll)'});
+      det.push(p.no + ' • ' + (r.a.nama || '-') + ' • ' + rupiah(r.sp) + ' → ' + rupiah(p.sisaPokok)); n++;
+    });
+    window._auditReason = 'Koreksi selisih jadwal vs piutang pinjaman';
+    try { DB.save('pinjaman', pins); DB.save('koreksi_log', lg); } finally { window._auditReason = ''; }
+    try { const lgs = DB.load('logs') || []; lgs.push({id: uid(), tanggal: today, user: who, aksi: 'KOREKSI SELISIH PINJAMAN', detail: n + ' pinjaman • non-kas | ' + det.slice(0,20).join('; ')}); DB.save('logs', lgs); } catch(e){}
+    ['renderPinjaman','renderAngsuran','renderPayroll','profilPiutangRender','loadDashboard'].forEach(f => { try { if (typeof window[f] === 'function') window[f](); } catch(e){} });
+    kslRender(); toast('✅ ' + n + ' pinjaman dikoreksi. Kas tidak berubah.');
+  };
+
+  // ----- Perbaikan akar masalah: Koreksi Angsuran harus ikut menyamakan sisa pokok & status pinjaman -----
+  function selaraskanPinjaman(pid){
+    const pins = DB.load('pinjaman'), p = pins.find(x => String(x.id) === String(pid)); if (!p || !Array.isArray(p.jadwal) || !p.jadwal.length) return;
+    const bel = belumRows(p);
+    if (!bel.length){ p.status = 'lunas'; p.sisaPokok = 0; p.tanggalLunas = p.tanggalLunas || todayStr(); }
+    else { if (p.status === 'lunas') p.status = 'cair'; p.sisaPokok = Math.round(sumBelum(p)); delete p.tanggalLunas; }
+    DB.save('pinjaman', pins);
+  }
+  const _simpanKoreksi = window.simpanKoreksiAngsuran;
+  if (typeof _simpanKoreksi === 'function'){
+    window.simpanKoreksiAngsuran = function(){
+      const idEl = document.getElementById('kaId'), id = idEl ? idEl.value : '';
+      const g0 = (DB.load('angsuran') || []).find(x => String(x.id) === String(id)), pid = g0 && g0.pinjamanId, awal = g0 && g0.dikoreksiAt;
+      const r = _simpanKoreksi.apply(this, arguments);
+      try {
+        const g1 = (DB.load('angsuran') || []).find(x => String(x.id) === String(id));
+        if (pid && g1 && g1.dikoreksiAt !== awal){ selaraskanPinjaman(pid); ['renderPinjaman','renderAngsuran','profilPiutangRender'].forEach(f => { try { if (typeof window[f] === 'function') window[f](); } catch(e){} }); }
+      } catch(e){ console.warn('Selaraskan pinjaman gagal:', e); }
+      return r;
+    };
+  }
 })();
 </script>
 
