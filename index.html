@@ -2011,6 +2011,9 @@ table .avatar-sm{width:44px;height:44px}
           <button type="button" class="btn btn-primary" onclick="soSimpan()">Simpan struktur</button></div></div>
     </div>
     <div class="section" id="sec-pengaturan">
+      <div class="panel"><div class="panel-head"><h6><i class="bi bi-list-ol me-1"></i> Menu Anggota: urutan dan tampilan</h6></div>
+        <div class="panel-body"><div id="maForm"></div>
+          <button type="button" class="btn btn-primary" onclick="maSimpan()">Simpan menu anggota</button></div></div>
       <div class="panel">
         <div class="panel-head"><h6><i class="bi bi-gear me-1"></i> Pengaturan Koperasi</h6></div>
         <div class="panel-body">
@@ -7572,7 +7575,7 @@ function refreshMemberPortal(){
 async function pollNotif(){
   if (!currentUser || currentUser.type !== 'anggota' || document.hidden) return;
   const before = notifUnreadCount();
-  await Promise.all(['notif', 'pengumuman', 'ultahCfg', 'profilEditCfg', 'pemilihan'].map(k => SYNC.pull(k)));
+  await Promise.all(['notif', 'pengumuman', 'ultahCfg', 'profilEditCfg', 'pemilihan', 'menuAnggota'].map(k => SYNC.pull(k)));
   if (notifUnreadCount() > before){ await Promise.all(['anggota', 'mutasi', 'pinjaman', 'angsuran'].map(k => SYNC.pull(k))); refreshMemberPortal(); }
   renderNotifBell(true);
 }
@@ -9281,27 +9284,85 @@ function soDefault(){
 }
 function soData(){ const d = DB.get('struktur', null); return Array.isArray(d) && d.length ? d : soDefault(); }
 let soDraft = [];
+function soCari(nip){
+  const k = String(nip || '').trim().toLowerCase();
+  return k ? DB.load('anggota').find(a => String(noAng(a)).trim().toLowerCase() === k) : null;
+}
+function soInfo(x){
+  if (!x.nip) return 'Tanpa NIP (bukan anggota): ketik nama manual.';
+  const a = soCari(x.nip); return a ? 'Departemen: ' + (a.dept || '-') : 'NIP tidak ditemukan di Data Anggota.';
+}
+function soNip(el, i, j){
+  const x = soDraft[i].rows[j], lama = x.nip; x.nip = el.value.trim();
+  const a = soCari(x.nip), row = el.closest('.so-row'), nama = row.querySelector('.so-nama');
+  if (a) x.nama = a.nama; else if (x.nip || lama) x.nama = '';
+  nama.value = x.nama; nama.readOnly = !!x.nip; row.querySelector('.so-info').textContent = soInfo(x);
+}
 function soRender(){
-  const names = DB.load('anggota').map(a => '<option value="' + esc(a.nama) + '">').join('');
-  document.getElementById('soForm').innerHTML = '<datalist id="soNama">' + names + '</datalist>' + soDraft.map((g,i) =>
+  const opsi = DB.load('anggota').filter(a => noAng(a)).map(a => '<option value="' + esc(noAng(a)) + '">' + esc(a.nama) + '</option>').join('');
+  document.getElementById('soForm').innerHTML = '<datalist id="soNipList">' + opsi + '</datalist>' + soDraft.map((g,i) =>
     '<h6 class="mt-3">' + esc(g.judul) + '</h6>' + g.rows.map((x,j) =>
-      '<div class="row g-2 mb-2"><div class="col-5"><input class="form-control" aria-label="Jabatan" value="' + esc(x.jabatan) + '" oninput="soDraft['+i+'].rows['+j+'].jabatan=this.value"></div>' +
-      '<div class="col"><input class="form-control" list="soNama" aria-label="Nama" placeholder="Nama" value="' + esc(x.nama) + '" oninput="soDraft['+i+'].rows['+j+'].nama=this.value"></div>' +
-      '<div class="col-auto"><button type="button" class="btn btn-outline-danger" title="Hapus" onclick="soDraft['+i+'].rows.splice('+j+',1);soRender()"><i class="bi bi-trash"></i></button></div></div>').join('') +
-    '<button type="button" class="btn btn-sm btn-outline-primary mb-2" onclick="soDraft['+i+'].rows.push({jabatan:\'Anggota\',nama:\'\'});soRender()">Tambah orang</button>').join('');
+      '<div class="so-row row g-2 mb-3"><div class="col-12 col-md-4"><input class="form-control" aria-label="Jabatan" value="' + esc(x.jabatan) + '" oninput="soDraft['+i+'].rows['+j+'].jabatan=this.value"></div>' +
+      '<div class="col-5 col-md-3"><input class="form-control" list="soNipList" aria-label="NIP" placeholder="NIP" value="' + esc(x.nip || '') + '" oninput="soNip(this,'+i+','+j+')"></div>' +
+      '<div class="col"><input class="so-nama form-control" aria-label="Nama" placeholder="Nama" value="' + esc(x.nama) + '"' + (x.nip ? ' readonly' : '') + ' oninput="soDraft['+i+'].rows['+j+'].nama=this.value"></div>' +
+      '<div class="col-auto"><button type="button" class="btn btn-outline-danger" title="Hapus" onclick="soDraft['+i+'].rows.splice('+j+',1);soRender()"><i class="bi bi-trash"></i></button></div>' +
+      '<div class="so-info col-12 emp-meta">' + esc(soInfo(x)) + '</div></div>').join('') +
+    '<button type="button" class="btn btn-sm btn-outline-primary mb-2" onclick="soDraft['+i+'].rows.push({jabatan:\''+(g.judul === 'Dewan Pembina' ? 'Pembina' : 'Anggota')+'\',nip:\'\',nama:\'\'});soRender()">Tambah orang</button>').join('');
 }
 function soSimpan(){
   if (roBlock('struktur')) return;
+  const salah = soDraft.flatMap(g => g.rows).filter(x => x.nip && !soCari(x.nip));
+  if (salah.length){ alert('NIP tidak ditemukan: ' + salah.map(x => x.nip).join(', ')); return; }
   DB.set('struktur', JSON.parse(JSON.stringify(soDraft))); toast('✅ Struktur organisasi tersimpan');
 }
 function soTampil(){
-  document.getElementById('mStruktur').innerHTML = soData().map(g =>
+    document.getElementById('mStruktur').innerHTML = soData().map(g => g.judul === 'Dewan Pembina' ? {judul:g.judul, rows:g.rows.filter(x => x.nip || x.nama)} : g).filter(g => g.rows.length).map(g =>
     '<div class="panel"><div class="panel-head"><h6>' + esc(g.judul) + '</h6></div><div class="panel-body">' +
-    g.rows.map(x => '<div class="d-flex justify-content-between gap-3 py-2 border-bottom"><span>' + esc(x.jabatan) + '</span><b class="text-end">' + esc(x.nama || 'Belum diisi') + '</b></div>').join('') +
-    '</div></div>').join('');
+    g.rows.map(x => {
+      const a = soCari(x.nip), nama = a ? a.nama : x.nama;
+      return '<div class="d-flex align-items-center gap-3 py-2 border-bottom">' + avatarHTML(a || {id:'', nama:nama || '?'}) +
+        '<div style="min-width:0"><div class="emp-meta">' + esc(x.jabatan) + '</div><div class="fw-semibold">' + esc(nama || 'Belum diisi') + '</div>' +
+        (nama ? '<div class="emp-meta">Departemen: ' + esc((a && a.dept) || '-') + '</div>' : '') + '</div></div>';
+    }).join('') + '</div></div>').join('');
 }
 const _soGo = goPage; goPage = function(p, n){ _soGo(p, n); if (p === 'struktur'){ soDraft = JSON.parse(JSON.stringify(soData())); soRender(); SYNC.pull('struktur'); } };
 const _soTab = switchMemberTab; switchMemberTab = function(t){ _soTab(t); if (t === 'struktur'){ soTampil(); Promise.resolve(SYNC.pull('struktur')).then(soTampil); } };
+
+// ============ URUTAN & TAMPILAN MENU ANGGOTA ============
+function maCfg(){ const c = DB.get('menuAnggota', null) || {}; return {urut:c.urut || [], sembunyi:c.sembunyi || []}; }
+function maPasang(){
+  const c = maCfg();
+  let el = document.getElementById('maCss');
+  if (!el){ el = document.createElement('style'); el.id = 'maCss'; document.head.appendChild(el); }
+  const q = id => '.member-tabs .tab[data-mtab="' + String(id).replace(/[^\w-]/g,'') + '"]';
+  const css = (c.urut.length ? '.member-tabs .tab{order:99}' : '') + c.urut.map((id,i) => q(id) + '{order:' + i + '}').join('') +
+    c.sembunyi.filter(id => id !== 'home').map(id => q(id) + '{display:none!important}').join('');
+  if (el.textContent !== css) el.textContent = css;
+}
+let maDraft = [];
+function maMuat(){
+  const c = maCfg(), pos = id => { const i = c.urut.indexOf(id); return i < 0 ? 99 : i; };
+  maDraft = [...document.querySelectorAll('.member-tabs .tab')].map(t => ({
+    id:t.dataset.mtab, tampil:!c.sembunyi.includes(t.dataset.mtab),
+    nama:[...t.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()
+  })).sort((a,b) => pos(a.id) - pos(b.id));
+  maRender();
+}
+function maRender(){
+  const tombol = (i, arah, ikon, label, mati) => '<button type="button" class="btn btn-sm btn-outline-primary" aria-label="' + label + '"' + (mati ? ' disabled' : '') + ' onclick="maGeser('+i+','+arah+')"><i class="bi bi-arrow-' + ikon + '"></i></button>';
+  document.getElementById('maForm').innerHTML = maDraft.map((m,i) =>
+    '<div class="d-flex align-items-center gap-2 py-2 border-bottom"><label class="flex-grow-1"><input type="checkbox" class="form-check-input me-2"' + (m.tampil ? ' checked' : '') + (m.id === 'home' ? ' disabled' : '') + ' onchange="maDraft['+i+'].tampil=this.checked">' + esc(m.nama) + '</label>' +
+    tombol(i, -1, 'up', 'Naikkan', i === 0) + tombol(i, 1, 'down', 'Turunkan', i === maDraft.length - 1) + '</div>').join('') + '<div class="my-2"></div>';
+}
+function maGeser(i, arah){ const [m] = maDraft.splice(i,1); maDraft.splice(i + arah, 0, m); maRender(); }
+function maSimpan(){
+  if (roBlock('menuAnggota')) return;
+  DB.set('menuAnggota', {urut:maDraft.map(m => m.id), sembunyi:maDraft.filter(m => !m.tampil).map(m => m.id)});
+  maPasang(); toast('✅ Menu anggota tersimpan');
+}
+const _maGo = goPage; goPage = function(p, n){ _maGo(p, n); if (p === 'pengaturan') Promise.resolve(SYNC.pull('menuAnggota')).finally(maMuat); };
+const _maTab = switchMemberTab; switchMemberTab = function(t){ maPasang(); _maTab(t !== 'home' && maCfg().sembunyi.includes(t) ? 'home' : t); };
+maPasang(); setInterval(maPasang, 3000);
 </script>
 <script>
 // Muat data dari Supabase dulu, baru jalankan aplikasi
