@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.96', APP_BUILD = '2026-12-15';
+const APP_VERSION = '6.97', APP_BUILD = '2026-12-22';
 const APP_CHANGELOG = [
+['6.97', '2026-12-22', 'Menu Anggota: Cicilan Dibayar dibatasi pada tahun berjalan dan ditampilkan per bulan Januari–Desember dengan rincian cicilan pokok, jasa cicilan, total cicilan serta total tahunan'],
 ['6.96', '2026-12-15', 'Koreksi Selisih Pinjaman: pindai jadwal lunas vs piutang, tombol Koreksi Semua (tanpa batas baris), koreksi otomatis saat periode berganti (dapat dimatikan), tanpa mengubah kas; Koreksi Angsuran kini ikut menyamakan sisa pokok dan status pinjaman'],
 ['6.95', '2026-12-15', 'Password awal login anggota = NIK (KTP) menggantikan password123 (anggota baru, impor, dan akun lama yang belum pernah ganti password); keterangan Login Anggota diperbarui; Kartu Anggota: tombol Simpan Gambar (PNG) dan Bagikan'],
 ['6.94', '2026-12-13', 'Kartu Anggota desain baru (potret, foto bulat, nama otomatis disingkat, QR); menu Kartu Anggota: pengaturan QR dan warna, cetak massal per departemen atau daftar NIP'],
@@ -2228,8 +2229,10 @@ table .avatar-sm{width:44px;height:44px}
         <div class="col-6"><div class="member-card navy"><div class="ic"><i class="bi bi-wallet2"></i></div><div class="lbl">Simpanan Wajib</div><div class="val" id="mSimpananWajib">Rp 0</div><div class="sub">Wajib + wajib awal</div></div></div>
         <div class="col-6"><div class="member-card violet"><div class="ic"><i class="bi bi-heart-fill"></i></div><div class="lbl">Simpanan Sukarela</div><div class="val" id="mSimpananSukarela">Rp 0</div><div class="sub">Saldo</div></div></div>
         <div class="col-6"><div class="member-card gold"><div class="ic"><i class="bi bi-piggy-bank"></i></div><div class="lbl">Total Simpanan</div><div class="val" id="mTotalSimpanan">Rp 0</div><div class="sub">Pokok + wajib + sukarela</div></div></div>
-        <div class="col-12"><div class="member-card green"><div class="ic"><i class="bi bi-check-circle"></i></div><div class="lbl">Cicilan Dibayar</div>
-          <div class="tri"><div><div class="k">Cicilan Pokok</div><div class="v" id="mCicPokok">Rp 0</div></div><div><div class="k">Jasa Cicilan</div><div class="v" id="mCicJasa">Rp 0</div></div><div class="t"><div class="k">Total Cicilan</div><div class="v" id="mTotalCicilan">Rp 0</div></div></div></div></div>
+        <div class="col-12"><div class="member-card green"><div class="ic"><i class="bi bi-check-circle"></i></div><div class="lbl">Cicilan Dibayar — Tahun <span id="mCicilanTahun"></span></div>
+          <div class="tri mb-3"><div><div class="k">Cicilan Pokok</div><div class="v" id="mCicPokok">Rp 0</div></div><div><div class="k">Jasa Cicilan</div><div class="v" id="mCicJasa">Rp 0</div></div><div class="t"><div class="k">Total Cicilan</div><div class="v" id="mTotalCicilan">Rp 0</div></div></div>
+          <div class="table-responsive" style="background:#fff;border-radius:10px;padding:6px"><table class="table table-sm table-bordered align-middle mb-0" style="font-size:11px;min-width:480px"><thead class="table-light"><tr><th>Periode</th><th class="text-end">Cicilan Pokok</th><th class="text-end">Jasa Cicilan</th><th class="text-end">Total Cicilan</th></tr></thead><tbody id="mCicilanTahunanBody"></tbody><tfoot class="table-light fw-bold"><tr><td>TOTAL TAHUN</td><td class="text-end" id="mCicilanTahunanPokok">Rp 0</td><td class="text-end" id="mCicilanTahunanJasa">Rp 0</td><td class="text-end" id="mCicilanTahunanTotal">Rp 0</td></tr></tfoot></table></div>
+          <div class="small mt-2" style="color:#456">Menampilkan Januari–Desember tahun berjalan. Bulan tanpa pembayaran tetap ditampilkan Rp 0.</div></div></div>
         <div class="col-12"><div class="member-card red"><div class="ic"><i class="bi bi-exclamation-triangle"></i></div><div class="lbl">Hutang Pinjaman Aktif</div>
           <div class="tri"><div><div class="k">Pokok Hutang</div><div class="v" id="mHutPokok">Rp 0</div></div><div><div class="k">Jasa Hutang</div><div class="v" id="mHutJasa">Rp 0</div></div><div class="t"><div class="k">Total Hutang</div><div class="v" id="mSisaHutang">Rp 0</div></div></div></div></div>
       </div>
@@ -5750,9 +5753,11 @@ function renderMemberHome(a){
   const total = mutasi.reduce((s,m) => m.trx === 'setor' ? s + m.jumlah : s - m.jumlah, 0);
   const pinjaman = DB.load('pinjaman').filter(p => p.anggotaId === a.id);
   const pokokSim = mutasi.filter(m => m.jenis === 'pokok').reduce((s,m) => m.trx === 'setor' ? s + m.jumlah : s - m.jumlah, 0);
-  const angsAll = DB.load('angsuran'), angs = angsAll.filter(g => pinjaman.some(p => p.id === g.pinjamanId && p.status !== 'ditolak'));   // pinjaman ditolak tidak dihitung
-  const rhP = rhbRehabDibayar(pinjaman, angsAll);   // v6.62: total pelunasan rehab dihitung sebagai cicilan dibayar
-  const cicPokok = angs.reduce((s,g) => s + (+g.pokok || 0), 0) + rhP.pokok, cicJasa = angs.reduce((s,g) => s + (+g.bunga || 0), 0) + rhP.jasa, cicTotal = angs.reduce((s,g) => s + (+g.total || 0), 0) + rhP.total;
+  const angsAll = DB.load('angsuran'), angs = angsAll.filter(g => pinjaman.some(p => String(p.id) === String(g.pinjamanId) && p.status !== 'ditolak'));   // pinjaman ditolak tidak dihitung
+  // Cicilan dibayar dibatasi pada Januari–Desember tahun berjalan dan dikelompokkan per bulan berdasarkan tanggal transaksi.
+  const cicYear = new Date().getFullYear(), cicMonths = Array.from({length:12}, (_,i)=>({month:i+1,pokok:0,jasa:0,total:0}));
+  angs.forEach(g => { const ds=String(g.tanggal||''); const m=ds.match(/^(\d{4})-(\d{2})/); if(!m || +m[1]!==cicYear) return; const ix=+m[2]-1; if(ix<0||ix>11) return; const row=cicMonths[ix]; row.pokok += +g.pokok||0; row.jasa += +g.bunga||0; row.total += (+g.total||((+g.pokok||0)+(+g.bunga||0))); });
+  const cicPokok = cicMonths.reduce((s,r)=>s+r.pokok,0), cicJasa = cicMonths.reduce((s,r)=>s+r.jasa,0), cicTotal = cicMonths.reduce((s,r)=>s+r.total,0);
   const aktif = pinjaman.filter(p => p.status === 'cair' && !rhbSup(p));
   const hutPokok = aktif.reduce((s,p) => s + (+p.sisaPokok || 0), 0);
   const hutJasa = aktif.reduce((s,p) => s + (p.jadwal && p.jadwal.length ? p.jadwal : generateJadwalFromPinjaman(p)).filter(j => j.status === 'belum').reduce((z,j) => z + (+j.jasa || 0), 0), 0);
@@ -5760,6 +5765,10 @@ function renderMemberHome(a){
   setT('mSimpananPokok', pokokSim); setT('mSimpananWajib', wajib); setT('mTotalSimpanan', total);
   setT('mSimpananSukarela', mutasi.filter(m => m.jenis === 'sukarela').reduce((z,m) => m.trx === 'setor' ? z + m.jumlah : z - m.jumlah, 0));
   setT('mCicPokok', cicPokok); setT('mCicJasa', cicJasa); setT('mTotalCicilan', cicTotal);
+  const mt=document.getElementById('mCicilanTahun'); if(mt) mt.textContent=cicYear;
+  const bulanCic=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  const tbodyCic=document.getElementById('mCicilanTahunanBody'); if(tbodyCic) tbodyCic.innerHTML=cicMonths.map((r,i)=>'<tr><td>'+bulanCic[i]+'</td><td class="text-end">'+rupiah(r.pokok)+'</td><td class="text-end">'+rupiah(r.jasa)+'</td><td class="text-end fw-semibold">'+rupiah(r.total)+'</td></tr>').join('');
+  setT('mCicilanTahunanPokok',cicPokok); setT('mCicilanTahunanJasa',cicJasa); setT('mCicilanTahunanTotal',cicTotal);
   setT('mHutPokok', hutPokok); setT('mHutJasa', hutJasa); setT('mSisaHutang', hutPokok + hutJasa);
   const recent = mutasi.slice(-5).reverse();
   document.getElementById('mTblTrx').innerHTML = recent.length ? recent.map(m => '<tr><td>'+tgl(m.tanggal)+'</td><td>'+(m.ket || m.jenis + ' - ' + m.trx)+'</td><td class="text-end fw-bold '+(m.trx === 'setor' ? 'text-success' : 'text-danger')+'">'+(m.trx === 'setor' ? '+' : '-')+' '+rupiah(m.jumlah)+'</td></tr>').join('') : '<tr><td colspan="3" class="text-center text-muted py-3">Belum ada transaksi</td></tr>';
