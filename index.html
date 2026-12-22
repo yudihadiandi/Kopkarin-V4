@@ -18,7 +18,7 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
 const APP_VERSION = '6.97', APP_BUILD = '2026-12-22';
 const APP_CHANGELOG = [
-['6.97', '2026-12-22', 'Menu Anggota: Cicilan Dibayar dibatasi pada tahun berjalan dan ditampilkan per bulan Januari–Desember dengan rincian cicilan pokok, jasa cicilan, total cicilan serta total tahunan'],
+['6.98', '2026-12-22', 'Menu Anggota: ringkasan Cicilan Dibayar hanya menampilkan total cicilan pokok, jasa cicilan, dan total pembayaran tahun berjalan; tabel bulanan dihilangkan'],
 ['6.96', '2026-12-15', 'Koreksi Selisih Pinjaman: pindai jadwal lunas vs piutang, tombol Koreksi Semua (tanpa batas baris), koreksi otomatis saat periode berganti (dapat dimatikan), tanpa mengubah kas; Koreksi Angsuran kini ikut menyamakan sisa pokok dan status pinjaman'],
 ['6.95', '2026-12-15', 'Password awal login anggota = NIK (KTP) menggantikan password123 (anggota baru, impor, dan akun lama yang belum pernah ganti password); keterangan Login Anggota diperbarui; Kartu Anggota: tombol Simpan Gambar (PNG) dan Bagikan'],
 ['6.94', '2026-12-13', 'Kartu Anggota desain baru (potret, foto bulat, nama otomatis disingkat, QR); menu Kartu Anggota: pengaturan QR dan warna, cetak massal per departemen atau daftar NIP'],
@@ -2231,8 +2231,7 @@ table .avatar-sm{width:44px;height:44px}
         <div class="col-6"><div class="member-card gold"><div class="ic"><i class="bi bi-piggy-bank"></i></div><div class="lbl">Total Simpanan</div><div class="val" id="mTotalSimpanan">Rp 0</div><div class="sub">Pokok + wajib + sukarela</div></div></div>
         <div class="col-12"><div class="member-card green"><div class="ic"><i class="bi bi-check-circle"></i></div><div class="lbl">Cicilan Dibayar — Tahun <span id="mCicilanTahun"></span></div>
           <div class="tri mb-3"><div><div class="k">Cicilan Pokok</div><div class="v" id="mCicPokok">Rp 0</div></div><div><div class="k">Jasa Cicilan</div><div class="v" id="mCicJasa">Rp 0</div></div><div class="t"><div class="k">Total Cicilan</div><div class="v" id="mTotalCicilan">Rp 0</div></div></div>
-          <div class="table-responsive" style="background:#fff;border-radius:10px;padding:6px"><table class="table table-sm table-bordered align-middle mb-0" style="font-size:11px;min-width:480px"><thead class="table-light"><tr><th>Periode</th><th class="text-end">Cicilan Pokok</th><th class="text-end">Jasa Cicilan</th><th class="text-end">Total Cicilan</th></tr></thead><tbody id="mCicilanTahunanBody"></tbody><tfoot class="table-light fw-bold"><tr><td>TOTAL TAHUN</td><td class="text-end" id="mCicilanTahunanPokok">Rp 0</td><td class="text-end" id="mCicilanTahunanJasa">Rp 0</td><td class="text-end" id="mCicilanTahunanTotal">Rp 0</td></tr></tfoot></table></div>
-          <div class="small mt-2" style="color:#456">Menampilkan Januari–Desember tahun berjalan. Bulan tanpa pembayaran tetap ditampilkan Rp 0.</div></div></div>
+          <div class="small mt-2" style="color:#456">Akumulasi pembayaran Januari–Desember tahun berjalan.</div></div></div>
         <div class="col-12"><div class="member-card red"><div class="ic"><i class="bi bi-exclamation-triangle"></i></div><div class="lbl">Hutang Pinjaman Aktif</div>
           <div class="tri"><div><div class="k">Pokok Hutang</div><div class="v" id="mHutPokok">Rp 0</div></div><div><div class="k">Jasa Hutang</div><div class="v" id="mHutJasa">Rp 0</div></div><div class="t"><div class="k">Total Hutang</div><div class="v" id="mSisaHutang">Rp 0</div></div></div></div></div>
       </div>
