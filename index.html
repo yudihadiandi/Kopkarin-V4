@@ -1257,11 +1257,12 @@ table .avatar-sm{width:44px;height:44px}
       <div class="panel mt-3" id="ppPayrollReconPanel">
         <div class="panel-head flex-wrap"><h6><i class="bi bi-file-earmark-spreadsheet me-1"></i> Rekonsiliasi Potongan Payroll &amp; Sisa Tenor — Desember 2026</h6><span class="badge bg-info text-dark">Mode pembanding • tidak mengubah transaksi</span></div>
         <div class="panel-body">
-          <div class="alert alert-info py-2 small mb-3">Unggah file POTONGAN PAYROLL untuk membandingkan potongan yang seharusnya, sisa tenor, dan total sisa kewajiban dengan data pinjaman/jadwal di aplikasi. Pencocokan utama menggunakan Kode (NIP); NIK dipakai sebagai cadangan. Import ini hanya menyimpan data pembanding dan tidak mencatat pembayaran.</div>
+          <div class="alert alert-info py-2 small mb-3">Unggah file POTONGAN PAYROLL, periksa hasil rekonsiliasi, lalu tekan <b>Terapkan payroll ke pinjaman</b>. Sistem membuat atau menyelaraskan pinjaman USP dan EMG per anggota berdasarkan sisa tenor/saldo pada file. Snapshot dianggap sudah setelah tutup payroll periode yang dipilih; jadwal berikutnya dimulai tanggal 23 bulan berikutnya. Tidak dibuat transaksi pembayaran historis palsu.</div>
           <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
             <div><label class="form-label small fw-semibold">Periode pembanding</label><input class="form-control form-control-sm" id="ppReconPeriod" type="month" value="2026-12"></div>
             <div><label class="form-label small fw-semibold">File payroll (.xlsx/.xls/.csv)</label><input class="form-control form-control-sm" id="ppReconFile" type="file" accept=".xlsx,.xls,.csv" onchange="ppReconImport(event)"></div>
             <button class="btn btn-sm btn-outline-primary" onclick="ppReconRender()"><i class="bi bi-arrow-repeat"></i> Perbarui perbandingan</button>
+            <button class="btn btn-sm btn-primary" onclick="ppApplyPayrollLoans()"><i class="bi bi-check2-circle"></i> Terapkan payroll ke pinjaman</button>
             <button class="btn btn-sm btn-outline-success" onclick="ppReconExport()"><i class="bi bi-download"></i> Export hasil XLS</button>
             <button class="btn btn-sm btn-outline-secondary" onclick="ppReconClear()"><i class="bi bi-trash"></i> Hapus data pembanding</button>
           </div>
@@ -1272,8 +1273,8 @@ table .avatar-sm{width:44px;height:44px}
             <div class="col-6 col-lg-3"><div class="rounded-3 p-2 bg-light"><div class="small text-muted">Perlu pemeriksaan</div><b id="ppReconDiff">0</b></div></div>
             <div class="col-6 col-lg-3"><div class="rounded-3 p-2 bg-light"><div class="small text-muted">Tidak cocok anggota</div><b id="ppReconUnmatched">0</b></div></div>
           </div>
-          <div class="table-responsive"><table class="table table-sm table-bordered table-hover align-middle" id="ppReconTable"><thead class="table-light"><tr><th>Kode / NIP</th><th>Nama Payroll</th><th>Jenis</th><th class="text-end">Potongan Payroll</th><th class="text-end">Tagihan Aplikasi</th><th class="text-end">Selisih</th><th class="text-center">Tenor Payroll* </th><th class="text-center">Tenor Aplikasi</th><th class="text-end">Sisa Hutang Payroll*</th><th class="text-end">Sisa Hutang Aplikasi*</th><th>Status</th></tr></thead><tbody id="ppReconBody"><tr><td colspan="11" class="text-center text-muted">Impor file payroll untuk memulai rekonsiliasi.</td></tr></tbody></table></div>
-          <div class="small text-muted mt-2">* File payroll mencatat sisa tenor dan sisa hutang setelah pengurangan bulan berjalan diproses. Untuk membandingkan posisi sebelum potongan Desember 2026 dibukukan, aplikasi menambahkan 1 tenor dan 1 potongan bulan ini. Sisa hutang aplikasi dihitung dari total pokok + jasa jadwal belum lunas. Perbandingan tidak mengubah transaksi.</div>
+          <div class="table-responsive"><table class="table table-sm table-bordered table-hover align-middle" id="ppReconTable"><thead class="table-light"><tr><th>Kode / NIP</th><th>Nama Payroll</th><th>Jenis</th><th class="text-end">Potongan Payroll</th><th class="text-end">Tagihan Aplikasi</th><th class="text-end">Selisih</th><th class="text-center">Tenor Payroll</th><th class="text-center">Tenor Aplikasi</th><th class="text-end">Sisa Payroll</th><th class="text-end">Sisa Aplikasi</th><th>Status</th></tr></thead><tbody id="ppReconBody"><tr><td colspan="11" class="text-center text-muted">Impor file payroll untuk memulai rekonsiliasi.</td></tr></tbody></table></div>
+          <div class="small text-muted mt-2">File payroll mencatat sisa tenor dan saldo setelah potongan periode tersebut diproses. Pinjaman yang sudah disinkronkan dibandingkan pada posisi setelah tutup buku dan tagihan aplikasi mengacu pada cicilan berikutnya (tanggal 23 bulan berikutnya). Pinjaman lama yang belum disinkronkan dibandingkan dengan posisi sebelum tutup buku. Perbandingan saja tidak mengubah transaksi.</div>
         </div>
       </div>
       <div class="panel mt-3" id="ppPayrollOrphansPanel">
@@ -9949,7 +9950,7 @@ pageTitles.penyesuaian = 'Penyesuaian Simpanan Wajib';
 })();
 </script>
 
-<script type="text/plain" data-kop-patch>
+
 // ============ v6.45 : KOREKSI MASAL SIMPANAN WAJIB AWAL KE SALDO PENUH ============
 // Menambah transaksi selisih (jenis wajib_awal, sumber 'koreksi_hak', akunLawan 1301). Kas TIDAK diubah.
 var _pwKm = {rows: [], err: []};
@@ -12433,7 +12434,7 @@ function ppReconKey(v){return String(v??'').trim().replace(/\.0$/,'').replace(/[
 function ppReconType(v){const x=String(v||'').toLowerCase();if(x.includes('emg')||x.includes('emergency'))return 'EMG';if(x.includes('usp'))return 'USP';if(x.includes('lain'))return 'LAIN2';if(x.includes('kasbon'))return 'KASBON';if(x.includes('konsumsi'))return 'KONSUMSI';return x.toUpperCase();}
 function ppReconLoanType(p){const x=String(jenisOf(p)||'').toLowerCase();if(x.includes('emg')||x.includes('emergency'))return 'EMG';if(x.includes('usp'))return 'USP';if(x.includes('lain'))return 'LAIN2';if(x.includes('kasbon'))return 'KASBON';if(x.includes('barang'))return 'BARANG';return x.toUpperCase();}
 function ppReconLoans(aid,type,period){return (DB.load('pinjaman')||[]).filter(p=>String(p.anggotaId)===String(aid)&&p.status==='cair'&&!rhbSup(p)&&ppReconLoanType(p)===type).map(p=>{const jd=Array.isArray(p.jadwal)?p.jadwal:generateJadwalFromPinjaman(p);const unpaid=jd.filter(j=>j.status==='belum');const due=unpaid.filter(j=>String(j.tanggal||'').slice(0,7)===period);return {p,unpaid,due,tagih:due.reduce((z,j)=>z+(+j.total||(+j.pokok||0)+(+j.jasa||0)),0),sisa:unpaid.reduce((z,j)=>z+(+j.total||(+j.pokok||0)+(+j.jasa||0)),0),tenor:unpaid.length};});}
-function ppReconImport(ev){const f=ev.target.files&&ev.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const wb=XLSX.read(new Uint8Array(rd.result),{type:'array',cellDates:true});const sh=wb.Sheets[wb.SheetNames[0]], rows=XLSX.utils.sheet_to_json(sh,{defval:'',raw:true});if(!rows.length)throw new Error('File tidak berisi baris data.');const norm={};const pick=(r,names)=>{for(const k of Object.keys(r)){const kk=k.toLowerCase().replace(/[^a-z0-9]/g,'');if(names.includes(kk))return r[k];}return '';};const data=rows.map(r=>({nik:String(pick(r,['noektp','nik','noek tp'])).trim(),kode:String(pick(r,['kode','nip','nokaryawan','no']).trim()),nama:String(pick(r,['nama','namakaryawan'])).trim(),dept:String(pick(r,['kodedept','departemen','dept'])).trim(),wajib:ppReconNum(pick(r,['swajib','simpananwajib'])),usp:ppReconNum(pick(r,['uspk','usp'])),uspTenor:ppReconNum(pick(r,['sisacicilanuspk','sisatenoruspk'])),uspSisa:ppReconNum(pick(r,['sisapus p','sisapusp','sisapusp'])),emg:ppReconNum(pick(r,['emergency','emg'])),emgTenor:ppReconNum(pick(r,['sisacicilanemg','sisatenorem g','sisatenoremg'])),emgSisa:ppReconNum(pick(r,['sisapemg'])),lain:ppReconNum(pick(r,['lain2','lain2potongan'])),lainTenor:ppReconNum(pick(r,['sisapotonganlain2','sisatenorlain2'])),lainSisa:ppReconNum(pick(r,['sisaplain2']))})).filter(x=>x.kode||x.nik||x.nama);if(!data.length)throw new Error('Kolom identitas Kode/NIP, NIK, dan Nama tidak ditemukan.');const period=document.getElementById('ppReconPeriod')?.value||'2026-12';DB.set(PP_RECON_KEY,{period,fileName:f.name,importedAt:new Date().toISOString(),rows:data});ppReconRender();alert('Data payroll berhasil dimuat sebagai pembanding. Tidak ada transaksi pinjaman atau pembayaran yang diubah.');}catch(e){alert('Gagal membaca file payroll: '+e.message);}ev.target.value='';};rd.readAsArrayBuffer(f);}
+function ppReconImport(ev){const f=ev.target.files&&ev.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const wb=XLSX.read(new Uint8Array(rd.result),{type:'array',cellDates:true});const sh=wb.Sheets[wb.SheetNames[0]], rows=XLSX.utils.sheet_to_json(sh,{defval:'',raw:true});if(!rows.length)throw new Error('File tidak berisi baris data.');const norm={};const pick=(r,names)=>{for(const k of Object.keys(r)){const kk=k.toLowerCase().replace(/[^a-z0-9]/g,'');if(names.includes(kk))return r[k];}return '';};const data=rows.map(r=>({nik:String(pick(r,['noektp','nik','noek tp'])).trim(),kode:String(pick(r,['kode','nip','nokaryawan','no'])??'').trim(),nama:String(pick(r,['nama','namakaryawan'])).trim(),dept:String(pick(r,['kodedept','departemen','dept'])).trim(),wajib:ppReconNum(pick(r,['swajib','simpananwajib'])),usp:ppReconNum(pick(r,['uspk','usp'])),uspTenor:ppReconNum(pick(r,['sisacicilanuspk','sisatenoruspk'])),uspSisa:ppReconNum(pick(r,['sisapus p','sisapusp','sisapusp'])),emg:ppReconNum(pick(r,['emergency','emg'])),emgTenor:ppReconNum(pick(r,['sisacicilanemg','sisatenorem g','sisatenoremg'])),emgSisa:ppReconNum(pick(r,['sisapemg'])),lain:ppReconNum(pick(r,['lain2','lain2potongan'])),lainTenor:ppReconNum(pick(r,['sisapotonganlain2','sisatenorlain2'])),lainSisa:ppReconNum(pick(r,['sisaplain2']))})).filter(x=>x.kode||x.nik||x.nama);if(!data.length)throw new Error('Kolom identitas Kode/NIP, NIK, dan Nama tidak ditemukan.');const period=document.getElementById('ppReconPeriod')?.value||'2026-12';DB.set(PP_RECON_KEY,{period,fileName:f.name,importedAt:new Date().toISOString(),rows:data});ppReconRender();alert('Data payroll berhasil dimuat sebagai pembanding. Tidak ada transaksi pinjaman atau pembayaran yang diubah.');}catch(e){alert('Gagal membaca file payroll: '+e.message);}ev.target.value='';};rd.readAsArrayBuffer(f);}
 function ppReconBuild(){
  const saved=DB.get(PP_RECON_KEY,null);if(!saved||!Array.isArray(saved.rows))return {saved:null,rows:[],orphans:[]};
  const period=document.getElementById('ppReconPeriod')?.value||saved.period||'2026-12',members=DB.load('anggota')||[],byNip=new Map(),byNik=new Map();
@@ -12443,13 +12444,14 @@ function ppReconBuild(){
   const a=byNip.get(ppReconKey(r.kode))||byNik.get(ppReconKey(r.nik))||null;
   [['USP',r.usp,r.uspTenor,r.uspSisa],['EMG',r.emg,r.emgTenor,r.emgSisa],['LAIN2',r.lain,r.lainTenor,r.lainSisa]].forEach(([type,pot,tenor,sisa])=>{
    if(!(pot||tenor||sisa))return;
-   const list=a?ppReconLoans(a.id,type,period):[],appDue=list.reduce((z,x)=>z+x.tagih,0),appTenor=list.reduce((z,x)=>z+x.tenor,0),appSisa=list.reduce((z,x)=>z+x.sisa,0),delta=appDue-pot;
-   // Payroll Sisa_Cicilan dan Sisa_P_* adalah posisi SETELAH potongan bulan berjalan.
-   // Posisi sebelum tutup buku bulan ini = sisa payroll + tagihan bulan ini, tenor + 1.
-   const tenorBefore=pot>0?tenor+1:tenor, sisaBefore=sisa+pot;
+   const list=a?ppReconLoans(a.id,type,period):[],appTenor=list.reduce((z,x)=>z+x.tenor,0),appSisa=list.reduce((z,x)=>z+x.sisa,0);
+   // Sebelum sinkron, aplikasi dibandingkan dengan posisi pra-tutup; sesudah sinkron, dengan posisi pasca-tutup.
+   const tenorBefore=pot>0?tenor+1:tenor, sisaBefore=sisa+pot, synced=list.some(x=>x.p.payrollManaged===true&&String(x.p.payrollPeriod)===String(period));
+   const appDue=synced?list.reduce((z,x)=>{const j=x.unpaid[0];return z+(j?(+j.total||(+j.pokok||0)+(+j.jasa||0)):0);},0):list.reduce((z,x)=>z+x.tagih,0);
+   const delta=appDue-pot, expectedTenor=synced?tenor:tenorBefore, expectedSisa=synced?sisa:sisaBefore;
    const hasLoan=!!list.length;
-   let status=!a?'Anggota tidak cocok':!hasLoan?'Pinjaman tidak ditemukan':Math.abs(delta)>1||appTenor!==tenorBefore||Math.abs(appSisa-sisaBefore)>1?'Perlu pemeriksaan':'Sesuai';
-   const item={kode:r.kode,nik:r.nik,nama:r.nama,dept:r.dept,a,type,pot,tenor,sisa,tenorBefore,sisaBefore,appDue,appTenor,appSisa,delta,status,appCount:list.length};out.push(item);
+   let status=!a?'Anggota tidak cocok':!hasLoan?'Pinjaman tidak ditemukan':Math.abs(delta)>1||appTenor!==expectedTenor||Math.abs(appSisa-expectedSisa)>1?'Perlu pemeriksaan':'Sesuai';
+   const item={kode:r.kode,nik:r.nik,nama:r.nama,dept:r.dept,a,type,pot,tenor,sisa,tenorBefore,sisaBefore,appDue,appTenor,appSisa,delta,status,appCount:list.length,synced};out.push(item);
    if(a&&!hasLoan&&pot>0)orphans.push(item);
   });
  });
@@ -12462,13 +12464,115 @@ function ppReconRender(){
  const diff=x.rows.filter(r=>r.status!=='Sesuai'),un=x.rows.filter(r=>r.status==='Anggota tidak cocok');
  put('ppReconRows',x.saved.rows.length.toLocaleString('id-ID'));put('ppReconTotal',rupiah(x.saved.rows.reduce((z,r)=>z+(+r.wajib||0)+(+r.usp||0)+(+r.emg||0)+(+r.lain||0),0)));put('ppReconDiff',diff.length.toLocaleString('id-ID'));put('ppReconUnmatched',un.length.toLocaleString('id-ID'));
  if(meta)meta.textContent='File: '+x.saved.fileName+' • Periode: '+x.period+' • Diimpor: '+new Date(x.saved.importedAt).toLocaleString('id-ID')+' • '+x.rows.length+' baris jenis pinjaman dibandingkan.';
- if(body)body.innerHTML=x.rows.map(r=>'<tr class="'+(r.status==='Sesuai'?'':'table-warning')+'"><td><b>'+esc(r.kode||'-')+'</b><div class="small text-muted">'+esc(r.a?noAng(r.a):r.nik||'')+'</div></td><td>'+esc(r.a?.nama||r.nama||'-')+'</td><td>'+esc(r.type)+'</td><td class="text-end">'+rupiah(r.pot)+'</td><td class="text-end">'+rupiah(r.appDue)+'</td><td class="text-end '+(Math.abs(r.delta)>1?'text-danger fw-bold':'')+'">'+(r.delta>0?'+':'')+rupiah(r.delta)+'</td><td class="text-center">'+r.tenorBefore+'</td><td class="text-center">'+r.appTenor+'</td><td class="text-end">'+rupiah(r.sisaBefore)+'</td><td class="text-end">'+rupiah(r.appSisa)+'</td><td><span class="badge '+(r.status==='Sesuai'?'bg-success':'bg-warning text-dark')+'">'+esc(r.status)+'</span></td></tr>').join('')||'<tr><td colspan="11" class="text-center">Tidak ada nilai pinjaman untuk dibandingkan.</td></tr>';
+ if(body)body.innerHTML=x.rows.map(r=>'<tr class="'+(r.status==='Sesuai'?'':'table-warning')+'"><td><b>'+esc(r.kode||'-')+'</b><div class="small text-muted">'+esc(r.a?noAng(r.a):r.nik||'')+'</div></td><td>'+esc(r.a?.nama||r.nama||'-')+'</td><td>'+esc(r.type)+'</td><td class="text-end">'+rupiah(r.pot)+'</td><td class="text-end">'+rupiah(r.appDue)+'</td><td class="text-end '+(Math.abs(r.delta)>1?'text-danger fw-bold':'')+'">'+(r.delta>0?'+':'')+rupiah(r.delta)+'</td><td class="text-center">'+(r.synced?r.tenor:r.tenorBefore)+'</td><td class="text-center">'+r.appTenor+'</td><td class="text-end">'+rupiah(r.synced?r.sisa:r.sisaBefore)+'</td><td class="text-end">'+rupiah(r.appSisa)+'</td><td><span class="badge '+(r.status==='Sesuai'?'bg-success':'bg-warning text-dark')+'">'+esc(r.status)+'</span></td></tr>').join('')||'<tr><td colspan="11" class="text-center">Tidak ada nilai pinjaman untuk dibandingkan.</td></tr>';
  put('ppOrphanCount',x.orphans.length.toLocaleString('id-ID')+' kasus');
  if(ob)ob.innerHTML=x.orphans.map(r=>'<tr class="table-warning"><td><b>'+esc(r.kode||'-')+'</b></td><td>'+esc(r.a?.nama||r.nama||'-')+'</td><td>'+esc(r.type)+'</td><td class="text-end fw-bold">'+rupiah(r.pot)+'</td><td class="text-center">'+r.tenorBefore+' bulan</td><td class="text-center">'+r.tenor+' bulan</td><td class="text-end">'+rupiah(r.sisaBefore)+'</td><td><span class="badge bg-warning text-dark">Belum ada pinjaman aplikasi</span></td></tr>').join('')||'<tr><td colspan="8" class="text-center text-success">Tidak ada potongan payroll yang terdeteksi tanpa pinjaman aplikasi.</td></tr>';
 }
 function ppReconClear(){if(!confirm('Hapus data pembanding payroll Desember 2026 dari perangkat ini? Data pinjaman dan pembayaran tidak dihapus.'))return;DB.set(PP_RECON_KEY,null);ppReconRender();}
 function ppReconExport(){const x=ppReconBuild();if(!x.saved){alert('Belum ada data pembanding.');return;}const rows=x.rows.map(r=>({'Periode':x.period,'Kode/NIP':r.kode,'NIK':r.nik,'Nama Payroll':r.nama,'Nama Aplikasi':r.a?.nama||'','Jenis':r.type,'Potongan Payroll':r.pot,'Tagihan Aplikasi':r.appDue,'Selisih Tagihan':r.delta,'Sisa Tenor Payroll sebelum tutup buku':r.tenorBefore,'Sisa Tenor Payroll setelah tutup buku':r.tenor,'Sisa Tenor Aplikasi':r.appTenor,'Sisa Hutang Payroll sebelum tagihan bulan ini':r.sisaBefore,'Sisa Hutang Payroll setelah tagihan bulan ini':r.sisa,'Sisa Hutang Aplikasi':r.appSisa,'Status':r.status}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Rekonsiliasi Payroll');XLSX.writeFile(wb,'Rekonsiliasi_Payroll_'+x.period+'_KOPKARIN.xlsx');}
 document.addEventListener('change',e=>{if(e.target?.id==='ppReconPeriod')ppReconRender();});
+</script>
+
+<script type="text/plain" data-kop-patch>
+// v6.45 — Sinkronisasi kewajiban payroll menjadi cicilan terpisah + pemotongan otomatis tanggal 23.
+// Snapshot Excel diperlakukan sebagai posisi SETELAH tutup payroll periode yang dipilih.
+function ppPayrollMonthNext(period, offset){
+  const y=Number(String(period).slice(0,4)), m=Number(String(period).slice(5,7))-1+(+offset||1);
+  const d=new Date(y,m,1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-23';
+}
+function ppPayrollTypeName(type){ return type==='USP'?'Pinjaman USP':type==='EMG'?'Pinjaman EMG':type==='LAIN2'?'Pinjaman Lain2':type; }
+function ppPayrollMember(row){
+  const members=DB.load('anggota')||[], nip=ppReconKey(row.kode), nik=ppReconKey(row.nik);
+  return members.find(a=>nip&&ppReconKey(a.noKaryawan)===nip)||members.find(a=>nik&&ppReconKey(a.nik)===nik)||null;
+}
+function ppPayrollBuildSchedule(balance,monthly,tenor,period,startKe){
+  let left=Math.round(+balance||0); const pay=Math.round(+monthly||0), n=Math.max(0,Math.floor(+tenor||0)), out=[];
+  for(let i=0;i<n;i++){
+    const principal=i===n-1?left:Math.min(pay,left);
+    const total=principal; left=Math.max(0,left-principal);
+    out.push({ke:(+startKe||0)+i+1,tanggal:ppPayrollMonthNext(period,i+1),pokok:principal,jasa:0,total,sisaPokok:left,sisaJasa:0,status:'belum',sumber:'payroll-snapshot'});
+  }
+  return out;
+}
+function ppApplyPayrollLoans(){
+  const saved=DB.get(PP_RECON_KEY,null);
+  if(!saved||!Array.isArray(saved.rows)||!saved.rows.length){alert('Unggah file POTONGAN PAYROLL terlebih dahulu.');return;}
+  const period=document.getElementById('ppReconPeriod')?.value||saved.period||'2026-12';
+  if(!/^\d{4}-\d{2}$/.test(period)){alert('Periode payroll tidak valid.');return;}
+  const pins=DB.load('pinjaman')||[], angs=DB.load('angsuran')||[], stats={buat:0,sinkron:0,skip:0,issues:[],created:[]};
+  const seen=new Set();
+  for(const row of saved.rows){
+    const a=ppPayrollMember(row);
+    if(!a){stats.skip++;stats.issues.push((row.kode||row.nik||row.nama)+': anggota tidak cocok');continue;}
+    for(const item of [{type:'USP',pot:+row.usp||0,tenor:+row.uspTenor||0,sisa:+row.uspSisa||0},{type:'EMG',pot:+row.emg||0,tenor:+row.emgTenor||0,sisa:+row.emgSisa||0}]){
+      if(!(item.pot>0&&item.tenor>0&&item.sisa>0))continue;
+      const key=String(a.id)+'|'+item.type;
+      if(seen.has(key)){stats.skip++;stats.issues.push((row.kode||row.nama)+': data '+item.type+' ganda di file');continue;} seen.add(key);
+      if(Math.abs(item.sisa-item.pot*item.tenor)>1){stats.skip++;stats.issues.push((row.kode||row.nama)+' '+item.type+': saldo tidak sama dengan potongan × tenor');continue;}
+      const active=pins.filter(p=>String(p.anggotaId)===String(a.id)&&String(p.status).toLowerCase()==='cair'&&!rhbSup(p)&&ppReconLoanType(p)===item.type);
+      const managed=active.filter(p=>p.payrollManaged===true&&p.payrollType===item.type);
+      let target=null;
+      if(managed.length===1&&active.length===1) target=managed[0];
+      else if(active.length===1) target=active[0];
+      else if(active.length>1){stats.skip++;stats.issues.push((row.kode||row.nama)+' '+item.type+': ada '+active.length+' pinjaman aktif; perlu pemeriksaan manual agar tidak menggabungkan pinjaman yang berbeda');continue;}
+      const previous=target&&Array.isArray(target.jadwal)?target.jadwal:[];
+      const paid=previous.filter(j=>j.status==='lunas');
+      const lastKe=paid.reduce((m,j)=>Math.max(m,+j.ke||0),0);
+      const next=ppPayrollBuildSchedule(item.sisa,item.pot,item.tenor,period,lastKe);
+      const obj=target||{id:uid(),no:noTrx('PAY'),anggotaId:a.id,jenis:ppPayrollTypeName(item.type),jumlah:item.sisa,tanggal:period+'-23',tanggalCair:period+'-23',totalBayar:0};
+      obj.jenis=ppPayrollTypeName(item.type);obj.status='cair';obj.metodeBunga='index';obj.bunga=0;
+      obj.tenor=Math.max(+obj.tenor||0,lastKe+item.tenor);obj.sisaPokok=Math.round(item.sisa);
+      obj.jadwal=paid.concat(next);obj.mulaiTagihan=next[0]?.tanggal||ppPayrollMonthNext(period,1);
+      obj.legacyCicilan=Math.round(item.pot);obj.legacySisaTenor=item.tenor;obj.legacySisaJasa=0;obj.indexCicilan=Math.round(item.pot);
+      obj.payrollManaged=true;obj.payrollType=item.type;obj.payrollPeriod=period;obj.payrollAsOf=period+'-23';obj.payrollMonthly=Math.round(item.pot);obj.payrollRemainingTenor=item.tenor;obj.payrollRemainingBalance=Math.round(item.sisa);obj.payrollSyncedAt=new Date().toISOString();obj.payrollSourceFile=saved.fileName||'POTONGAN PAYROLL';
+      if(!target){pins.push(obj);stats.buat++;}else{stats.sinkron++;}
+      stats.created.push({a:a.nama,type:item.type,pot:item.pot,tenor:item.tenor,sisa:item.sisa,mode:target?'diselaraskan':'dibuat'});
+    }
+  }
+  if(!stats.created.length){alert('Tidak ada pinjaman yang dapat diterapkan.\n'+stats.issues.slice(0,12).join('\n'));return;}
+  const confirmText='Terapkan '+stats.created.length+' kewajiban payroll sebagai cicilan terpisah?\n\nPinjaman baru: '+stats.buat+'\nPinjaman diselaraskan: '+stats.sinkron+'\nDilewati/perlu pemeriksaan: '+stats.skip+'\n\nPosisi saldo/tenor mengikuti Excel setelah tutup '+periodeLabel(period)+'. Jadwal berikutnya mulai tanggal 23 bulan berikutnya. Riwayat angsuran yang sudah tercatat dipertahankan; tidak dibuat transaksi pembayaran untuk periode lama. Lanjutkan?';
+  if(!confirm(confirmText))return;
+  DB.save('pinjaman',pins);
+  try{const logs=DB.load('logs')||[];logs.push({id:uid(),tanggal:todayStr(),user:currentUser?.username||'admin',aksi:'SINKRONISASI CICILAN PAYROLL',detail:stats.created.length+' kewajiban; '+stats.buat+' dibuat; '+stats.sinkron+' diselaraskan; periode '+period});DB.save('logs',logs);}catch(e){}
+  try{renderPinjaman();}catch(e){} try{renderAngsuran();}catch(e){} try{renderJadwalSelect();}catch(e){} try{renderPayroll();}catch(e){} try{profilPiutangRender();}catch(e){} try{loadDashboard();}catch(e){}
+  ppReconRender();
+  alert('Sinkronisasi selesai.\nPinjaman baru: '+stats.buat+'\nPinjaman diselaraskan: '+stats.sinkron+'\nDilewati/perlu pemeriksaan: '+stats.skip+'\n\n'+stats.issues.slice(0,15).join('\n')+'\n\nPeriksa Profil Piutang Anggota: USP dan EMG sekarang tampil sebagai baris pinjaman terpisah.');
+}
+function ppAutoPotongTanggal23(period){
+  const per=period||todayStr().slice(0,7), done=(DB.load('potongAuto')||[]).some(x=>x.periode===per);
+  if(done)return {done:true,count:0,total:0};
+  const list=autoPotongData(per).filter(x=>!pinjamanSudahDipotong(x.p.id,per));
+  if(!list.length)return {done:false,count:0,total:0};
+  const pins=DB.load('pinjaman')||[], angs=DB.load('angsuran')||[];let total=0,count=0;
+  list.forEach(x=>{
+    const p=pins.find(z=>String(z.id)===String(x.p.id));if(!p||!Array.isArray(p.jadwal))return;
+    const j=p.jadwal.find(z=>+z.ke===+x.j.ke&&z.status==='belum');if(!j)return;
+    const amt=Math.round(+j.total||(+j.pokok||0)+(+j.jasa||0));
+    j.status='lunas';p.sisaPokok=Math.max(0,+j.sisaPokok||0);p.totalBayar=(+p.totalBayar||0)+amt;
+    if(p.jadwal.every(z=>z.status==='lunas')){p.status='lunas';p.sisaPokok=0;}
+    angs.push({id:uid()+count,no:noTrx('ANG'),pinjamanId:p.id,tanggal:todayStr(),angsuranKe:j.ke,pokok:+j.pokok||0,bunga:+j.jasa||0,total:amt,user:currentUser?.username||'auto-payroll',periode:per,sumber:'potong-otomatis-tgl23'});
+    total+=amt;count++;
+  });
+  if(!count)return {done:false,count:0,total:0};
+  DB.save('pinjaman',pins);DB.save('angsuran',angs);
+  const pa=DB.load('potongAuto')||[];pa.push({periode:per,tanggal:todayStr(),jumlah:count,total,user:currentUser?.username||'auto-payroll',sumber:'otomatis-tanggal-23'});DB.save('potongAuto',pa);
+  const kas=DB.get('kas',{saldo:0})||{saldo:0};kas.saldo=(+kas.saldo||0)+total;DB.set('kas',kas);
+  try{renderAngsuran();}catch(e){} try{renderPinjaman();}catch(e){} try{renderPayroll();}catch(e){} try{profilPiutangRender();}catch(e){} try{loadDashboard();}catch(e){}
+  return {done:true,count,total};
+}
+function ppAutoCheckTanggal23(){
+  try{
+    if(!currentUser||currentUser.type!=='admin'||(typeof ro==='function'&&ro()))return;
+    const d=todayStr();if(Number(d.slice(8,10))<23)return;
+    const per=d.slice(0,7);if((DB.load('potongAuto')||[]).some(x=>x.periode===per))return;
+    const r=ppAutoPotongTanggal23(per);
+    if(r.done&&r.count){try{toast('Potongan payroll otomatis '+periodeLabel(per)+': '+r.count+' cicilan • '+rupiah(r.total));}catch(e){}}
+  }catch(e){console.warn('Auto payroll tanggal 23 tidak dijalankan:',e);}
+}
+// Browser HTML tidak berjalan di latar belakang saat browser/perangkat tertutup.
+// Jika dibuka kembali setelah tanggal 23, proses periode berjalan saat admin masuk.
+setTimeout(ppAutoCheckTanggal23,2500);
+setInterval(ppAutoCheckTanggal23,60000);
 </script>
 
 </body>
