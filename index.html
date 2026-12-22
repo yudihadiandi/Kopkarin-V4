@@ -9951,6 +9951,7 @@ pageTitles.penyesuaian = 'Penyesuaian Simpanan Wajib';
 </script>
 
 
+<script>
 // ============ v6.45 : KOREKSI MASAL SIMPANAN WAJIB AWAL KE SALDO PENUH ============
 // Menambah transaksi selisih (jenis wajib_awal, sumber 'koreksi_hak', akunLawan 1301). Kas TIDAK diubah.
 var _pwKm = {rows: [], err: []};
@@ -12473,7 +12474,7 @@ function ppReconExport(){const x=ppReconBuild();if(!x.saved){alert('Belum ada da
 document.addEventListener('change',e=>{if(e.target?.id==='ppReconPeriod')ppReconRender();});
 </script>
 
-<script type="text/plain" data-kop-patch>
+<script>
 // v6.45 — Sinkronisasi kewajiban payroll menjadi cicilan terpisah + pemotongan otomatis tanggal 23.
 // Snapshot Excel diperlakukan sebagai posisi SETELAH tutup payroll periode yang dipilih.
 function ppPayrollMonthNext(period, offset){
