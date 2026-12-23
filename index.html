@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.99', APP_BUILD = '2026-12-24';
+const APP_VERSION = '7.00', APP_BUILD = '2026-12-24';
 const APP_CHANGELOG = [
+['7.00', '2026-12-24', 'Perbaikan: menu Aturan dan Poling tidak muncul di portal anggota dan admin tidak bisa memuat halamannya'],
 ['6.99', '2026-12-24', 'Menu Aturan Perkoperasian (AD/ART dengan pencarian kata) dan Poling Anggota; bisa diaktifkan/nonaktifkan dari admin'],
 ['6.98', '2026-12-22', 'Menu Anggota: ringkasan Cicilan Dibayar hanya menampilkan total cicilan pokok, jasa cicilan, dan total pembayaran tahun berjalan; tabel bulanan dihilangkan'],
 ['6.96', '2026-12-15', 'Koreksi Selisih Pinjaman: pindai jadwal lunas vs piutang, tombol Koreksi Semua (tanpa batas baris), koreksi otomatis saat periode berganti (dapat dimatikan), tanpa mengubah kas; Koreksi Angsuran kini ikut menyamakan sisa pokok dan status pinjaman'],
@@ -420,7 +421,7 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.99 - Sistem Informasi Koperasi Karyawan</title>
+<title>KOPKARIN v7.00 - Sistem Informasi Koperasi Karyawan</title>
 <meta name="app-version" content="6.94">
 <!-- KOPKARIN v6.52 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12615,7 +12616,7 @@ setInterval(ppAutoCheckTanggal23,60000);
 </script>
 
 
-<script>
+<script type="text/plain" data-kop-patch>
 // ============ v6.99 : ATURAN PERKOPERASIAN (AD/ART) & POLING ============
 pageTitles.aturan = 'Aturan Koperasi'; pageTitles.poling = 'Poling Anggota';
 function atData(){ const d = DB.get('aturanKop', {}) || {}; return {ad: d.ad || {}, art: d.art || {}}; }
