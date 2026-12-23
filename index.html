@@ -16,8 +16,9 @@ const SUPABASE_KEY = 'sb_publishable_tRMH0ktU7RxbqHAq5Fp61g_GuyL6Rbl';
 // ===== LAPISAN SINKRONISASI =====
 // App tetap memakai localStorage (cepat & sinkron); setiap perubahan otomatis di-upsert ke tabel kv_store.
 // ===== VERSI APLIKASI (naikkan setiap ada perubahan) =====
-const APP_VERSION = '6.97', APP_BUILD = '2026-12-22';
+const APP_VERSION = '6.99', APP_BUILD = '2026-12-24';
 const APP_CHANGELOG = [
+['6.99', '2026-12-24', 'Menu Aturan Perkoperasian (AD/ART dengan pencarian kata) dan Poling Anggota; bisa diaktifkan/nonaktifkan dari admin'],
 ['6.98', '2026-12-22', 'Menu Anggota: ringkasan Cicilan Dibayar hanya menampilkan total cicilan pokok, jasa cicilan, dan total pembayaran tahun berjalan; tabel bulanan dihilangkan'],
 ['6.96', '2026-12-15', 'Koreksi Selisih Pinjaman: pindai jadwal lunas vs piutang, tombol Koreksi Semua (tanpa batas baris), koreksi otomatis saat periode berganti (dapat dimatikan), tanpa mengubah kas; Koreksi Angsuran kini ikut menyamakan sisa pokok dan status pinjaman'],
 ['6.95', '2026-12-15', 'Password awal login anggota = NIK (KTP) menggantikan password123 (anggota baru, impor, dan akun lama yang belum pernah ganti password); keterangan Login Anggota diperbarui; Kartu Anggota: tombol Simpan Gambar (PNG) dan Bagikan'],
@@ -419,7 +420,7 @@ const SYNC = (function(){
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KOPKARIN v6.94 - Sistem Informasi Koperasi Karyawan</title>
+<title>KOPKARIN v6.99 - Sistem Informasi Koperasi Karyawan</title>
 <meta name="app-version" content="6.94">
 <!-- KOPKARIN v6.52 build 2026-12-04 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1174,6 +1175,8 @@ table .avatar-sm{width:44px;height:44px}
       <a class="nav-link-c" data-page="donasi"><i class="bi bi-gift"></i> Donasi</a>
       <a class="nav-link-c" data-page="pengumuman"><i class="bi bi-megaphone"></i> Pengumuman</a>
       <a class="nav-link-c" data-page="pemilihan"><i class="bi bi-check2-square"></i> Pemilihan</a>
+      <a class="nav-link-c" data-page="aturan"><i class="bi bi-book"></i> Aturan Koperasi</a>
+      <a class="nav-link-c" data-page="poling"><i class="bi bi-bar-chart"></i> Poling Anggota</a>
       <a class="nav-link-c" data-page="logs"><i class="bi bi-shield-check"></i> Log Aktivitas</a>
       <a class="nav-link-c" data-page="keluar"><i class="bi bi-person-dash"></i> Mutasi Keluar</a>
       <a class="nav-link-c" data-page="chat"><i class="bi bi-chat-dots"></i> Chat Anggota <span class="nav-badge" id="badgeChat" style="display:none">0</span></a>
@@ -2130,6 +2133,24 @@ table .avatar-sm{width:44px;height:44px}
       </div>
 </div>
 
+    <div class="section" id="sec-aturan">
+<div class="panel"><div class="panel-head"><h6>Anggaran Dasar</h6></div><div class="panel-body">
+<div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="at_ad_on"><label class="form-check-label">Tampilkan di portal anggota</label></div>
+<input type="file" accept=".txt" class="form-control form-control-sm mb-2" onchange="atBacaFile(this,'ad')">
+<textarea class="form-control" id="at_ad_teks" rows="10" placeholder="Tempel isi Anggaran Dasar di sini (BAB, Pasal, ayat)"></textarea></div></div>
+<div class="panel"><div class="panel-head"><h6>Anggaran Rumah Tangga</h6></div><div class="panel-body">
+<div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="at_art_on"><label class="form-check-label">Tampilkan di portal anggota</label></div>
+<input type="file" accept=".txt" class="form-control form-control-sm mb-2" onchange="atBacaFile(this,'art')">
+<textarea class="form-control" id="at_art_teks" rows="10" placeholder="Tempel isi Anggaran Rumah Tangga di sini (BAB, Pasal, ayat)"></textarea></div></div>
+<button class="btn btn-primary-c" onclick="simpanAturan()">Simpan Aturan</button></div>
+<div class="section" id="sec-poling"><div class="panel"><div class="panel-head"><h6>Buat / Ubah Poling</h6></div><div class="panel-body">
+<div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" id="plMenu" onchange="simpanMenuPoling(this.checked)"><label class="form-check-label">Aktifkan menu Poling di portal anggota</label></div>
+<input type="hidden" id="plId"><input class="form-control mb-2" id="plJudul" placeholder="Pertanyaan poling">
+<textarea class="form-control mb-2" id="plOpsi" rows="4" placeholder="Pilihan jawaban, satu per baris (minimal 2)"></textarea>
+<label class="form-label small">Batas waktu (opsional)</label><input type="date" class="form-control mb-2" id="plBatas">
+<div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="plHasil" checked><label class="form-check-label">Anggota boleh melihat hasil</label></div>
+<button class="btn btn-primary-c" onclick="simpanPoling()">Simpan Poling</button></div></div><div id="plAdmin"></div></div>
+
     <!-- PEMILIHAN PENGURUS / BADAN PENGAWAS -->
     <div class="section" id="sec-pemilihan">
       <div class="panel">
@@ -2212,6 +2233,8 @@ table .avatar-sm{width:44px;height:44px}
     <div class="tab" data-mtab="pinjaman" onclick="switchMemberTab('pinjaman')"><i class="bi bi-cash-coin"></i> Pinjaman</div>
     <div class="tab" data-mtab="simulasi" onclick="switchMemberTab('simulasi')"><i class="bi bi-calculator"></i> Simulasi</div>
     <div class="tab" data-mtab="pemilihan" onclick="switchMemberTab('pemilihan')"><i class="bi bi-check2-square"></i> Pemilihan <span class="badge bg-danger ms-1" id="pmBadge" style="display:none">!</span></div>
+    <div class="tab" data-mtab="aturan" onclick="switchMemberTab('aturan')" style="display:none"><i class="bi bi-book"></i> Aturan</div>
+    <div class="tab" data-mtab="poling" onclick="switchMemberTab('poling')" style="display:none"><i class="bi bi-bar-chart"></i> Poling</div>
     <div class="tab" data-mtab="angsuran" onclick="switchMemberTab('angsuran')"><i class="bi bi-receipt"></i> Angsuran</div>
   </div>
   <div style="padding:0 14px 24px">
@@ -2291,6 +2314,13 @@ table .avatar-sm{width:44px;height:44px}
       <div class="panel"><div class="panel-head"><h6><i class="bi bi-cash-coin me-1"></i> Pinjaman Berjalan &amp; Status Pengajuan Saya</h6></div><div class="panel-body"><div id="mListPinjaman"></div></div></div>
     </div>
     <div class="msection" id="msec-pemilihan" style="display:none"><div id="pmMember"></div></div>
+    <div class="msection" id="msec-aturan" style="display:none"><div class="panel"><div class="panel-body">
+      <div class="btn-group w-100 mb-2" id="atPilih"></div>
+      <input type="search" class="form-control mb-2" id="atCari" placeholder="Cari kata..." oninput="atTampil()">
+      <div class="d-flex align-items-center gap-2 mb-2 small"><span id="atInfo" class="me-auto"></span><button class="btn btn-sm btn-outline-secondary" onclick="atLompat(-1)">&uarr;</button><button class="btn btn-sm btn-outline-secondary" onclick="atLompat(1)">&darr;</button></div>
+      <div id="atIsi" style="max-height:60vh;overflow:auto;white-space:pre-wrap;line-height:1.7"></div>
+    </div></div></div>
+    <div class="msection" id="msec-poling" style="display:none"><div id="plMember"></div></div>
     <div class="msection" id="msec-simulasi" style="display:none">
       <div class="panel"><div class="panel-head"><h6><i class="bi bi-calculator me-1"></i> Simulasi Pinjaman</h6></div><div class="panel-body">
         <div class="alert alert-info py-2" id="smKonsep" style="font-size:12px"></div>
@@ -12584,5 +12614,116 @@ setTimeout(ppAutoCheckTanggal23,2500);
 setInterval(ppAutoCheckTanggal23,60000);
 </script>
 
+
+<script>
+// ============ v6.99 : ATURAN PERKOPERASIAN (AD/ART) & POLING ============
+pageTitles.aturan = 'Aturan Koperasi'; pageTitles.poling = 'Poling Anggota';
+function atData(){ const d = DB.get('aturanKop', {}) || {}; return {ad: d.ad || {}, art: d.art || {}}; }
+function plCfg(){ return DB.get('polingCfg', {}) || {}; }
+function plList(){ return DB.load('poling') || []; }
+function plSuara(id){ return (DB.load('pollingSuara') || []).filter(x => String(x.pid) === String(id)); }
+function plTutup(p){ return !p.aktif || (p.batas && p.batas < todayStr()); }
+
+const _atGo = goPage; goPage = function(p, n){ _atGo(p, n); if (p === 'aturan') atAdmin(); if (p === 'poling') plAdmin(); };
+function atAdmin(){
+  const d = atData();
+  ['ad','art'].forEach(k => { document.getElementById('at_'+k+'_on').checked = !!d[k].aktif; document.getElementById('at_'+k+'_teks').value = d[k].teks || ''; });
+  applyReadOnlyUI();
+}
+function atBacaFile(inp, k){ const f = inp.files[0]; if (f) f.text().then(t => { document.getElementById('at_'+k+'_teks').value = t; }); }
+function simpanAturan(){
+  if (isReadOnly()) return;
+  const d = {};
+  ['ad','art'].forEach(k => { d[k] = {aktif: document.getElementById('at_'+k+'_on').checked, teks: document.getElementById('at_'+k+'_teks').value.trim()}; });
+  DB.set('aturanKop', d); toast('✅ Aturan tersimpan.');
+}
+
+function simpanMenuPoling(on){ if (isReadOnly()) return; DB.set('polingCfg', {aktif: on}); toast(on ? 'Menu Poling diaktifkan.' : 'Menu Poling dinonaktifkan.'); }
+function plBars(p){
+  const v = plSuara(p.id), n = v.length;
+  return p.opsi.map((o, i) => { const c = v.filter(x => x.pilih === i).length, pc = n ? Math.round(c / n * 100) : 0;
+    return '<div class="small d-flex justify-content-between"><span>'+esc(o)+'</span><b>'+c+' ('+pc+'%)</b></div><div class="progress mb-2" style="height:8px"><div class="progress-bar" style="width:'+pc+'%"></div></div>'; }).join('') + '<div class="small text-muted">Total suara: '+n+'</div>';
+}
+async function plAdmin(){
+  try { await Promise.all(['poling','pollingSuara'].map(k => SYNC.pull(k))); } catch(_){}
+  document.getElementById('plMenu').checked = !!plCfg().aktif;
+  document.getElementById('plAdmin').innerHTML = plList().slice().reverse().map(p =>
+    '<div class="panel"><div class="panel-body"><b>'+esc(p.judul)+'</b> <span class="badge bg-'+(plTutup(p)?'secondary">Ditutup':'success">Aktif')+'</span><div class="my-2">'+plBars(p)+'</div>'
+    + '<button class="btn btn-sm btn-outline-primary me-1" onclick="simpanStatusPoling(\''+p.id+'\')">'+(p.aktif?'Tutup':'Aktifkan')+'</button>'
+    + '<button class="btn btn-sm btn-outline-secondary me-1" onclick="editPoling(\''+p.id+'\')">Ubah</button>'
+    + '<button class="btn btn-sm btn-outline-danger" onclick="hapusPoling(\''+p.id+'\')">Hapus</button></div></div>').join('');
+  applyReadOnlyUI();
+}
+function editPoling(id){
+  const p = plList().find(x => String(x.id) === id); if (!p) return;
+  plId.value = p.id; plJudul.value = p.judul; plOpsi.value = p.opsi.join('\n'); plBatas.value = p.batas || ''; plHasil.checked = !!p.hasil; plJudul.focus();
+}
+function simpanPoling(){
+  if (isReadOnly()) return;
+  const id = plId.value, judul = plJudul.value.trim(), opsi = plOpsi.value.split('\n').map(x => x.trim()).filter(Boolean);
+  if (!judul || opsi.length < 2){ alert('Isi pertanyaan dan minimal 2 pilihan.'); return; }
+  const list = plList(); let p = list.find(x => String(x.id) === id);
+  if (p && plSuara(p.id).length && JSON.stringify(p.opsi) !== JSON.stringify(opsi)){ alert('Pilihan tidak bisa diubah karena sudah ada suara. Buat poling baru.'); return; }
+  if (!p){ p = {id: 'p' + Date.now(), aktif: true}; list.push(p); }
+  Object.assign(p, {judul, opsi, batas: plBatas.value, hasil: plHasil.checked});
+  DB.save('poling', list); plId.value = plJudul.value = plOpsi.value = plBatas.value = ''; toast('✅ Poling tersimpan.'); plAdmin();
+}
+function simpanStatusPoling(id){ if (isReadOnly()) return; const list = plList(), p = list.find(x => String(x.id) === id); if (!p) return; p.aktif = !p.aktif; DB.save('poling', list); plAdmin(); }
+function hapusPoling(id){ if (isReadOnly() || !confirm('Hapus poling beserta hasilnya?')) return; DB.save('poling', plList().filter(x => String(x.id) !== id)); DB.save('pollingSuara', (DB.load('pollingSuara') || []).filter(x => String(x.pid) !== id)); plAdmin(); }
+
+// ---- Portal anggota ----
+function atTabs(){
+  const d = atData(), show = (t, on) => { const el = document.querySelector('.member-tabs .tab[data-mtab="'+t+'"]'); if (el) el.style.display = on ? '' : 'none'; };
+  show('aturan', d.ad.aktif || d.art.aktif); show('poling', plCfg().aktif);
+}
+const _atHome = renderMemberHome; renderMemberHome = function(a){ _atHome(a); atTabs(); Promise.all(['aturanKop','polingCfg'].map(k => SYNC.pull(k))).then(atTabs).catch(() => {}); };
+const _atSw = switchMemberTab; switchMemberTab = function(t){ _atSw(t); if (t === 'aturan') atMember(); if (t === 'poling') plMember(); };
+let atJenis = 'ad', atPos = 0;
+async function atMember(j){
+  if (!j){ try { await SYNC.pull('aturanKop'); } catch(_){} }
+  const d = atData(), aktif = ['ad','art'].filter(k => d[k].aktif);
+  atJenis = aktif.includes(j || atJenis) ? (j || atJenis) : aktif[0];
+  document.getElementById('atPilih').innerHTML = aktif.map(k => '<button class="btn btn-sm btn-'+(k===atJenis?'':'outline-')+'primary" onclick="atMember(\''+k+'\')">'+(k==='ad'?'Anggaran Dasar':'Anggaran Rumah Tangga')+'</button>').join('');
+  atTampil();
+}
+function atTampil(){
+  const d = atData()[atJenis], teks = (d && d.aktif && d.teks) || '', q = document.getElementById('atCari').value.trim();
+  const isi = document.getElementById('atIsi'), re = q ? new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi') : null;
+  isi.innerHTML = teks ? teks.split('\n').map(b => {
+    const h = re ? b.split(re).map((s, i) => i % 2 ? '<mark>'+esc(s)+'</mark>' : esc(s)).join('') : esc(b);
+    return /^\s*(BAB|PASAL)\b/i.test(b) ? '<b>'+h+'</b>' : h; }).join('\n') : '<span class="text-muted">Belum ada isi.</span>';
+  atPos = -1; isi.scrollTop = 0;
+  document.getElementById('atInfo').textContent = q ? isi.querySelectorAll('mark').length + ' kata ditemukan' : '';
+  if (q) atLompat(1);
+}
+function atLompat(n){
+  const m = document.querySelectorAll('#atIsi mark'); if (!m.length) return;
+  atPos = (atPos + n + m.length) % m.length;
+  m.forEach((x, i) => { x.style.background = i === atPos ? '#fb923c' : ''; });
+  const box = document.getElementById('atIsi');
+  box.scrollTop += m[atPos].getBoundingClientRect().top - box.getBoundingClientRect().top - 40;
+  document.getElementById('atInfo').textContent = (atPos + 1) + ' dari ' + m.length + ' kata';
+}
+async function plMember(){
+  const box = document.getElementById('plMember');
+  try { await Promise.all(['polingCfg','poling','pollingSuara'].map(k => SYNC.pull(k))); } catch(_){}
+  const list = plCfg().aktif ? plList().filter(p => p.aktif).reverse() : [];
+  box.innerHTML = list.map(p => {
+    const saya = plSuara(p.id).find(x => String(x.aid) === String(currentUser.anggotaId)), tutup = plTutup(p);
+    let body = '';
+    if (!saya && !tutup) body = p.opsi.map((o, i) => '<button class="btn btn-outline-primary w-100 text-start mb-2" onclick="plPilih(\''+p.id+'\','+i+')">'+esc(o)+'</button>').join('');
+    else body = (saya ? '<div class="text-success small mb-2">Pilihan Anda: <b>'+esc(p.opsi[saya.pilih])+'</b></div>' : '<div class="small text-muted mb-2">Poling sudah berakhir.</div>') + (p.hasil ? plBars(p) : '');
+    return '<div class="panel mb-3"><div class="panel-body"><div class="fw-bold mb-2">'+esc(p.judul)+'</div>'+body+'</div></div>';
+  }).join('') || '<div class="panel"><div class="panel-body text-center text-muted">Belum ada poling.</div></div>';
+}
+async function plPilih(pid, i){
+  try { await SYNC.pull('pollingSuara'); } catch(_){}
+  const p = plList().find(x => String(x.id) === pid), aid = currentUser.anggotaId;
+  if (!p || plTutup(p) || plSuara(pid).some(x => String(x.aid) === String(aid))) return plMember();
+  if (!confirm('Kirim pilihan "' + p.opsi[i] + '"? Suara tidak dapat diubah.')) return;
+  const v = DB.load('pollingSuara') || []; v.push({id: 'pl_' + pid + '_' + aid, pid, aid, pilih: i}); DB.save('pollingSuara', v);
+  toast('✅ Suara Anda tercatat.'); plMember();
+}
+</script>
 </body>
 </html>
